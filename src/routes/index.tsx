@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { AppHeader } from '~/components/AppHeader'
+import { CourseMenu } from '~/components/CourseMenu'
 import { TrackMap } from '~/components/track/TrackMap'
 import { lessons, trackInfo, units } from '~/content/track'
 import { seo } from '~/lib/seo'
@@ -49,7 +49,7 @@ export const Route = createFileRoute('/')({
 function TrackPage() {
   return (
     <div className="bg-dots min-h-dvh">
-      <AppHeader />
+      <CourseMenu />
       <main className="mx-auto w-full max-w-[592px] px-4 pt-6 pb-16 sm:pt-9">
         <div className="mb-7 flex flex-col items-start gap-4">
           <div>

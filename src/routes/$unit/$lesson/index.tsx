@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ListChecks } from 'lucide-react'
-import { AppHeader } from '~/components/AppHeader'
+import { CourseMenu } from '~/components/CourseMenu'
 import { Icon } from '~/components/icons'
 import { plainText, RichText } from '~/components/RichText'
 import { loadOverview, requireLesson } from '~/content/route-data'
@@ -64,7 +64,7 @@ function LessonOverview() {
 
   return (
     <div className="bg-dots min-h-dvh">
-      <AppHeader />
+      <CourseMenu />
       <main className="mx-auto w-full max-w-[680px] px-4 pt-6 pb-14 sm:pt-9">
         <nav aria-label="Breadcrumb" className="mb-6">
           <ol className="flex flex-wrap items-center gap-1 text-[14px] text-text2">
