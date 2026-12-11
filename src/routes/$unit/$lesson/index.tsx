@@ -37,14 +37,15 @@ export const Route = createFileRoute('/$unit/$lesson/')({
           timeRequired: `PT${meta.minutes}M`,
           teaches: loaderData.learn.map(plainText),
           isPartOf: { '@type': 'Course', name: SITE_NAME, url: absoluteUrl('/') },
+          provider: { '@type': 'Organization', name: SITE_NAME, url: absoluteUrl('/') },
         },
         {
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absoluteUrl('/') },
-            { '@type': 'ListItem', position: 2, name: meta.unitTitle },
-            { '@type': 'ListItem', position: 3, name: meta.title, item: absoluteUrl(meta.path) },
+            // No unit level: units have no page of their own, and every crumb but the last needs a URL.
+            { '@type': 'ListItem', position: 2, name: meta.title, item: absoluteUrl(meta.path) },
           ],
         },
       ],
