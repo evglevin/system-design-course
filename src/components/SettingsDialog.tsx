@@ -86,7 +86,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                   resetProgress()
                   onClose()
                 }}
-                className="h-11 flex-1 rounded-xl bg-red font-semibold text-on-accent"
+                className="h-11 flex-1 rounded-xl bg-red-solid font-semibold text-on-accent"
               >
                 Yes, reset
               </button>

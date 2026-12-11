@@ -21,8 +21,8 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
           const num = !checked
             ? 'border-blue text-blue'
             : item === pos
-              ? 'border-green bg-green text-white'
-              : 'border-red bg-red text-white'
+              ? 'border-green-solid bg-green-solid text-white'
+              : 'border-red-solid bg-red-solid text-white'
           return (
             <li key={item}>
               <button

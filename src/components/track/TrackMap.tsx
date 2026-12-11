@@ -208,8 +208,8 @@ function Stub({ offset, height, style }: { offset: number; height: number; style
 }
 
 const tile: Record<NodeState, string> = {
-  done: 'bg-green border-green text-white shadow-[0_4px_0_var(--green-deep)]',
-  current: 'bg-blue border-blue text-white shadow-[0_4px_0_var(--blue-deep)]',
+  done: 'bg-green-solid border-green-solid text-white shadow-[0_4px_0_var(--green-solid-deep)]',
+  current: 'bg-accent border-accent text-white shadow-[0_4px_0_var(--accent-deep)]',
   open: 'bg-surface border-border-strong text-text2 shadow-[0_4px_0_var(--border-strong)] hover:text-blue hover:border-blue',
 }
 
@@ -235,7 +235,7 @@ function TrackNode({
           className="absolute top-1/2 right-full mr-3 flex -translate-y-1/2 items-center"
           aria-hidden="true"
         >
-          <span className="rounded-md bg-blue px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-[0.04em] text-white">
+          <span className="rounded-md bg-accent px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-[0.04em] text-white">
             START
           </span>
           <span className="size-0 border-y-[6px] border-l-[7px] border-y-transparent border-l-blue" />
@@ -251,12 +251,12 @@ function TrackNode({
       >
         <Icon name={lesson.icon} size={30} strokeWidth={1.6} />
         {state === 'done' && (
-          <span className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full border-2 border-bg bg-green text-white">
+          <span className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full border-2 border-bg bg-green-solid text-white">
             <Check size={12} strokeWidth={3.5} />
           </span>
         )}
         {lesson.kind === 'checkpoint' && state !== 'done' && (
-          <span className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full border-2 border-bg bg-orange text-white">
+          <span className="absolute -top-2 -right-2 flex size-[22px] items-center justify-center rounded-full border-2 border-bg bg-orange-solid text-white">
             <Trophy size={11} strokeWidth={2.5} />
           </span>
         )}
@@ -287,8 +287,8 @@ function TrackNode({
 
 function LessonCard({ lesson, done }: { lesson: LessonMeta; done: boolean }) {
   return (
-    <div className="animate-pop-in relative z-10 mx-auto w-[min(354px,100%)] rounded-2xl bg-blue p-5 text-white shadow-[0_6px_0_var(--blue-deep)]">
-      <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-white/75 uppercase">
+    <div className="animate-pop-in relative z-10 mx-auto w-[min(354px,100%)] rounded-2xl bg-accent p-5 text-white shadow-[0_6px_0_var(--accent-deep)]">
+      <p className="font-mono text-[11px] font-semibold tracking-[0.08em] text-white/95 uppercase">
         {kindLabel(lesson)}
       </p>
       <h3 className="mt-1.5 text-[22px] leading-tight font-semibold tracking-[-0.3px]">
@@ -300,7 +300,7 @@ function LessonCard({ lesson, done }: { lesson: LessonMeta; done: boolean }) {
           {lesson.title}
         </Link>
       </h3>
-      <p className="mt-1.5 text-[15px] text-white/80">
+      <p className="mt-1.5 text-[15px] text-white/95">
         ~{lesson.minutes} min · {lesson.screens} screens
       </p>
       <Link

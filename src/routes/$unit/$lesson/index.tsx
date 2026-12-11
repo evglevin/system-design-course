@@ -87,8 +87,8 @@ function LessonOverview() {
             <span
               className={`flex size-16 shrink-0 items-center justify-center rounded-[18px] border-2 text-white ${
                 done
-                  ? 'border-green bg-green shadow-[0_4px_0_var(--green-deep)]'
-                  : 'border-blue bg-blue shadow-[0_4px_0_var(--blue-deep)]'
+                  ? 'border-green-solid bg-green-solid shadow-[0_4px_0_var(--green-solid-deep)]'
+                  : 'border-accent bg-accent shadow-[0_4px_0_var(--accent-deep)]'
               }`}
               aria-hidden="true"
             >
@@ -124,7 +124,7 @@ function LessonOverview() {
           <Link
             to="/$unit/$lesson/play"
             params={{ unit: meta.unitSlug, lesson: meta.slug }}
-            className="mt-6 flex h-[52px] w-full items-center justify-center rounded-xl bg-blue text-[17px] font-semibold text-on-accent shadow-[0_4px_0_var(--blue-deep)] transition-transform active:translate-y-[3px] active:shadow-none sm:w-auto sm:px-10"
+            className="mt-6 flex h-[52px] w-full items-center justify-center rounded-xl bg-accent text-[17px] font-semibold text-on-accent shadow-[0_4px_0_var(--accent-deep)] transition-transform active:translate-y-[3px] active:shadow-none sm:w-auto sm:px-10"
           >
             {done
               ? 'Replay lesson'

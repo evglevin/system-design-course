@@ -13,7 +13,7 @@ export function NotFound() {
         </p>
         <Link
           to="/"
-          className="mt-8 inline-flex h-12 items-center rounded-xl bg-blue px-6 font-semibold text-on-accent"
+          className="mt-8 inline-flex h-12 items-center rounded-xl bg-accent px-6 font-semibold text-on-accent"
         >
           Go to the track
         </Link>

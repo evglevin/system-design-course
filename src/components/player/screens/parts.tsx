@@ -46,19 +46,19 @@ export function OptionButton({
 export function RadioMark({ mark }: { mark: Mark }) {
   if (mark === 'selected')
     return (
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-blue text-white">
+      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-accent text-white">
         <Check size={13} strokeWidth={3.5} />
       </span>
     )
   if (mark === 'right' || mark === 'missed')
     return (
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-green text-white">
+      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-green-solid text-white">
         <Check size={13} strokeWidth={3.5} />
       </span>
     )
   if (mark === 'wrong')
     return (
-      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-red text-white">
+      <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-red-solid text-white">
         <X size={13} strokeWidth={3.5} />
       </span>
     )
@@ -68,11 +68,11 @@ export function RadioMark({ mark }: { mark: Mark }) {
 export function BoxMark({ mark }: { mark: Mark }) {
   const filled =
     mark === 'selected'
-      ? 'bg-blue'
+      ? 'bg-accent'
       : mark === 'right' || mark === 'missed'
-        ? 'bg-green'
+        ? 'bg-green-solid'
         : mark === 'wrong'
-          ? 'bg-red'
+          ? 'bg-red-solid'
           : ''
   if (!filled)
     return (

@@ -50,7 +50,7 @@ export function LessonDone({
       <div className="mx-auto w-full max-w-[400px] px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
         <Link
           to="/"
-          className="flex h-[52px] w-full items-center justify-center rounded-xl bg-blue text-[17px] font-semibold text-on-accent hover:bg-blue-deep"
+          className="flex h-[52px] w-full items-center justify-center rounded-xl bg-accent text-[17px] font-semibold text-on-accent hover:bg-accent-deep"
         >
           Continue
         </Link>

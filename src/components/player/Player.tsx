@@ -209,7 +209,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
             className={`h-[52px] w-full rounded-xl text-[17px] font-semibold transition-colors ${
               primaryDisabled
                 ? 'border-[1.5px] border-border-strong bg-surface/60 text-text3'
-                : 'bg-blue text-on-accent hover:bg-blue-deep'
+                : 'bg-accent text-on-accent hover:bg-accent-deep'
             }`}
           >
             {primary}
