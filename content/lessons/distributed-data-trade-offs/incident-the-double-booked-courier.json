@@ -1,0 +1,239 @@
+{
+  "description": "Incident: couriers assigned to two orders at once. Trace it to stale replica reads and a check-then-act race, then make the claim atomic.",
+  "overview": [
+    "Saturday at 20:14, Dashbite’s support team starts getting the same complaint from couriers: the app has given them two orders at once, from restaurants on opposite sides of town. In fifteen minutes, thirty-seven couriers have been double-booked, and customers are waiting for deliveries that nobody is bringing.",
+    "In this incident you will read the dispatch logs and the assignment code to find two problems stacked on top of each other. Dispatch workers chose couriers using a replica that had fallen seconds behind during a heavy export job, and the code checked whether a courier was free and then assigned them in two separate steps. You will see why fixing the stale reads alone would not have been enough.",
+    "Then you will run the response. You will stop the immediate damage, decide what can wait for a proper fix, and redesign the assignment so that the claim itself is atomic: a conditional update on the primary that only succeeds if the courier is still free, with a retry on the next candidate when it fails. The lesson ends with the postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Saturday, 20:14. Couriers report being sent to two restaurants at once.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Couriers assigned to two orders",
+        "service": "dispatch-service",
+        "time": "Sat 20:14",
+        "detail": "37 double assignments in 15 min"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The dispatch logs show a pattern.",
+      "visual": {
+        "template": "log",
+        "title": "dispatch-service",
+        "lines": [
+          { "time": "20:01:00", "level": "info", "text": "analytics export started on replica-2" },
+          { "time": "20:03:30", "level": "warn", "text": "replica-2 lag 4.2 s" },
+          { "time": "20:05:11", "level": "info", "text": "worker A: order 551 → courier 41" },
+          { "time": "20:05:13", "level": "error", "text": "worker B: order 552 → courier 41" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "This is how dispatch assigns a courier.",
+      "visual": {
+        "template": "code",
+        "title": "assign_courier",
+        "language": "python",
+        "code": "courier = replica.query(\n    \"SELECT id FROM couriers\"\n    \" WHERE order_id IS NULL AND near(:spot)\")\nprimary.execute(\n    \"UPDATE couriers SET order_id = :order\"\n    \" WHERE id = :courier\")"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why did worker B pick courier 41 two seconds after worker A assigned him?",
+      "options": [
+        "B read from a replica that was 4 s behind",
+        "Courier 41 accepted both orders",
+        "The primary lost A's update"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "replica-2 hadn't received A's update yet, so courier 41 still looked free." },
+        "wrong": { "body": "The replica was 4 seconds behind and still showed courier 41 as free." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Reading free couriers from the primary instead would fully prevent double booking.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Two workers can both read “free” on the primary before either one writes. The race remains." },
+        "wrong": { "title": "It's false", "body": "Even on the primary, the check and the update are separate steps, so two workers can interleave." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The race, even with fresh reads.",
+      "visual": {
+        "template": "log",
+        "title": "both on primary",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "A reads: courier 41 free" },
+          { "time": "t2", "level": "info", "text": "B reads: courier 41 free" },
+          { "time": "t3", "level": "info", "text": "A sets courier 41 → order 551" },
+          { "time": "t4", "level": "error", "text": "B sets courier 41 → order 552 (overwrites)" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the root problem in the assignment code?",
+      "options": [
+        "Check and claim are separate, non-atomic steps",
+        "Couriers are too few",
+        "Python is too slow"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Check-then-act lets the world change in between. The stale replica only widened the gap." },
+        "wrong": { "body": "Checking and then claiming leaves a window where another worker can claim too." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "It's 20:16 and still happening. What's the fastest way to reduce the damage?",
+      "options": [
+        "Stop the export and point dispatch reads at the primary",
+        "Restart every courier's app",
+        "Turn off dispatch completely"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Fresh reads shrink the window from seconds to milliseconds. It's not a full fix, but it stops most cases now." },
+        "wrong": { "body": "Turning off dispatch stops all deliveries. Removing the lag shrinks the window right away." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The real fix: make the claim conditional, so it only succeeds if the courier is still free.",
+      "visual": {
+        "template": "code",
+        "title": "claim courier",
+        "language": "sql",
+        "code": "UPDATE couriers\nSET order_id = :order\nWHERE id = :courier AND order_id IS NULL;\n-- 1 row: claimed; 0 rows: taken, try next"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Worker B's conditional update returns 0 rows. What should it do?",
+      "options": [
+        "Try the next nearby courier",
+        "Overwrite the assignment",
+        "Report success anyway"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0 rows means someone else claimed courier 41 first. Move on to the next candidate." },
+        "wrong": { "body": "The claim failed because the courier is taken. Pick another one." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Stop the export", "bin": 0 },
+        { "text": "Fix the 37 double assignments", "bin": 0 },
+        { "text": "Conditional claim in code", "bin": 1 },
+        { "text": "Move exports to a separate replica", "bin": 1 },
+        { "text": "Alert on replica lag", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stop the cause and help the affected couriers now; change code and setup carefully later." },
+        "wrong": { "body": "Stop the export and fix assignments tonight. Code, replica layout and alerts come next week." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "build",
+      "prompt": "Build a safe courier assignment.",
+      "slots": ["find", "claim", "if taken"],
+      "tray": [
+        { "text": "List nearby free couriers" },
+        { "text": "Conditional update on primary" },
+        { "text": "Try the next candidate" },
+        { "text": "Overwrite the assignment" },
+        { "text": "Wait 5 s, then update" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Find candidates, claim atomically, and move on if the claim fails." },
+        "wrong": { "body": "List candidates, claim with a conditional update, and retry with the next one. Overwriting or waiting doesn't fix the race." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "With the conditional claim, can dispatch still read the candidate list from a replica?",
+      "options": [
+        "Yes: a stale list only causes a failed claim and a retry",
+        "No: every read must hit the primary",
+        "Only if lag is zero"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The primary's claim is the source of truth. Stale candidates cost a retry, not a double booking." },
+        "wrong": { "body": "Correctness now comes from the conditional claim. A stale list just means an extra attempt." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond couriers?",
+      "options": [
+        { "text": "Exclusive claims need an atomic check-and-set", "correct": true },
+        { "text": "Heavy jobs shouldn't share replicas with live traffic", "correct": true },
+        { "text": "Replica lag should be measured and alerted on", "correct": true },
+        { "text": "Reading from the primary prevents all races", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Atomic claims fix the race; isolated replicas and lag alerts reduce the stale reads." },
+        "wrong": { "body": "Fresh reads alone don't stop races. Use atomic claims, keep heavy jobs apart, and alert on lag." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "37 couriers double-booked, 22 min"] },
+          { "cells": ["Trigger", "export pushed replica lag to 4 s"] },
+          { "cells": ["Cause", "check-then-act claim on stale reads"] },
+          { "cells": ["Fixes", "conditional claim, export replica, lag alert"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Dispatch read free couriers from a replica 4 s behind.",
+        "Check-then-act let two workers claim the same courier, even with fresh reads.",
+        "Mitigate by stopping the export and reading from the primary.",
+        "Fix with a conditional claim that retries the next candidate."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "description": "What CAP really says: when a network partition cuts replicas apart, each side must choose between refusing requests and risking inconsistency.",
+  "overview": [
+    "Networks fail in ways that are hard to see. A cable is cut, a firewall rule is wrong, a switch is overloaded, or a server pauses long enough that its peers give up on it. When this splits Dashbite’s database nodes into groups that cannot talk to each other, each group has to decide what to do with the requests it still receives.",
+    "The CAP theorem describes that decision. During a partition, a node can refuse requests it cannot handle safely, staying consistent but becoming unavailable, or it can keep answering and accept that the two sides may diverge. In this lesson you will see why “pick any two of three” is misleading, decide which Dashbite features should prefer consistency and which availability, and work out which side of a split keeps accepting writes.",
+    "You will also meet split brain, where both sides believe they are the leader, and the tools that prevent it: majorities and fencing tokens. Finally, PACELC extends the picture to normal days, when there is no partition but every design still trades latency against consistency."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A network partition: nodes are running, but some can't reach others.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c1", "icon": "phone", "label": "Lisbon users", "x": 0.05, "y": 0.15 },
+          { "id": "a", "icon": "database", "label": "node A", "x": 0.3, "y": 0.75 },
+          { "id": "b", "icon": "database", "label": "node B", "x": 0.7, "y": 0.75 },
+          { "id": "c2", "icon": "phone", "label": "Madrid users", "x": 0.95, "y": 0.15 }
+        ],
+        "edges": [
+          { "from": "c1", "to": "a" },
+          { "from": "a", "to": "b", "tint": "wrong", "style": "dashed", "label": "cut" },
+          { "from": "c2", "to": "b" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "During a partition, each side must choose: refuse what it can't do safely, or answer and risk the sides disagreeing.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Consistent (CP)", "tint": "accent", "items": [{ "icon": "ban" }], "text": "some requests fail" },
+          { "label": "Available (AP)", "tint": "accent", "items": [{ "icon": "git-branch" }], "text": "sides may diverge" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Node B can't reach node A. A Madrid customer tries to redeem a single-use promo code. What should a CP system do?",
+      "options": [
+        "Refuse until it can confirm with A",
+        "Accept it and tell A later",
+        "Accept it twice to be safe"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "B can't know whether Lisbon already used the code. A CP system refuses rather than risk a double redemption." },
+        "wrong": { "body": "B can't check with A, so a consistent system refuses instead of guessing." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "CAP lets you pick any two of consistency, availability and partition tolerance.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Partitions happen whether you like it or not. The real choice is what to give up while one is happening." },
+        "wrong": { "title": "It's false", "body": "You can't opt out of partitions. CAP is about the choice during one: consistency or availability." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "During a partition, should it prefer consistency or availability?",
+      "bins": [
+        { "icon": "lock", "label": "consistency" },
+        { "icon": "globe", "label": "availability" }
+      ],
+      "items": [
+        { "text": "Assigning a courier", "bin": 0 },
+        { "text": "Redeeming a promo code", "bin": 0 },
+        { "text": "Browsing menus", "bin": 1 },
+        { "text": "Adding to the cart", "bin": 1 },
+        { "text": "Reading reviews", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Exclusive claims need agreement. Browsing and carts can keep working and reconcile later." },
+        "wrong": { "body": "Couriers and promo codes must not be claimed twice. Menus, carts and reviews can stay available." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The two choices behave differently during and after a partition.",
+      "visual": {
+        "template": "table",
+        "columns": ["Behaviour", "CP", "AP"],
+        "rows": [
+          { "cells": ["Writes", "refused on the cut-off side", "accepted on both sides"] },
+          { "cells": ["Reads", "may error", "may be stale"] },
+          { "cells": ["After healing", "nothing to fix", "conflicts to resolve"] }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A CP store has 3 nodes. A partition cuts one node off from the other two. Which side keeps taking writes?",
+      "options": ["The two-node side", "The one-node side", "Both sides"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only a majority can accept writes, so at most one side ever does." },
+        "wrong": { "body": "The side with a majority (2 of 3) continues. The lone node refuses writes." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "Which of these can act like a network partition?",
+      "options": [
+        { "text": "A misconfigured firewall rule", "correct": true },
+        { "text": "A long garbage-collection pause", "correct": true },
+        { "text": "An overloaded network switch", "correct": true },
+        { "text": "A slow SQL query on one node", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything that stops messages arriving in time looks like a partition to the other nodes." },
+        "wrong": { "body": "Firewalls, pauses and overloaded switches all stop messages arriving. A slow query doesn't cut nodes off." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Node A stops hearing from node B. What can A know for sure?",
+      "options": [
+        "Only that messages aren't arriving",
+        "That B has crashed",
+        "That B is healthy"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A dead node and an unreachable one look the same from outside. That's what makes partitions hard." },
+        "wrong": { "body": "A can't tell a crash from a cut link. It only knows messages stopped." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "If both sides assume the other is dead and each picks its own leader, you get split brain: two leaders taking conflicting writes.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "a", "icon": "primary", "label": "leader A", "x": 0.15, "y": 0.5, "tint": "wrong" },
+          { "id": "b", "icon": "primary", "label": "leader B", "x": 0.85, "y": 0.5, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "a", "to": "b", "tint": "wrong", "style": "dashed", "both": true, "label": "can't talk" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "match",
+      "prompt": "Match each safeguard to what it does.",
+      "pairs": [
+        { "left": "Majority vote", "right": "Only one side can elect a leader" },
+        { "left": "Fencing token", "right": "Storage rejects an old leader's writes" },
+        { "left": "Leader lease", "right": "Leadership expires unless renewed" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Together they make sure an old, cut-off leader can't keep writing." },
+        "wrong": { "body": "Majorities pick one leader, fencing tokens block stale leaders, leases make leadership expire." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "An old leader comes back after a pause and sends a write with token 41. Storage has already seen token 42. What happens?",
+      "options": ["The write is rejected", "The write is accepted", "Both leaders merge"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A higher token means a newer leader exists. Rejecting the old one prevents split-brain writes." },
+        "wrong": { "body": "41 is older than 42, so the storage refuses it." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "In an AP design, both sides can keep accepting cart edits and merge them after the partition heals.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Carts are a good fit: merging two sets of items is easy and losing availability would cost orders." },
+        "wrong": { "title": "It is true", "body": "That's the AP choice: stay available now, reconcile later." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "PACELC adds the normal case: if there's a Partition, choose A or C; Else, choose Latency or Consistency.",
+      "visual": {
+        "template": "table",
+        "columns": ["When", "Trade-off", "Example"],
+        "rows": [
+          { "cells": ["Partition", "availability vs consistency", "refuse or diverge"] },
+          { "cells": ["Normal day", "latency vs consistency", "async or sync copies"] }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "No partition today. Dashbite's order database waits for a replica in another zone before confirming writes. What is it choosing?",
+      "options": [
+        "Consistency over latency",
+        "Latency over consistency",
+        "Availability over consistency"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each write pays a little extra time so a confirmed write is never lost on failover." },
+        "wrong": { "body": "Waiting for the copy adds latency in exchange for consistency." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Partition behaviour is easy to claim and hard to get right.",
+      "visual": {
+        "template": "fact",
+        "company": "Jepsen",
+        "icon": "search-code",
+        "text": "Since 2013, Jepsen’s published analyses have tested many databases under partitions and found cases of lost or inconsistent writes, often contradicting documented guarantees."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "During a partition, each side chooses: refuse (CP) or diverge (AP).",
+        "Use CP for exclusive claims, AP for browsing and carts.",
+        "Majorities, fencing tokens and leases prevent split brain.",
+        "PACELC: on normal days, it's latency versus consistency."
+      ]
+    }
+  ]
+}

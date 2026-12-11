@@ -1,0 +1,264 @@
+{
+  "description": "Why copies of the same data drift apart, the anomalies customers notice, and the session guarantees that hide them: read-your-writes and monotonic reads.",
+  "overview": [
+    "Dashbite keeps several copies of its order data: a primary that takes writes and replicas that serve most reads. Copies are updated a moment apart, so at any instant two replicas may give different answers to the same question. Most of the time nobody notices. Sometimes a customer sees their order status jump backwards, or their new delivery address vanish right after they saved it.",
+    "In this lesson you will name the anomalies that disagreeing replicas cause: stale reads, losing your own write, time going backwards across refreshes, and effects that appear before their causes. You will match each one to the symptom customers would report, and sort Dashbite’s data into staleness that is harmless and staleness that does real damage.",
+    "You will then learn the practical fixes. Session guarantees such as read-your-writes and monotonic reads can be built with sticky replicas or write-position tokens, critical reads can go to the primary, and replication lag can be measured and alerted on, so the system tells you when copies drift too far apart."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The primary sends each change to its replicas a moment apart. For a short while, they disagree.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "p", "icon": "primary", "label": "primary", "caption": "picked up", "x": 0.1, "y": 0.5 },
+          { "id": "a", "icon": "replica", "label": "replica A", "caption": "picked up", "x": 0.85, "y": 0.1, "tint": "right" },
+          { "id": "b", "icon": "replica", "label": "replica B", "caption": "preparing", "x": 0.85, "y": 0.9, "tint": "warn" }
+        ],
+        "edges": [
+          { "from": "p", "to": "a", "tint": "right" },
+          { "from": "p", "to": "b", "tint": "warn", "style": "dashed", "label": "behind" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Why can two replicas give different answers for the same order?",
+      "options": [
+        "Each one applies changes at its own pace",
+        "One of them has a bug",
+        "Replicas pick values at random"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Asynchronous replication means each copy catches up separately. Disagreement is normal, not a bug." },
+        "wrong": { "body": "Replicas apply the same changes, but not at the same moment. Until they catch up, they differ." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Disagreeing copies cause a few kinds of surprise.",
+      "visual": {
+        "template": "table",
+        "columns": ["Anomaly", "What the customer sees"],
+        "rows": [
+          { "cells": ["Stale read", "slightly old data"] },
+          { "cells": ["Lost own write", "saved change disappears"] },
+          { "cells": ["Going backwards", "status moves back in time"] },
+          { "cells": ["Out of order", "reply before the question"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each complaint to its anomaly.",
+      "pairs": [
+        { "left": "“My new address vanished after saving”", "right": "Lost own write" },
+        { "left": "“It said picked up, then preparing”", "right": "Going backwards" },
+        { "left": "“I saw the reply but not the review”", "right": "Out of order" },
+        { "left": "“The menu showed yesterday's special”", "right": "Stale read" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Naming the anomaly points you to the right fix." },
+        "wrong": { "body": "Vanishing saves are lost own writes; status reversing is going backwards; replies first is out of order; old menus are stale reads." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "One customer, two refreshes, two different replicas. The status goes backwards.",
+      "visual": {
+        "template": "log",
+        "title": "order 8812 · reads",
+        "lines": [
+          { "time": "19:20:01", "level": "info", "text": "read via replica A → picked up" },
+          { "time": "19:20:04", "level": "warn", "text": "read via replica B → preparing" },
+          { "time": "19:20:07", "level": "info", "text": "read via replica A → picked up" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What stops a customer's view from going backwards?",
+      "options": [
+        "Send each session's reads to the same replica",
+        "Add more replicas",
+        "Cache the status for an hour"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One replica only moves forward, so the customer's view only moves forward. This is called monotonic reads." },
+        "wrong": { "body": "Sticking to one replica gives monotonic reads: views never move back in time." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Read-your-writes: after you change something, your own reads must show it. Other people can catch up a bit later.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Broken", "tint": "wrong", "items": [{ "icon": "user" }], "text": "save address → old address shown" },
+          { "label": "Read-your-writes", "tint": "right", "items": [{ "icon": "user" }], "text": "save address → new address shown" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "One way: the primary returns the log position of each write. The session keeps it, and only replicas that have reached it may answer.",
+      "visual": {
+        "template": "code",
+        "title": "read routing",
+        "language": "python",
+        "code": "pos = session.last_write_pos   # e.g. 1052\nreplica = pick_replica()\nif replica.applied_pos >= pos:\n    return replica.read(query)\nreturn primary.read(query)"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A session's last write is at position 1052. The chosen replica has applied up to 1040. What happens?",
+      "options": [
+        "Use another replica, or the primary",
+        "Read from that replica anyway",
+        "Reject the request"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "That replica hasn't seen the customer's own write yet. Find a copy that has." },
+        "wrong": { "body": "1040 is before 1052, so the replica would miss the write. Route to one that's caught up, or the primary." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Out of order: a restaurant replies to a review, but some replicas receive the reply first.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Replica A", "tint": "right", "items": [{ "icon": "doc" }, { "icon": "mail" }], "text": "review, then reply" },
+          { "label": "Replica B", "tint": "wrong", "items": [{ "icon": "mail" }], "text": "reply to… nothing yet" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Pinning a customer to one replica guarantees they see everyone else's latest changes.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It stops their view going backwards. That replica can still lag behind other people's writes." },
+        "wrong": { "title": "It's false", "body": "Sticky replicas give monotonic reads, not freshness. The replica can still be behind." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Is a few seconds of staleness harmless or harmful here?",
+      "bins": [
+        { "icon": "check", "label": "harmless" },
+        { "icon": "triangle-alert", "label": "harmful" }
+      ],
+      "items": [
+        { "text": "Restaurant rating average", "bin": 0 },
+        { "text": "Dish description", "bin": 0 },
+        { "text": "Wallet balance before a charge", "bin": 1 },
+        { "text": "Whether a courier is already assigned", "bin": 1 },
+        { "text": "Number of reviews", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Display data can lag. Data that drives a decision about money or assignments can't." },
+        "wrong": { "body": "Ratings, descriptions and counts can be a bit old. Balances and courier assignments must be current." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "How far behind replicas are varies. Usually it's milliseconds, but heavy jobs can push it to seconds.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "p50", "value": 40 },
+          { "label": "p99", "value": 800, "tint": "warn" },
+          { "label": "during backup", "value": 12000, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "What should Dashbite measure to catch replicas drifting too far?",
+      "options": [
+        "Replication lag per replica, with an alert",
+        "Total number of replicas",
+        "Primary disk size"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Lag tells you how stale reads may be. Alert and take a replica out of rotation if it falls too far behind." },
+        "wrong": { "body": "Measure lag on each replica. That's the number customers feel." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which reduce the harm of disagreeing replicas?",
+      "options": [
+        { "text": "Read critical data from the primary", "correct": true },
+        { "text": "Write-position tokens for read-your-writes", "correct": true },
+        { "text": "Sticky replicas per session", "correct": true },
+        { "text": "Adding more replicas", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Route critical reads, give sessions guarantees, and keep replicas in step." },
+        "wrong": { "body": "More replicas means more copies that can disagree. Use primary reads, tokens and sticky sessions." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "Put read-your-writes with tokens in order.",
+      "items": [
+        "Customer saves a new address",
+        "Primary returns the write's position",
+        "Session stores the position",
+        "Next read checks a replica's position",
+        "Serve from a caught-up copy"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The token carries “at least this new” from the write to the next read." },
+        "wrong": { "body": "Write, get the position, store it, compare on read, then serve from a copy that has it." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "These guarantees have names that you'll see in docs and papers.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "book-open",
+        "text": "CTO Werner Vogels’ 2008 article “Eventually Consistent” described variations such as read-your-writes, session and monotonic read consistency."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Replicas apply changes at their own pace, so they briefly disagree.",
+        "Anomalies: stale reads, lost own writes, going backwards, out of order.",
+        "Sticky replicas give monotonic reads; tokens give read-your-writes.",
+        "Read money and assignments from the primary, and alert on lag."
+      ]
+    }
+  ]
+}

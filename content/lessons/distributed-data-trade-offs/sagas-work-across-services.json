@@ -1,0 +1,265 @@
+{
+  "description": "Coordinate steps across services without a shared transaction: sagas, compensating actions, orchestration vs choreography, idempotency and pending states.",
+  "overview": [
+    "Placing a Dashbite order touches several services, each with its own database: orders, payments, the restaurant, and courier dispatch. No single database transaction can cover them all. If the card is charged and then the restaurant rejects the order, something has to put things right.",
+    "A saga splits the work into local steps, each committed in its own service, and pairs every step with a compensating action that semantically undoes it: a refund for a charge, a release for a reservation, a cancellation for an order. In this lesson you will design those pairs, run compensations in the right order when a step fails, and see why compensation is not the same as the step never happening.",
+    "You will also choose between orchestration, where a coordinator tells each service what to do, and choreography, where services react to each other’s events. Finally, you will make steps safe to retry with idempotency keys, store the saga’s progress durably, and use pending states so other parts of the system do not act on an order that is still being decided."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Placing an order touches four services, each with its own database. There's no single transaction across them.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.1, "y": 0.5 },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.85, "y": 0 },
+          { "id": "r", "icon": "kitchen", "label": "restaurant", "x": 0.85, "y": 0.5 },
+          { "id": "c", "icon": "courier", "label": "dispatch", "x": 0.85, "y": 1 }
+        ],
+        "edges": [
+          { "from": "o", "to": "p" },
+          { "from": "o", "to": "r" },
+          { "from": "o", "to": "c" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Why can't one database transaction cover the whole order?",
+      "options": [
+        "Each service owns a separate database",
+        "Transactions are too slow for food",
+        "Orders don't need consistency"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A local transaction stops at its own database. Across services, you need another approach." },
+        "wrong": { "body": "Each service keeps its own data, so no single transaction spans them." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "A saga is a sequence of local steps. Each step commits in its own service.",
+      "visual": {
+        "template": "steps",
+        "title": "Order saga",
+        "in": { "icon": "cart", "label": "checkout" },
+        "out": { "icon": "check", "label": "confirmed" },
+        "steps": ["Create order (pending)", "Charge card", "Restaurant accepts", "Assign courier"]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Each step has a compensating action that semantically undoes it if a later step fails.",
+      "visual": {
+        "template": "table",
+        "columns": ["Step", "Compensation"],
+        "rows": [
+          { "cells": ["Create order", "mark order cancelled"] },
+          { "cells": ["Charge card", "refund the charge"] },
+          { "cells": ["Restaurant accepts", "cancel the kitchen ticket"] },
+          { "cells": ["Assign courier", "release the courier"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "match",
+      "prompt": "Match each step to its compensation.",
+      "pairs": [
+        { "left": "Reserve a promo code", "right": "Release the code" },
+        { "left": "Charge the card", "right": "Refund" },
+        { "left": "Assign a courier", "right": "Unassign the courier" },
+        { "left": "Send a confirmation email", "right": "Send a cancellation email" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Some steps can't be erased, like an email, so the compensation is a follow-up." },
+        "wrong": { "body": "Release, refund, unassign, and for emails a follow-up cancellation." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "The card is charged, then the restaurant rejects the order. What happens?",
+      "options": [
+        "Compensate completed steps in reverse: refund, then cancel the order",
+        "Leave the charge and retry forever",
+        "Charge the card again"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Undo what succeeded, newest first, and leave the order clearly cancelled." },
+        "wrong": { "body": "Run compensations for the completed steps in reverse order." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "No courier can be found after the restaurant accepted. Put the compensations in order.",
+      "items": [
+        "Cancel the kitchen ticket",
+        "Refund the card",
+        "Mark the order cancelled",
+        "Tell the customer"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Reverse order: the latest completed step is undone first." },
+        "wrong": { "body": "Undo the restaurant first, then the payment, then the order, then notify." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "After compensation, it's as if the saga never happened.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The customer may have seen a charge and a refund, and emails were sent. Compensation is a semantic undo." },
+        "wrong": { "title": "It's false", "body": "Effects were visible along the way. Compensation corrects them; it doesn't erase them." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Two ways to coordinate a saga.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Orchestration", "tint": "accent", "items": [{ "icon": "workflow" }], "text": "a coordinator calls each step" },
+          { "label": "Choreography", "tint": "accent", "items": [{ "icon": "event" }], "text": "services react to events" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Orchestration or choreography?",
+      "bins": [
+        { "icon": "workflow", "label": "orchestration" },
+        { "icon": "event", "label": "choreography" }
+      ],
+      "items": [
+        { "text": "The flow lives in one place", "bin": 0 },
+        { "text": "Easy to see where a saga is stuck", "bin": 0 },
+        { "text": "No central coordinator to run", "bin": 1 },
+        { "text": "Flow is spread across event handlers", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Orchestration centralises the flow; choreography spreads it across services." },
+        "wrong": { "body": "One place and easy tracking means orchestration. No coordinator and handlers everywhere means choreography." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Dashbite's checkout has four steps and detailed failure rules. Which style fits better?",
+      "options": ["Orchestration", "Choreography", "Neither"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "With complex rules, one coordinator that holds the flow is easier to reason about and debug." },
+        "wrong": { "body": "Complex flows are easier to follow and fix when one orchestrator owns them." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Steps and compensations get retried, so each must be idempotent: running it twice does no extra harm.",
+      "visual": {
+        "template": "code",
+        "title": "saga step",
+        "language": "python",
+        "code": "payments.refund(\n    order_id=order.id,\n    idempotency_key=f\"refund-{order.id}\",\n)"
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "The refund call times out. You don't know if it happened. What should the orchestrator do?",
+      "options": [
+        "Retry with the same idempotency key",
+        "Retry with a new key",
+        "Give up and mark it refunded"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The same key makes the retry safe: payments refunds at most once." },
+        "wrong": { "body": "A new key could refund twice; giving up could refund never. Retry with the same key." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Other parts of the system can see a saga half-way. Pending states tell them not to act yet.",
+      "visual": {
+        "template": "states",
+        "states": [
+          { "id": "p", "label": "pending" },
+          { "id": "c", "label": "confirmed", "tint": "right" },
+          { "id": "x", "label": "cancelled", "tint": "wrong" }
+        ],
+        "current": "p",
+        "transitions": [
+          { "from": "p", "to": "c", "label": "all steps done" },
+          { "from": "p", "to": "x", "label": "a step failed" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "The kitchen screen shows an order while its payment is still in progress. What prevents cooking it too early?",
+      "options": [
+        "The kitchen only starts confirmed orders",
+        "The kitchen cooks faster",
+        "Payments are always instant"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Pending acts as a lock in the business sense: visible, but not to be acted on." },
+        "wrong": { "body": "Use the order state: only confirmed orders go to cooking." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "multi",
+      "prompt": "What does a reliable saga need?",
+      "options": [
+        { "text": "A compensation for each step", "correct": true },
+        { "text": "Idempotent steps and compensations", "correct": true },
+        { "text": "Durably stored progress", "correct": true },
+        { "text": "A lock held across all services until the end", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Compensations, idempotency and saved progress, so a crash mid-saga can resume." },
+        "wrong": { "body": "Sagas avoid long cross-service locks. They need compensations, idempotency and durable progress." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "The idea is older than microservices.",
+      "visual": {
+        "template": "fact",
+        "company": "Princeton",
+        "icon": "book-open",
+        "text": "Hector Garcia-Molina and Kenneth Salem introduced sagas in a 1987 paper: long transactions split into steps, each with a compensating transaction."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A saga runs local steps across services instead of one transaction.",
+        "On failure, compensate completed steps in reverse order.",
+        "Orchestration suits complex flows; choreography avoids a coordinator.",
+        "Make steps idempotent, store progress, and use pending states."
+      ]
+    }
+  ]
+}

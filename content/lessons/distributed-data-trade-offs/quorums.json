@@ -1,0 +1,245 @@
+{
+  "description": "Read and write quorums in leaderless replication: N, W and R, why overlapping majorities find the latest value, read repair, and the caveats.",
+  "overview": [
+    "Some databases have no single leader. Every write goes to several replicas at once, and the client waits only for some of them to confirm. Reads do the same: they ask several replicas and take the newest answer. The numbers that control this are N, the number of copies, W, how many must confirm a write, and R, how many must answer a read.",
+    "In this lesson you will see why choosing W and R so that W + R is greater than N means every read overlaps at least one replica that has the latest write, and work out what different settings trade between write speed, read speed and tolerance for failed nodes. You will also see how waiting for a quorum rather than for every replica hides slow nodes and keeps latency low.",
+    "Quorums are not magic. You will follow read repair, which brings stale replicas up to date during reads, and sloppy quorums with hinted handoff, which keep writes flowing when home replicas are down but quietly break the overlap guarantee. The lesson ends with the caveats that still apply when the arithmetic looks right."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "In leaderless replication, the client sends each write to every replica and waits for only some of them to confirm.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "c", "icon": "service", "label": "client", "x": 0.1, "y": 0.5 },
+          { "id": "a", "icon": "database", "label": "A", "x": 0.85, "y": 0.05, "tint": "right" },
+          { "id": "b", "icon": "database", "label": "B", "x": 0.85, "y": 0.5, "tint": "right" },
+          { "id": "d", "icon": "database", "label": "C", "x": 0.85, "y": 0.95, "muted": true }
+        ],
+        "edges": [
+          { "from": "c", "to": "a", "tint": "right", "label": "ok" },
+          { "from": "c", "to": "b", "tint": "right", "label": "ok" },
+          { "from": "c", "to": "d", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Three numbers set the rules.",
+      "visual": {
+        "template": "table",
+        "columns": ["Number", "Meaning", "Example"],
+        "rows": [
+          { "cells": ["N", "copies of each item", "3"] },
+          { "cells": ["W", "confirms needed for a write", "2"] },
+          { "cells": ["R", "answers needed for a read", "2"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "With N = 3, W = 2 and R = 2, why does a read find the latest write?",
+      "options": [
+        "Any 2 readers and any 2 writers share at least one replica",
+        "Every replica always has the latest write",
+        "Reads go to the leader"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "2 + 2 > 3, so the read set and write set must overlap. That shared replica has the new value." },
+        "wrong": { "body": "Since W + R > N, at least one replica read also took the write." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "With N = 3, W = 1 and R = 1, every read is guaranteed to see the latest write.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "1 + 1 isn't greater than 3. The read can hit a replica the write never reached." },
+        "wrong": { "title": "It's false", "body": "W + R = 2, not more than N = 3, so reads and writes may not overlap." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "N = 5 and W = 3. What's the smallest R that guarantees overlap?",
+      "options": ["3", "2", "5"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "3 + 3 = 6 > 5. With R = 2, 3 + 2 = 5, which isn't enough." },
+        "wrong": { "body": "You need W + R > N: 3 + R > 5, so R = 3." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "match",
+      "prompt": "Match each setting (N = 3) to its trade-off.",
+      "pairs": [
+        { "left": "W = 3, R = 1", "right": "Fast reads; writes fail if a node is down" },
+        { "left": "W = 1, R = 3", "right": "Fast writes; reads fail if a node is down" },
+        { "left": "W = 2, R = 2", "right": "Balanced; tolerates one node down" },
+        { "left": "W = 1, R = 1", "right": "Fastest; reads may be stale" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Moving load between W and R shifts which operation is fast and which needs every node." },
+        "wrong": { "body": "Needing all 3 makes that operation fragile; 2 and 2 is balanced; 1 and 1 gives up the overlap." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "N = 3, W = 2, R = 2. One replica is down. What still works?",
+      "options": ["Both reads and writes", "Only reads", "Nothing"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Two live replicas are enough for both quorums. With two down, neither would work." },
+        "wrong": { "body": "Two replicas remain, and both W and R need only two." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Quorums also hide slow nodes. A write waits for the fastest W replicas, not all of them.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "A", "value": 4, "tint": "right" },
+          { "label": "B", "value": 5, "tint": "right" },
+          { "label": "C", "value": 6, "tint": "right" },
+          { "label": "D", "value": 40 },
+          { "label": "E", "value": 90, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "N = 5, with replies in 4, 5, 6, 40 and 90 ms. Roughly how long does a W = 3 write take?",
+      "options": ["About 6 ms", "About 90 ms", "About 4 ms"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "It finishes when the third confirmation arrives. The slow nodes catch up in the background." },
+        "wrong": { "body": "The write waits for the 3rd fastest reply: 6 ms." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "A read compares versions, returns the newest, and fixes replicas that were behind. That's read repair.",
+      "visual": {
+        "template": "log",
+        "title": "read courier:41 (R = 3)",
+        "lines": [
+          { "level": "info", "text": "A → v7 on delivery" },
+          { "level": "info", "text": "B → v7 on delivery" },
+          { "level": "warn", "text": "C → v6 available" },
+          { "level": "info", "text": "return v7; write v7 to C" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Some items are rarely read. How do their stale replicas catch up?",
+      "options": [
+        "A background process compares and syncs replicas",
+        "Read repair handles it",
+        "They never do"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Read repair only fixes what gets read. A background anti-entropy process covers the rest." },
+        "wrong": { "body": "Read repair needs reads. Background sync, often called anti-entropy, handles quiet items." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Sloppy quorum: if an item's home replicas are down, write to stand-in nodes, which hand the data back later.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "service", "label": "client", "x": 0.08, "y": 0.5 },
+          { "id": "h", "icon": "database", "label": "home C", "x": 0.85, "y": 0.1, "muted": true },
+          { "id": "s", "icon": "database", "label": "stand-in E", "x": 0.85, "y": 0.9, "tint": "warn" }
+        ],
+        "edges": [
+          { "from": "c", "to": "h", "tint": "muted", "style": "dashed" },
+          { "from": "c", "to": "s", "tint": "warn", "label": "hinted" },
+          { "from": "s", "to": "h", "tint": "muted", "style": "dashed", "label": "later" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "With a sloppy quorum, W + R > N still guarantees a read sees the latest write.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The write may sit on stand-ins that a normal read doesn't ask. You gain availability and lose the overlap." },
+        "wrong": { "title": "It's false", "body": "Stand-in nodes aren't in the read set, so the overlap can be missed until handoff." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Put a quorum read with read repair in order.",
+      "items": [
+        "Send the read to the replicas",
+        "Wait for R answers",
+        "Pick the newest version",
+        "Return it to the caller",
+        "Write it back to stale replicas"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Answer quickly, then tidy up the stale copies." },
+        "wrong": { "body": "Ask, wait for R, choose the newest, return it, then repair." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which caveats apply even when W + R > N?",
+      "options": [
+        { "text": "Concurrent writes can still conflict", "correct": true },
+        { "text": "Clock-based “newest” can drop a write", "correct": true },
+        { "text": "Sloppy quorums break the overlap", "correct": true },
+        { "text": "Reads always need every replica", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Quorums give overlap, not full strong consistency." },
+        "wrong": { "body": "Conflicts, clocks and sloppy quorums still bite. Reads only need R replicas." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "These settings come from a well-known paper.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "book-open",
+        "text": "The 2007 Dynamo paper describes configurable N, R and W, with (3, 2, 2) as a common setting, plus sloppy quorums and hinted handoff."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "N copies; writes wait for W, reads for R.",
+        "W + R > N makes reads overlap the latest write.",
+        "Quorums hide slow nodes; read repair and background sync fix stale copies.",
+        "Sloppy quorums, clocks and concurrent writes still need care."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "description": "What strong and eventual consistency promise, what each costs in latency and availability, and how to choose per feature rather than per system.",
+  "overview": [
+    "Strong consistency promises that a distributed store behaves like a single copy: once a write succeeds, every later read, from anywhere, sees it. Eventual consistency promises less: if writes stop, all copies will end up with the same value, but in the meantime a read may return something older. Both are useful, and Dashbite uses each in different places.",
+    "In this lesson you will pin down what each promise means and what it does not mean, and measure the cost of the stronger one: writes that wait for copies to confirm, latency that grows with distance, and requests that must fail when not enough copies can be reached. You will see why “eventual” does not mean “wrong forever”.",
+    "Most of the lesson is about choosing. You will sort Dashbite’s features by the guarantee they need, from single-use promo codes and courier assignments to rating averages and review counts, use conditional writes to keep a promo code single-use, and match common guarantees, linearizable, read-your-writes, monotonic and eventual, to the features that need them."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Two promises a distributed store can make about reads.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Strong", "tint": "accent", "items": [{ "icon": "database" }], "text": "acts like one copy: reads see the latest write" },
+          { "label": "Eventual", "tint": "accent", "items": [{ "icon": "replica" }, { "icon": "replica" }], "text": "copies agree once writes stop" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "true_false",
+      "statement": "Eventual consistency means data may stay wrong forever.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Copies converge, usually within milliseconds. The catch is that reads in between can be old." },
+        "wrong": { "title": "It's false", "body": "Eventually consistent copies do converge. Only reads during the gap can be stale." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Strong consistency usually means a write waits until enough copies confirm it.",
+      "visual": {
+        "template": "steps",
+        "title": "Strong write",
+        "in": { "icon": "send", "label": "write" },
+        "out": { "icon": "check", "label": "success" },
+        "steps": ["Leader stores it", "Copies confirm", "Then reply"]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "What does strong consistency usually cost?",
+      "options": [
+        "Slower writes, and failed requests when copies can't be reached",
+        "Nothing, it's always better",
+        "More stale reads"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Waiting for confirmations adds latency, and when too few copies answer, the store must refuse." },
+        "wrong": { "body": "The price is latency and availability: writes wait for copies and fail if they can't be reached." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The further away the copies that must confirm, the slower every write.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "async replica", "value": 3, "tint": "right" },
+          { "label": "sync, same region", "value": 6 },
+          { "label": "sync, other continent", "value": 95, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "sort",
+      "prompt": "Does it need strong consistency, or is eventual fine?",
+      "bins": [
+        { "icon": "lock", "label": "strong" },
+        { "icon": "refresh", "label": "eventual" }
+      ],
+      "items": [
+        { "text": "Single-use promo code", "bin": 0 },
+        { "text": "One courier per order", "bin": 0 },
+        { "text": "Wallet balance before a charge", "bin": 0 },
+        { "text": "Restaurant rating average", "bin": 1 },
+        { "text": "Review count", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Uniqueness and money need strong; counts and averages can lag." },
+        "wrong": { "body": "Promo codes, courier assignment and balances need strong. Ratings and counts are fine eventually." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "The strongest form, linearizable, adds one rule: once any read sees a new value, no later read anywhere may see an older one.",
+      "visual": {
+        "template": "log",
+        "title": "dish 77 stock · reads",
+        "lines": [
+          { "time": "19:30:00.10", "level": "info", "text": "write: sold out" },
+          { "time": "19:30:00.20", "level": "info", "text": "Ana reads → sold out" },
+          { "time": "19:30:00.30", "level": "error", "text": "Ben reads → available (not allowed)" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "In an eventually consistent store, could Ben still see “available” after Ana saw “sold out”?",
+      "options": [
+        "Yes, if he reads a replica that's behind",
+        "No, never",
+        "Only if Ana cancels"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Eventual consistency allows it for a short while. A linearizable store doesn't." },
+        "wrong": { "body": "A lagging replica can still say available. Only a linearizable store rules that out." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "For a single-use promo code, let one place decide: a conditional write on the primary.",
+      "visual": {
+        "template": "code",
+        "title": "redeem promo",
+        "language": "sql",
+        "code": "UPDATE promo_codes\nSET used_by = :customer\nWHERE code = :code AND used_by IS NULL;\n-- 1 row: redeemed; 0 rows: already used"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Two customers redeem the same code at the same moment. The conditional update runs for both. What happens?",
+      "options": [
+        "One updates 1 row, the other 0 rows",
+        "Both update 1 row",
+        "Both fail"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The primary applies them one after the other. The second finds used_by already set." },
+        "wrong": { "body": "The writes are serialized on the primary. Only the first matches `used_by IS NULL`." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Most real systems mix: strong consistency for some data, eventual for the rest.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Choose per feature. Paying for strong consistency everywhere wastes latency where nobody needs it." },
+        "wrong": { "title": "It is true", "body": "The right choice depends on the data, so one system usually uses both." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Match each guarantee to a Dashbite feature that needs it.",
+      "pairs": [
+        { "left": "Linearizable", "right": "Single-use promo code" },
+        { "left": "Read-your-writes", "right": "Seeing your new address" },
+        { "left": "Monotonic reads", "right": "Order status never going back" },
+        { "left": "Eventual", "right": "Rating average" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each feature gets the weakest guarantee that keeps it correct." },
+        "wrong": { "body": "Promo codes need linearizable; addresses need read-your-writes; status needs monotonic reads; ratings are fine eventually." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Menus are read from replicas that may lag 2 s. A price just changed. How does checkout avoid charging the old price?",
+      "options": [
+        "Re-read the price from the primary at checkout",
+        "Make all menu reads strongly consistent",
+        "Hope the replica has caught up"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Browsing stays fast and eventual; the one read that moves money is strong." },
+        "wrong": { "body": "Keep browsing cheap and check the price once, on the primary, when it matters." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which are signs a feature needs strong consistency?",
+      "options": [
+        { "text": "Something must be unique", "correct": true },
+        { "text": "Money moves based on the value", "correct": true },
+        { "text": "Only one actor may claim it", "correct": true },
+        { "text": "It's shown on a busy page", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Uniqueness, money and exclusive claims. Popularity alone doesn't call for it." },
+        "wrong": { "body": "Uniqueness, money and single claims need strong. A busy page usually just needs to be fast." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Dashbite wants a review count that's correct to the second on every replica worldwide. What's the best response?",
+      "options": [
+        "Question it: an approximate count is fine",
+        "Use synchronous replication worldwide",
+        "Count on the client"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Nobody is harmed by a count that's a second old. Strong global consistency would slow every review." },
+        "wrong": { "body": "The cost is high and the benefit tiny. Push back: eventual is right for counts." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Strong consistency at global scale is possible, but it takes special engineering.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "clock",
+        "text": "Its Spanner database, described in a 2012 paper, uses GPS receivers and atomic clocks (TrueTime) to give globally consistent transactions."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Strong: acts like one copy. Eventual: copies converge once writes stop.",
+        "Strong costs latency and availability, growing with distance.",
+        "Use strong for uniqueness, money and claims; eventual for counts and displays.",
+        "Choose per feature, and check critical values once on the primary."
+      ]
+    }
+  ]
+}

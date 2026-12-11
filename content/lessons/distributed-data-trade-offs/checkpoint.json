@@ -1,0 +1,258 @@
+{
+  "description": "Checkpoint for the Distributed data trade-offs unit: replica anomalies, consistency models, CAP, quorums, write conflicts and sagas.",
+  "overview": [
+    "This checkpoint covers the Distributed data trade-offs unit in eighteen questions. It opens with replicas that disagree: naming the anomaly behind a customer’s complaint, and choosing between sticky replicas, write-position tokens and primary reads to hide it. Then it asks you to decide which Dashbite features need strong consistency and which are fine with eventual.",
+    "The middle section covers partitions and quorums. You will choose between refusing requests and accepting divergence during a network split, work out which side of a split keeps taking writes, prevent split brain with fencing tokens, and do the arithmetic of N, W and R, including what happens when a node goes down.",
+    "The final questions are about writes that collide and work that spans services: why last-writer-wins can keep the wrong value, how version vectors and CRDT counters help, and how a saga compensates completed steps when a later one fails, retrying safely with idempotency keys. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "match",
+      "prompt": "Match each complaint to its anomaly.",
+      "pairs": [
+        { "left": "“My saved address disappeared”", "right": "Lost own write" },
+        { "left": "“Status went from delivered to on the way”", "right": "Going backwards" },
+        { "left": "“The menu shows an old price”", "right": "Stale read" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each anomaly has its own fix." },
+        "wrong": { "body": "Vanishing saves are lost own writes, reversing status is going backwards, old prices are stale reads." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Which fix gives a customer read-your-writes after they update their address?",
+      "options": [
+        "Store the write's position and read only from copies that reached it",
+        "Add more replicas",
+        "Cache the old address longer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A position token makes sure the read comes from a copy that has the write." },
+        "wrong": { "body": "Track the write position and route the read to a copy that's caught up, or to the primary." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Sticky replicas guarantee a customer sees everyone's latest changes.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "They prevent going backwards. The replica can still lag behind others' writes." },
+        "wrong": { "title": "It's false", "body": "Sticky replicas give monotonic reads, not freshness." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Strong consistency, or is eventual fine?",
+      "bins": [
+        { "icon": "lock", "label": "strong" },
+        { "icon": "refresh", "label": "eventual" }
+      ],
+      "items": [
+        { "text": "Single-use promo code", "bin": 0 },
+        { "text": "Courier assignment", "bin": 0 },
+        { "text": "Review count", "bin": 1 },
+        { "text": "Restaurant rating", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Uniqueness and claims need strong; counts and averages can lag." },
+        "wrong": { "body": "Promo codes and couriers need strong. Counts and ratings are fine eventually." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "What does strong consistency usually cost?",
+      "options": [
+        "Higher write latency and lower availability during failures",
+        "More stale reads",
+        "Nothing"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Writes wait for confirmations, and fail when too few copies are reachable." },
+        "wrong": { "body": "The cost is latency and availability." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Two customers redeem the same code at once with `UPDATE … WHERE used_by IS NULL`. What happens?",
+      "options": ["One updates 1 row, the other 0", "Both update 1 row", "Both fail"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The primary applies them in turn; the second no longer matches." },
+        "wrong": { "body": "The conditional update lets exactly one succeed." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "CAP lets a system opt out of partitions and keep both consistency and availability.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Partitions happen anyway. The choice is what to give up while one lasts." },
+        "wrong": { "title": "It's false", "body": "You can't avoid partitions; you choose consistency or availability during them." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A 5-node CP store splits into groups of 3 and 2. Which group keeps accepting writes?",
+      "options": ["The 3-node group", "The 2-node group", "Both"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only a majority may write, so at most one side does." },
+        "wrong": { "body": "3 of 5 is a majority; 2 isn't." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "An old leader returns from a pause and writes with fencing token 8. Storage has seen token 9. What happens?",
+      "options": ["The write is rejected", "The write is accepted", "Token 9 is reset"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A higher token means a newer leader. Rejecting the old one prevents split-brain writes." },
+        "wrong": { "body": "8 is older than 9, so storage refuses it." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "During a partition, prefer consistency or availability?",
+      "bins": [
+        { "icon": "lock", "label": "consistency" },
+        { "icon": "globe", "label": "availability" }
+      ],
+      "items": [
+        { "text": "Wallet balance", "bin": 0 },
+        { "text": "Promo redemption", "bin": 0 },
+        { "text": "Menu browsing", "bin": 1 },
+        { "text": "Cart edits", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Money and exclusive claims refuse; browsing and carts stay up." },
+        "wrong": { "body": "Balances and promos need consistency. Menus and carts can stay available." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "N = 5, W = 2. What's the smallest R so reads overlap the latest write?",
+      "options": ["4", "3", "2"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "2 + 4 = 6 > 5. With R = 3, 2 + 3 = 5, which isn't enough." },
+        "wrong": { "body": "You need W + R > N: 2 + R > 5, so R = 4." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "N = 3, W = 2, R = 2. Two replicas are down. What still works?",
+      "options": ["Neither reads nor writes", "Only reads", "Both"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One live replica can't make a quorum of 2." },
+        "wrong": { "body": "Both W and R need 2 replicas; only 1 is up." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "Last-writer-wins with device clocks can keep an older edit over a newer one.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "A device with a fast clock stamps its writes as later than they really were." },
+        "wrong": { "title": "It is true", "body": "Clock skew can make an older edit look newer." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Version X is {A:2, B:3}. Version Y is {A:3, B:2}. What's their relationship?",
+      "options": ["Concurrent: a conflict to resolve", "X is newer", "Y is newer"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each is ahead on one counter, so neither includes the other." },
+        "wrong": { "body": "X is ahead for B, Y for A. Neither descends from the other." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "match",
+      "prompt": "Match each kind of data to a conflict strategy.",
+      "pairs": [
+        { "left": "Like count", "right": "CRDT counter" },
+        { "left": "Cart items", "right": "Merge with tombstones" },
+        { "left": "Courier assignment", "right": "Single owner, no conflicts" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Merge where merging is correct; avoid conflicts where it isn't." },
+        "wrong": { "body": "Counts use CRDTs, carts merge with tombstones, assignments avoid conflicts." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "Payment and restaurant steps succeeded, then courier assignment failed. Put the saga's next actions in order.",
+      "items": [
+        "Cancel the kitchen ticket",
+        "Refund the card",
+        "Mark the order cancelled",
+        "Notify the customer"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Compensate completed steps newest first, then tell the customer." },
+        "wrong": { "body": "Reverse order: restaurant, then payment, then order, then notify." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "A saga's refund call times out. What should the orchestrator do?",
+      "options": [
+        "Retry with the same idempotency key",
+        "Retry with a new key",
+        "Assume it worked"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The same key makes the retry safe: at most one refund." },
+        "wrong": { "body": "A new key may refund twice; assuming may refund never. Retry with the same key." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "multi",
+      "prompt": "Which prevent two dispatch workers from claiming the same courier?",
+      "options": [
+        { "text": "A conditional update that only claims free couriers", "correct": true },
+        { "text": "Routing each courier's writes to one owner", "correct": true },
+        { "text": "Reading candidates from the primary only", "correct": false },
+        { "text": "Last-writer-wins on the assignment", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Atomic claims or a single owner close the race. Fresh reads and LWW don't." },
+        "wrong": { "body": "Use an atomic conditional claim or a single owner. Fresh reads still race, and LWW drops one claim." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Distributed data, covered",
+      "points": [
+        "Hide replica lag with session guarantees and primary reads where it matters.",
+        "Use strong consistency for money and claims, eventual for displays.",
+        "During partitions, majorities and fencing keep one leader; W + R > N overlaps reads.",
+        "Merge with CRDTs or tombstones, avoid conflicts on claims, and compensate sagas."
+      ]
+    }
+  ]
+}

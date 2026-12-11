@@ -1,0 +1,246 @@
+{
+  "description": "When two copies accept different writes to the same data: last-writer-wins and clock skew, field merges, version vectors, CRDTs, and avoiding conflicts.",
+  "overview": [
+    "If more than one copy of Dashbite’s data accepts writes, through multiple leaders, offline devices or an available-first design during a partition, two people can change the same thing at the same time. When the copies sync, the system has to decide what the result is. That is a write conflict, and every multi-writer design needs a plan for it.",
+    "In this lesson you will compare the common plans. Last-writer-wins is simple, but it silently throws away one write and trusts clocks that can be seconds apart. Field-level merges keep both changes when they touch different fields. Version vectors tell whether one write really came after another or whether they were concurrent, and CRDTs such as counters and sets merge automatically by design.",
+    "You will also see where merging goes wrong, like deleted cart items that reappear, and why tombstones fix it. Finally, you will sort Dashbite’s data into conflicts that can be merged and conflicts that should be avoided altogether by giving each record a single owner."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "During a partition, two staff at the same restaurant change its closing time on two different copies.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "t", "icon": "tablet", "label": "tablet", "caption": "close 22:00", "x": 0.08, "y": 0.5 },
+          { "id": "a", "icon": "database", "label": "copy A", "x": 0.35, "y": 0.5 },
+          { "id": "b", "icon": "database", "label": "copy B", "x": 0.65, "y": 0.5 },
+          { "id": "p", "icon": "phone", "label": "phone", "caption": "close 23:00", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "t", "to": "a" },
+          { "from": "a", "to": "b", "tint": "wrong", "style": "dashed", "both": true },
+          { "from": "p", "to": "b" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "There are a handful of ways to settle a conflict.",
+      "visual": {
+        "template": "table",
+        "columns": ["Strategy", "Idea"],
+        "rows": [
+          { "cells": ["Last writer wins", "keep the latest timestamp"] },
+          { "cells": ["Field merge", "combine changes to different fields"] },
+          { "cells": ["Keep both", "store both, let someone choose"] },
+          { "cells": ["CRDT", "data types that always merge"] },
+          { "cells": ["Avoid", "one owner writes each record"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "With last-writer-wins, what happens to the other write?",
+      "options": [
+        "It's silently discarded",
+        "It's saved as a draft",
+        "The user is asked to choose"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "LWW is simple because it throws data away without telling anyone." },
+        "wrong": { "body": "Last-writer-wins keeps one value and quietly drops the other." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "And “latest” depends on clocks. Here the tablet's clock runs 3 seconds fast.",
+      "visual": {
+        "template": "log",
+        "title": "restaurant 19 · hours",
+        "lines": [
+          { "time": "real 19:00:00", "level": "info", "text": "tablet writes 22:00, stamped 19:00:03" },
+          { "time": "real 19:00:02", "level": "info", "text": "phone writes 23:00, stamped 19:00:02" },
+          { "time": "sync", "level": "error", "text": "LWW keeps 22:00 (the older edit)" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Last-writer-wins with device clocks always keeps the truly most recent edit.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Clocks drift. A fast clock can make an older write look newer." },
+        "wrong": { "title": "It's false", "body": "Clock skew means timestamps can lie about which write came last." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "One manager changes a dish's price, another changes its description, at the same time. What's the best result?",
+      "options": [
+        "Keep both: new price and new description",
+        "Keep only the later edit",
+        "Reject both"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "They touched different fields, so a field-level merge keeps both without any real conflict." },
+        "wrong": { "body": "Different fields don't conflict. Merge them and keep both changes." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Version vectors tell whether one write came after another, or whether they happened concurrently.",
+      "visual": {
+        "template": "table",
+        "columns": ["Version X", "Version Y", "Result"],
+        "rows": [
+          { "cells": ["A:2 B:1", "A:1 B:1", "X is newer"] },
+          { "cells": ["A:2 B:1", "A:1 B:2", "concurrent"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Version X is {A:3, B:1}. Version Y is {A:2, B:1}. What's their relationship?",
+      "options": ["X came after Y: no conflict", "They're concurrent", "Y came after X"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "X is at least as high everywhere and higher for A, so it already includes Y." },
+        "wrong": { "body": "Every count in X is ≥ Y's, so X descends from Y. Keep X." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Carts are often merged by combining items from both copies. Done naively, a removed item can come back.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Copy A", "tint": "accent", "items": [{ "icon": "cart" }], "text": "pizza, cola (removed fries)" },
+          { "label": "Copy B", "tint": "accent", "items": [{ "icon": "cart" }], "text": "pizza, fries, cola" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Merging A and B by combining items gives pizza, fries and cola. How do you keep fries removed?",
+      "options": [
+        "Record the removal as a marker (a tombstone)",
+        "Always keep the smaller cart",
+        "Remove items that appear only once"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A tombstone says “fries removed”, so the merge knows it isn't just missing." },
+        "wrong": { "body": "The merge can't tell “removed” from “never added” unless the removal is recorded." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "CRDTs are data types that always merge the same way. A counter keeps one count per replica and adds them up.",
+      "visual": {
+        "template": "code",
+        "title": "grow-only counter",
+        "language": "python",
+        "code": "counts = {\"A\": 5, \"B\": 3}   # likes per replica\n\ndef merge(x, y):\n    return {r: max(x.get(r, 0), y.get(r, 0))\n            for r in x.keys() | y.keys()}\n\ntotal = sum(counts.values())   # 8"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Replica A recorded 5 likes and replica B recorded 3 different likes. What's the merged total?",
+      "options": ["8", "5", "3"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each replica's own count is kept, and the total is their sum. No like is lost." },
+        "wrong": { "body": "A CRDT counter sums each replica's own count: 5 + 3 = 8." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "match",
+      "prompt": "Match each kind of data to a sensible conflict strategy.",
+      "pairs": [
+        { "left": "Shopping cart", "right": "Merge items, with tombstones" },
+        { "left": "Like count", "right": "CRDT counter" },
+        { "left": "Restaurant profile", "right": "Field-level merge" },
+        { "left": "Payment status", "right": "Single owner, no conflicts" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pick the strategy that fits how the data is used." },
+        "wrong": { "body": "Carts merge items, counts use CRDTs, profiles merge by field, payments avoid conflicts." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Can conflicts be merged, or should they be avoided?",
+      "bins": [
+        { "icon": "git-merge", "label": "merge" },
+        { "icon": "ban", "label": "avoid" }
+      ],
+      "items": [
+        { "text": "Cart items", "bin": 0 },
+        { "text": "Review likes", "bin": 0 },
+        { "text": "Courier assignment", "bin": 1 },
+        { "text": "Wallet balance", "bin": 1 },
+        { "text": "Kitchen notes", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "When a merge can't be correct, like two couriers or a balance, prevent the conflict instead." },
+        "wrong": { "body": "Carts, likes and notes merge fine. Couriers and balances need a single writer." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "What's the simplest way to avoid conflicts on an order's status?",
+      "options": [
+        "Send all writes for that order to one owner",
+        "Let any region write it",
+        "Use last-writer-wins"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One owner per record means writes are ordered in one place, so there's nothing to merge." },
+        "wrong": { "body": "Routing an order's writes to a single owner removes the conflict entirely." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Even large systems have lived with merge surprises.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "cart",
+        "text": "The 2007 Dynamo paper explains that shopping-cart versions are merged so “add to cart” is never lost, and notes that deleted items can resurface."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Multiple writers mean the same data can change in two places.",
+        "Last-writer-wins drops data and trusts clocks that drift.",
+        "Version vectors detect concurrency; field merges and CRDTs combine safely.",
+        "Use tombstones for removals, and single owners where merges can't be right."
+      ]
+    }
+  ]
+}
