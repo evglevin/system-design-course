@@ -1,5 +1,14 @@
 import { absoluteUrl, SITE_NAME, SITE_OG_IMAGE } from './site'
 
+/**
+ * Head tags of the not-found page. The /404 route (prerendered to 404.html) and the root route, whenever a match is
+ * not found, both emit them last, so the static 404.html head matches what the client renders at any unknown URL.
+ */
+export const NOT_FOUND_META = [
+  { title: `Page not found · ${SITE_NAME}` },
+  { name: 'robots', content: 'noindex' },
+]
+
 interface SeoInput {
   title: string
   description: string

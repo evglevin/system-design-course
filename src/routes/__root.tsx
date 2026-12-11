@@ -1,21 +1,23 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, Suspense, useEffect } from 'react'
 import { NotFound } from '~/components/NotFound'
+import { NOT_FOUND_META } from '~/lib/seo'
 import { THEME_COLOR, themeBootScript, watchSystemTheme } from '~/lib/theme'
 import appCss from '~/styles/app.css?url'
 
 const base = import.meta.env.BASE_URL
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { name: 'theme-color', content: THEME_COLOR.light },
       { name: 'color-scheme', content: 'light dark' },
       { name: 'format-detection', content: 'telephone=no' },
+      ...(matches.some((m) => m._notFound || m.status === 'notFound') ? NOT_FOUND_META : []),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
@@ -27,8 +29,20 @@ export const Route = createRootRoute({
     scripts: [{ children: themeBootScript }],
   }),
   component: RootComponent,
-  notFoundComponent: NotFound,
+  notFoundComponent: RootNotFound,
 })
+
+/**
+ * 404.html is the /404 route, rendered inside the root Outlet's Suspense boundary. The same boundary here keeps
+ * hydration of that file at an unknown URL free of mismatches.
+ */
+function RootNotFound() {
+  return (
+    <Suspense>
+      <NotFound />
+    </Suspense>
+  )
+}
 
 function RootComponent() {
   return (
