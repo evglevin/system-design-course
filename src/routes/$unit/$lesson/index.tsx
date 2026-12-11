@@ -7,7 +7,7 @@ import { loadOverview, requireLesson } from '~/content/route-data'
 import { findUnit, kindLabel, type LessonMeta, neighbours } from '~/content/track'
 import { useProgress } from '~/lib/progress'
 import { seo } from '~/lib/seo'
-import { absoluteUrl, SITE_NAME } from '~/lib/site'
+import { absoluteUrl, lessonOgImage, SITE_NAME } from '~/lib/site'
 
 export const Route = createFileRoute('/$unit/$lesson/')({
   loader: ({ params }) => loadOverview(params.unit, params.lesson),
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/$unit/$lesson/')({
       description: loaderData.description,
       path: meta.path,
       type: 'article',
-      image: `/og/${meta.unitSlug}/${meta.slug}.png`,
+      image: lessonOgImage(meta.unitSlug, meta.slug),
       imageAlt: `${meta.title}, a lesson in the ${meta.unitTitle} unit`,
       jsonLd: [
         {

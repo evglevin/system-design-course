@@ -2,6 +2,7 @@ import { ClientOnly, createFileRoute } from '@tanstack/react-router'
 import { Player, PlayerSkeleton } from '~/components/player/Player'
 import { loadPlayable, requireLesson } from '~/content/route-data'
 import { seo } from '~/lib/seo'
+import { lessonOgImage } from '~/lib/site'
 
 export const Route = createFileRoute('/$unit/$lesson/play')({
   loader: ({ params }) => loadPlayable(params.unit, params.lesson),
@@ -11,7 +12,7 @@ export const Route = createFileRoute('/$unit/$lesson/play')({
       title: `${meta.title} (lesson player)`,
       description: loaderData?.description ?? meta.title,
       path: `${meta.path}/play`,
-      image: `/og/${meta.unitSlug}/${meta.slug}.png`,
+      image: lessonOgImage(meta.unitSlug, meta.slug),
       noindex: true,
     })
   },

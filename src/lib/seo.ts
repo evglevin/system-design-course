@@ -1,4 +1,4 @@
-import { absoluteUrl, SITE_NAME } from './site'
+import { absoluteUrl, SITE_NAME, SITE_OG_IMAGE } from './site'
 
 interface SeoInput {
   title: string
@@ -19,7 +19,7 @@ interface SeoInput {
  */
 export function seo(input: SeoInput) {
   const url = absoluteUrl(input.path)
-  const image = absoluteUrl(input.image ?? '/og/site.png')
+  const image = absoluteUrl(input.image ?? SITE_OG_IMAGE)
   const fullTitle = input.title === SITE_NAME ? SITE_NAME : `${input.title} · ${SITE_NAME}`
 
   const meta = [

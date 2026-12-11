@@ -10,3 +10,9 @@ export function absoluteUrl(path: string): string {
   if (path === '/' || path === '') return `${SITE_URL}/`
   return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`
 }
+
+/** Social preview images (1200×630 JPEG) live in public/og/. */
+export const SITE_OG_IMAGE = '/og/site.jpg'
+export function lessonOgImage(unitSlug: string, lessonSlug: string): string {
+  return `/og/${unitSlug}/${lessonSlug}.jpg`
+}

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { isIconKey } from '../src/components/icons'
@@ -89,4 +89,20 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
       expect(file.screens.filter((s) => s.type === 'concept').length).toBeLessThanOrEqual(2)
     }
   })
+})
+
+describe('social preview images', () => {
+  // Images are generated separately; until they are committed this only runs in strict mode.
+  const ogDir = join(import.meta.dirname, '..', 'public', 'og')
+  const expected = [
+    'site.jpg',
+    ...track.units.flatMap((u) => u.lessons.map((l) => `${u.slug}/${l.slug}.jpg`)),
+  ]
+  it.skipIf(!existsSync(join(ogDir, 'site.jpg')) && !strict)(
+    'exist for the site and every lesson',
+    () => {
+      const missing = expected.filter((f) => !existsSync(join(ogDir, f)))
+      expect(missing, 'missing OG images').toEqual([])
+    },
+  )
 })
