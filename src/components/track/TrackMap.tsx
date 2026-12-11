@@ -283,9 +283,7 @@ function LessonCard({ lesson, done }: { lesson: LessonMeta; done: boolean }) {
           {lesson.title}
         </Link>
       </h3>
-      <p className="mt-1.5 text-[15px] text-white/95">
-        ~{lesson.minutes} min · {lesson.screens} screens
-      </p>
+      <p className="mt-1.5 text-[15px] text-white/95">~{lesson.minutes} min</p>
       <Link
         to="/$unit/$lesson/play"
         params={{ unit: lesson.unitSlug, lesson: lesson.slug }}
