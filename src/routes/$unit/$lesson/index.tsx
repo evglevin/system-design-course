@@ -67,16 +67,16 @@ function LessonOverview() {
       <CourseMenu />
       <main className="mx-auto w-full max-w-[680px] px-4 pt-6 pb-14 sm:pt-9">
         <nav aria-label="Breadcrumb" className="mb-6">
-          <ol className="flex flex-wrap items-center gap-1 text-[14px] text-text2">
+          <ol className="flex flex-wrap items-center gap-1.5 text-[15px] font-medium">
             <li>
-              <Link to="/" className="hover:text-blue hover:underline">
+              <Link to="/" className="text-blue underline-offset-4 hover:underline">
                 Track
               </Link>
             </li>
-            <li aria-hidden="true">
-              <ChevronRight size={14} />
+            <li aria-hidden="true" className="text-text3">
+              <ChevronRight size={16} strokeWidth={2.25} />
             </li>
-            <li>
+            <li className="text-text">
               Unit {meta.unitNumber}: {meta.unitTitle}
             </li>
           </ol>
