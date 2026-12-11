@@ -2,10 +2,14 @@ export function ProgressRing({
   value,
   size = 18,
   stroke = 2.5,
+  track = 'var(--border-strong)',
+  fill = 'var(--blue)',
 }: {
   value: number
   size?: number
   stroke?: number
+  track?: string
+  fill?: string
 }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
@@ -18,24 +22,19 @@ export function ProgressRing({
       aria-hidden="true"
       className="-rotate-90"
     >
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="var(--border-strong)"
-        strokeWidth={stroke}
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="var(--blue)"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={`${c * clamped} ${c}`}
-      />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+      {clamped > 0 && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={fill}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${c * clamped} ${c}`}
+        />
+      )}
     </svg>
   )
 }

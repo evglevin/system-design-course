@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Check, Trophy } from 'lucide-react'
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react'
 import { Icon } from '~/components/icons'
+import { ProgressRing } from '~/components/ProgressRing'
 import { kindLabel, type LessonMeta, lessons, type UnitMeta, units } from '~/content/track'
 import { type ProgressState, useProgress } from '~/lib/progress'
 
@@ -56,6 +57,101 @@ export function TrackMap() {
   )
 }
 
+type UnitState = 'done' | 'active' | 'upcoming'
+
+const unitStyle: Record<
+  UnitState,
+  {
+    shell: string
+    label: string
+    mins: string
+    ringTrack: string
+    ringFill: string
+    ringCount: string
+    ringTotal: string
+  }
+> = {
+  done: {
+    shell: 'border-green-solid shadow-[0_4px_0_var(--green-solid)]',
+    label: 'text-green',
+    mins: 'text-text3',
+    ringTrack: 'var(--green-light)',
+    ringFill: 'var(--green)',
+    ringCount: 'text-green',
+    ringTotal: 'text-text3',
+  },
+  active: {
+    shell: 'border-blue shadow-[0_4px_0_var(--blue)]',
+    label: 'text-blue',
+    mins: 'text-text3',
+    ringTrack: 'var(--blue-light)',
+    ringFill: 'var(--blue)',
+    ringCount: 'text-text',
+    ringTotal: 'text-text3',
+  },
+  upcoming: {
+    shell: 'border-border-strong shadow-[0_4px_0_var(--border-strong)]',
+    label: 'text-text3',
+    mins: 'text-text3/80',
+    ringTrack: 'var(--border)',
+    ringFill: 'var(--border-strong)',
+    ringCount: 'text-text3',
+    ringTotal: 'text-text3/70',
+  },
+}
+
+function UnitHeader({ unit, state, done }: { unit: UnitMeta; state: UnitState; done: number }) {
+  const total = unit.lessons.length
+  const mins = unit.lessons.reduce((sum, l) => sum + l.minutes, 0)
+  const s = unitStyle[state]
+
+  return (
+    <div
+      className={`rounded-2xl border-2 bg-surface px-5 py-4.5 text-text sm:px-6 sm:py-5 ${s.shell}`}
+    >
+      <div className="flex items-center gap-4 sm:gap-5">
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[11px] font-semibold tracking-[0.08em] uppercase">
+            <span className={s.label}>Unit {String(unit.number).padStart(2, '0')}</span>
+            <span className={s.mins}> · ~{mins} min</span>
+          </p>
+          <h2
+            id={`unit-${unit.slug}`}
+            className="mt-1 text-[22px] leading-tight font-semibold tracking-[-0.35px] sm:text-[24px]"
+          >
+            {unit.title}
+          </h2>
+          <p className="mt-1.5 text-[14px] leading-[1.45] text-text2">{unit.goal}</p>
+        </div>
+
+        <div
+          role="img"
+          className="relative flex size-[54px] shrink-0 items-center justify-center"
+          aria-label={`${done} of ${total} lessons done`}
+        >
+          <ProgressRing
+            value={total > 0 ? done / total : 0}
+            size={54}
+            stroke={4}
+            track={s.ringTrack}
+            fill={s.ringFill}
+          />
+          <span className="absolute inset-0 flex items-center justify-center font-mono text-[12px] font-semibold tabular-nums">
+            {state === 'done' ? (
+              <Check size={20} strokeWidth={3} className="text-green" aria-hidden="true" />
+            ) : (
+              <>
+                <span className={s.ringCount}>{done}</span>
+                <span className={s.ringTotal}>/{total}</span>
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function UnitSection({
   unit,
   progress,
@@ -70,24 +166,16 @@ function UnitSection({
   onSelect: (key: string) => void
 }) {
   const done = unit.lessons.filter((l) => progress.completed[l.key]).length
+  const unitState: UnitState =
+    done === unit.lessons.length
+      ? 'done'
+      : current?.unitSlug === unit.slug || done > 0
+        ? 'active'
+        : 'upcoming'
 
   return (
     <section aria-labelledby={`unit-${unit.slug}`}>
-      <div className="rounded-[14px] border border-border border-l-blue bg-surface py-5 pr-4 pl-6 shadow-[inset_4px_0_0_var(--blue),var(--shadow-card)]">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-[12px] font-semibold tracking-[0.06em] text-blue uppercase">
-              Unit {unit.number} · {done} of {unit.lessons.length} lessons done
-            </p>
-            <h2
-              id={`unit-${unit.slug}`}
-              className="mt-1.5 text-[24px] leading-tight font-semibold tracking-[-0.3px]"
-            >
-              {unit.title}
-            </h2>
-          </div>
-        </div>
-      </div>
+      <UnitHeader unit={unit} state={unitState} done={done} />
 
       <ol className="relative mt-8" aria-label={`${unit.title} lessons`}>
         {unit.lessons.map((lesson, i) => {
