@@ -1,0 +1,247 @@
+{
+  "description": "Use TTLs to stop cached data from living forever, pick sensible expiry times, and avoid the spikes caused by synchronized expiry and stampedes.",
+  "overview": [
+    "A cache that never forgets will eventually lie. Restaurants change their hours, kitchens get busy, promotions end. The simplest defence is to give every cached item a time to live, or TTL: after that many seconds the copy expires, and the next read goes back to the database for a fresh one.",
+    "This lesson is about choosing that number well. A short TTL keeps data fresh but sends more reads to the database; a long one protects the database but lets copies drift further from the truth. You will sort Dashbite's data by how quickly it changes and pick TTLs that match how it is actually used.",
+    "You will also meet two classic failure modes. When thousands of keys are cached at the same moment with the same TTL, they all expire together and the database gets hit by a wave of misses; adding a little random jitter spreads them out. And when a single very hot key expires, hundreds of requests can miss at once and stampede the database, which is why many systems let one request refresh the value while the rest keep serving the old copy."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Each cached item can carry a TTL, a time to live. When it runs out, the copy expires and the next read goes back to the database.",
+      "visual": {
+        "template": "states",
+        "current": "fresh",
+        "states": [
+          { "id": "fresh", "label": "cached", "tint": "right" },
+          { "id": "old", "label": "expired", "tint": "wrong" }
+        ],
+        "transitions": [
+          { "from": "fresh", "to": "old", "label": "TTL runs out" },
+          { "from": "old", "to": "fresh", "label": "next read" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Setting a TTL is usually one extra argument when you write to the cache.",
+      "visual": {
+        "template": "code",
+        "title": "cache opening hours for 5 minutes",
+        "language": "python",
+        "code": "cache.set(\"hours:42\", hours, ttl=300)\n\n# 300 s later the key is gone\ncache.get(\"hours:42\")  # -> None"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Restaurant 42's hours were cached at 12:00:00 with a 300 s TTL. What happens to a read at 12:06?",
+      "visual": {
+        "template": "code",
+        "title": "timeline",
+        "code": "12:00:00  cache.set(..., ttl=300)\n12:03:00  read  -> hit\n12:06:00  read  -> ?"
+      },
+      "options": [
+        "Hit, the copy is still there",
+        "Miss, then reload from the database",
+        "Error, the key was deleted"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "Right", "body": "The copy expired at 12:05:00. The 12:06 read misses, loads fresh hours from the database and caches them again." },
+        "wrong": { "body": "300 s after 12:00:00 is 12:05:00, so by 12:06 the key has expired. That's an ordinary miss, not an error." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "TTL is a trade-off. Short TTLs keep data fresh but miss more often. Long TTLs protect the database but serve older copies.",
+      "visual": {
+        "template": "table",
+        "columns": ["TTL", "Freshness", "DB reads"],
+        "rows": [
+          { "cells": ["10 s", "very fresh", "many"] },
+          { "cells": ["1 hour", "up to 1 h old", "few"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Short TTL or long TTL?",
+      "bins": [
+        { "icon": "ttl-short", "label": "short" },
+        { "icon": "ttl-long", "label": "long" }
+      ],
+      "items": [
+        { "text": "Kitchen is “busy” right now", "bin": 0 },
+        { "text": "The list of supported cities", "bin": 1 },
+        { "text": "Estimated delivery time", "bin": 0 },
+        { "text": "A dish's photo URL", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Busy status and delivery estimates change by the minute. Cities and photo URLs barely ever change." },
+        "wrong": { "body": "Match the TTL to how fast data changes: live status and delivery estimates need short TTLs; cities and photo URLs can live for hours." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Lowering a TTL from 1 hour to 1 minute sends more reads to the database.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Copies expire 60 times as often, so more reads miss and fall through to the database." },
+        "wrong": { "title": "It is true", "body": "Shorter TTLs mean copies expire sooner, so more reads miss and reach the database." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Dashbite's home-page promo banner changes once a day. What TTL fits?",
+      "visual": {
+        "template": "table",
+        "columns": ["Data", "Reads", "Changes"],
+        "rows": [{ "cells": ["Promo banner", "50,000/min", "daily"] }]
+      },
+      "options": ["About 10 minutes", "About 1 second", "Never expire"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Ten minutes makes nearly every read a hit, and a new banner shows up within minutes of the change." },
+        "wrong": { "body": "One second throws away the cache's value; never expiring could leave yesterday's promo up. Minutes fit a daily change." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A trap: after a deploy, thousands of menus are cached in the same second with the same TTL, so they all expire together, again and again.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "DB reads per second", "tint": "wrong", "values": [60, 1200, 60, 60, 1200, 60, 60, 1200] }],
+        "x_labels": ["9:00", "9:15", "9:30", "9:45"],
+        "caption": "Every 10 minutes the whole cache expires at once."
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "How can Dashbite stop menus from expiring all at once?",
+      "options": [
+        "Add a little random time to each TTL",
+        "Use the same TTL everywhere",
+        "Restart the cache more often"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Random jitter spreads expiries over a window, so misses trickle in instead of arriving as one wave." },
+        "wrong": { "body": "Identical TTLs are what caused the wave, and restarts make it worse. Give each key a slightly different TTL." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "That random extra is called jitter. A few lines spread expiries across a couple of minutes.",
+      "visual": {
+        "template": "code",
+        "title": "TTL with jitter",
+        "language": "python",
+        "code": "base = 600                        # 10 minutes\nttl = base + random.randint(0, 120)  # up to +2 min\ncache.set(key, menu, ttl=ttl)"
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "A single very hot key has its own problem. When it expires, every request that arrives before it's refilled misses at once: a cache stampede.",
+      "visual": {
+        "template": "bars",
+        "unit": "queries",
+        "values": [
+          { "label": "stampede", "value": 480, "tint": "wrong" },
+          { "label": "one refresher", "value": 1, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "The “Top restaurants” list is read 3,000 times a second. What's the best way to avoid a stampede when it expires?",
+      "options": [
+        "Let one request refresh it while others get the old copy",
+        "Turn off caching for this key",
+        "Use a 1-second TTL"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "One refresher hits the database; everyone else is served the slightly old list for a moment. No pile-up." },
+        "wrong": { "body": "No cache, or a tiny TTL, makes the database load far worse. Let a single request rebuild the value while others reuse the old copy." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Big caches build this protection in.",
+      "visual": {
+        "template": "fact",
+        "company": "Facebook",
+        "icon": "shield",
+        "text": "Its memcache paper describes “leases”: on a miss, only one client gets permission to refill a key, which damps thundering herds and stops stale values from being written back."
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which are true about TTLs?",
+      "options": [
+        { "text": "A copy can be stale until it expires", "correct": true },
+        { "text": "Jitter spreads expiries out", "correct": true },
+        { "text": "A TTL guarantees data is never stale", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A TTL caps how old a copy can get; it doesn't make it fresh. Jitter keeps expiries from lining up." },
+        "wrong": { "body": "A TTL only limits staleness. Until it runs out, the cache happily serves an old copy. The other two are true." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "TTL", "right": "How long a copy lives" },
+        { "left": "Jitter", "right": "Random extra time" },
+        { "left": "Stampede", "right": "Many misses at once" },
+        { "left": "Stale", "right": "Older than the DB" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "TTL sets the lifetime, jitter staggers it, a stampede is the pile-up when a hot key expires, and stale means out of date." },
+        "wrong": { "body": "TTL is the lifetime, jitter is the random offset, a stampede is a burst of simultaneous misses, and stale data lags the database." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "A hot key just expired. Put “serve stale, refresh in the background” in order.",
+      "items": [
+        "A request finds the copy expired",
+        "It returns the old copy right away",
+        "One background job reloads from the DB",
+        "Later requests get the fresh copy"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Users never wait, the database sees one reload, and the cache is fresh again moments later." },
+        "wrong": { "body": "The request notices the expiry, answers with the old copy, kicks off a single reload, and the next requests see the new value." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A TTL makes a cached copy expire, so the next read reloads it.",
+        "Short TTLs: fresher data, more DB reads. Long TTLs: the reverse.",
+        "Jitter stops many keys from expiring at the same moment.",
+        "For hot keys, let one request refresh while others serve the old copy."
+      ]
+    }
+  ]
+}

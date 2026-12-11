@@ -14,12 +14,26 @@ export function nodeSize(width: number) {
   return Math.round(Math.min(64, Math.max(52, width / 7)))
 }
 
-/** Where a line from `a` towards `b` leaves a square of half-size `h` centred on `a`. */
-export function clipToBox(a: Point, b: Point, h: number): Point {
+export function labelFontSize(size: number) {
+  return Math.max(8.5, size * 0.17)
+}
+
+/**
+ * Boxes are square unless the label needs more room: then they widen (up to 1.9x) so labels
+ * like "menu-service" stay readable. Monospace glyphs are ~0.6em wide.
+ */
+export function boxWidth(size: number, label?: string) {
+  if (!label) return size
+  const text = Math.ceil(label.length * 0.6 * labelFontSize(size)) + 10
+  return Math.round(Math.min(size * 1.9, Math.max(size, text)))
+}
+
+/** Where a line from `a` towards `b` leaves a box of half-width `hx`, half-height `hy` on `a`. */
+export function clipToBox(a: Point, b: Point, hx: number, hy: number = hx): Point {
   const dx = b.x - a.x
   const dy = b.y - a.y
   if (dx === 0 && dy === 0) return a
-  const t = Math.min(h / Math.abs(dx || 1e-9), h / Math.abs(dy || 1e-9))
+  const t = Math.min(hx / Math.abs(dx || 1e-9), hy / Math.abs(dy || 1e-9))
   return { x: a.x + dx * t, y: a.y + dy * t }
 }
 
@@ -92,7 +106,7 @@ export function DiagramBox({
     <span
       className="flex flex-col items-center justify-center gap-[3px] rounded-[9px] bg-surface"
       style={{
-        width: size,
+        width: boxWidth(size, label),
         height: size,
         border: `${state === 'selected' ? 2.5 : 1.5}px ${muted ? 'dashed' : 'solid'} ${stroke}`,
         background:
@@ -103,8 +117,8 @@ export function DiagramBox({
       <Icon name={icon} size={Math.round(size * 0.34)} strokeWidth={1.6} />
       {label && (
         <span
-          className="max-w-full truncate px-0.5 font-mono leading-none"
-          style={{ fontSize: Math.max(8.5, size * 0.17) }}
+          className="max-w-full truncate px-1 font-mono leading-none"
+          style={{ fontSize: labelFontSize(size) }}
         >
           {label}
         </span>
@@ -121,8 +135,9 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
   const height = width / visual.aspect
   const size = nodeSize(width)
   const pad = size / 2 + 4
+  const padX = Math.max(...visual.nodes.map((n) => boxWidth(size, n.label))) / 2 + 4
   const pos = (n: { x: number; y: number }): Point => ({
-    x: pad + n.x * (width - pad * 2),
+    x: padX + n.x * (width - padX * 2),
     y: pad + n.y * (height - pad * 2),
   })
   const byId = new Map(visual.nodes.map((n) => [n.id, n]))
@@ -146,8 +161,8 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
           if (!a || !b) return null
           const pa = pos(a)
           const pb = pos(b)
-          const s = clipToBox(pa, pb, size / 2 + 5)
-          const t = clipToBox(pb, pa, size / 2 + 5)
+          const s = clipToBox(pa, pb, boxWidth(size, a.label) / 2 + 5, size / 2 + 5)
+          const t = clipToBox(pb, pa, boxWidth(size, b.label) / 2 + 5, size / 2 + 5)
           const stroke = e.tint ? color(e.tint) : 'var(--blue)'
           const marker = `url(#${id}-${e.tint ?? 'default'})`
           return (

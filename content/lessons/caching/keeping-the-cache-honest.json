@@ -1,0 +1,225 @@
+{
+  "description": "Keep cached data in step with the database: delete on write, write-through and write-behind, the race that leaves stale copies, and versioned keys.",
+  "overview": [
+    "There is an old joke that the two hardest problems in computing are naming things and cache invalidation. The second one earns its place: as soon as you keep a copy of data, the copy and the original can disagree. When a Dashbite restaurant raises a price, every cached menu that still shows the old price is a small lie told to customers.",
+    "This lesson compares the main ways to keep a cache honest. You will revisit delete-on-write from cache-aside, then meet write-through, where every write updates the database and the cache together, and write-behind, where the cache takes the write first and saves it to the database later. Each makes a different trade between speed, freshness and the risk of losing data.",
+    "You will also walk through the race condition that lets a slow reader put an old value back into the cache right after a write deleted it, and see two practical defences: short TTLs as a safety net, and versioned keys that make old copies simply unreachable. By the end you should be able to pick an approach for a given piece of data and explain what could still go wrong."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A cached copy goes stale the moment the database changes and the cache doesn't. Customers then see the old value.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Database", "tint": "right", "items": [{ "icon": "database", "label": "$12.50" }], "text": "new price" },
+          { "label": "Cache", "tint": "wrong", "items": [{ "icon": "cache", "label": "$11.00" }], "text": "old copy" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "There are three common ways to handle writes. Each trades speed, freshness and safety differently.",
+      "visual": {
+        "template": "table",
+        "columns": ["Strategy", "On write", "Cache is"],
+        "rows": [
+          { "cells": ["Delete on write", "update DB, delete key", "refilled on next read"] },
+          { "cells": ["Write-through", "update DB and cache", "always warm"] },
+          { "cells": ["Write-behind", "update cache, DB later", "ahead of the DB"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each strategy to what it does on a write.",
+      "pairs": [
+        { "left": "Delete on write", "right": "Drop the cached key" },
+        { "left": "Write-through", "right": "Update DB and cache together" },
+        { "left": "Write-behind", "right": "Save to DB later, in batches" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Delete-on-write drops the copy, write-through refreshes it, write-behind lets the cache lead and flushes later." },
+        "wrong": { "body": "Delete-on-write removes the key; write-through writes both places at once; write-behind writes the cache now and the database later." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "With write-through, every write goes to the database and the cache in the same request. Reads right after a write are hits with the new value.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "owner", "icon": "restaurant", "label": "Owner", "x": 0.1, "y": 0.5 },
+          { "id": "app", "icon": "server", "label": "App", "x": 0.45, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.88, "y": 0.15 },
+          { "id": "cache", "icon": "cache", "label": "Cache", "x": 0.88, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "owner", "to": "app", "label": "new price" },
+          { "from": "app", "to": "db", "tint": "accent" },
+          { "from": "app", "to": "cache", "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "What's a downside of write-through?",
+      "options": [
+        "Writes get slower and cache data nobody reads",
+        "Reads after a write are always misses",
+        "Data is lost if the cache crashes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each write now pays for two updates, and you may cache items that are written often but rarely read." },
+        "wrong": { "body": "Write-through makes reads after a write hits, and the database still has the data. The cost is slower writes and cached data nobody asks for." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Write-behind makes writes fast: the cache accepts them and a background job saves them to the database later, often in batches.",
+      "visual": {
+        "template": "steps",
+        "title": "Write-behind",
+        "in": { "icon": "courier", "label": "GPS update" },
+        "out": { "icon": "database", "label": "saved later" },
+        "steps": ["Write to the cache", "Reply right away", "Flush batch to DB"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Courier phones send a location ping every 2 seconds. A few lost pings don't matter. Which strategy fits best?",
+      "options": ["Write-behind", "Write-through", "No cache at all"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Huge write volume and tolerance for small losses is exactly where write-behind shines: fast writes, batched saves." },
+        "wrong": { "body": "Write-through would hit the database for every ping. Since losing a ping is fine, write-behind gives fast writes and batches the saves." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Is write-behind acceptable for this data?",
+      "bins": [
+        { "icon": "check", "label": "fine" },
+        { "icon": "ban", "label": "too risky" }
+      ],
+      "items": [
+        { "text": "Courier GPS pings", "bin": 0 },
+        { "text": "A customer's payment", "bin": 1 },
+        { "text": "“Menu viewed” counters", "bin": 0 },
+        { "text": "A placed order", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "If the cache dies before a flush, recent writes vanish. Fine for pings and counters, never for payments or orders." },
+        "wrong": { "body": "Write-behind can lose whatever hasn't been flushed. Payments and orders must be saved durably first; pings and view counts can take the risk." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Even delete-on-write has a race. A slow reader can load the old value, then put it back after the delete.",
+      "visual": {
+        "template": "log",
+        "title": "menu:42 timeline",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "Reader A: cache miss, reads DB → $11.00" },
+          { "time": "t2", "level": "info", "text": "Writer: DB price = $12.50" },
+          { "time": "t3", "level": "info", "text": "Writer: cache.delete(menu:42)" },
+          { "time": "t4", "level": "warn", "text": "Reader A: cache.set(menu:42, $11.00)" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "After that timeline, what does the cache hold for `menu:42`?",
+      "options": ["$11.00, the old price", "$12.50, the new price", "Nothing, it was deleted"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Yes", "body": "Reader A wrote its old read back after the delete. The stale price now sits there until something removes it." },
+        "wrong": { "body": "Look at t4: the slow reader set the value it read at t1, after the delete. The cache now holds the old $11.00." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What limits the damage from that race?",
+      "options": [
+        { "text": "A TTL on every cached menu", "correct": true },
+        { "text": "Deleting the key again shortly after the write", "correct": true },
+        { "text": "Removing all TTLs", "correct": false },
+        { "text": "Reading the cache twice", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A TTL caps how long a stale value can live, and a second, delayed delete catches the slow reader's late write." },
+        "wrong": { "body": "A TTL is the safety net, and a delayed second delete catches late writes. Removing TTLs makes it worse; reading twice changes nothing." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Another trick: put a version in the key. A write bumps the version, so readers look up a new key and old copies are never read again.",
+      "visual": {
+        "template": "code",
+        "title": "versioned keys",
+        "code": "menu_version:42 = 7\nkey = \"menu:42:v7\"     # readers use this\n\n# price change\nmenu_version:42 = 8\nkey = \"menu:42:v8\"     # v7 is simply ignored"
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "With versioned keys, old versions must be deleted right away or readers will see them.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Readers only ask for the current version's key. Old copies are unreachable and just expire or get evicted." },
+        "wrong": { "title": "It's false", "body": "Nobody asks for `v7` once the version is 8. Old copies sit unused until a TTL or eviction cleans them up." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Some teams go further and drive invalidation from the database's own change log.",
+      "visual": {
+        "template": "fact",
+        "company": "Facebook",
+        "icon": "log",
+        "text": "Its memcache paper describes a daemon called mcsqueal that reads the MySQL commit log and sends delete commands to the caches, so invalidation follows every committed change."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put a safe price update with delete-on-write in order.",
+      "items": [
+        "Owner submits the new price",
+        "Write the price to the database",
+        "Delete the cached menu key",
+        "Next read misses and caches the new price"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Database first, then delete. If you deleted first, a reader could refill the cache with the old price before the write lands." },
+        "wrong": { "body": "Update the database before deleting the key; otherwise a reader can refill the old price in between. The next read then caches the new one." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Delete-on-write, write-through and write-behind trade speed, freshness and safety.",
+        "Write-behind is fast but can lose unflushed writes: never for orders or payments.",
+        "A slow reader can put an old value back after a delete; TTLs cap the damage.",
+        "Versioned keys make old copies unreachable instead of deleting them."
+      ]
+    }
+  ]
+}

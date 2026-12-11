@@ -51,9 +51,13 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                   disabled={checked || !filled}
                   onClick={() => clear(i)}
                   aria-label={filled ? `Clear ${label}` : `${label}, empty`}
-                  className={`flex min-h-[76px] w-[86px] items-center justify-center rounded-[10px] border-[1.5px] p-1.5 text-center font-mono text-[12.5px] leading-tight font-bold break-all sm:w-[96px] ${tone}`}
+                  className={`flex min-h-[76px] min-w-[86px] items-center justify-center rounded-[10px] border-[1.5px] px-2.5 py-1.5 text-center font-mono text-[12.5px] leading-tight font-bold [overflow-wrap:anywhere] sm:min-w-[96px] ${tone}`}
                 >
-                  {filled && <RichText text={screen.tray[tile]?.text ?? ''} />}
+                  {filled && (
+                    <span>
+                      <RichText text={screen.tray[tile]?.text ?? ''} />
+                    </span>
+                  )}
                 </button>
                 <span className="font-mono text-[11px] text-text3">{label}</span>
               </div>

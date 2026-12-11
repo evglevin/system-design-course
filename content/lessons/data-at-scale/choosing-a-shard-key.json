@@ -1,0 +1,252 @@
+{
+  "description": "Choose a shard key that spreads load evenly and keeps your common queries on one shard, and handle hot keys, second access paths and resharding.",
+  "overview": [
+    "Once you decide to shard, the most important decision is the shard key: the column that decides which shard each row lives on. It is also the hardest decision to change later, because changing it means moving almost every row while the app keeps running. This lesson is about getting it right the first time.",
+    "A good key has many distinct values, spreads reads and writes evenly, and matches the queries you run most, so that each one touches a single shard. You will weigh Dashbite's options for the orders table, from order ID to customer, restaurant, city and creation time, and see how keys like country or timestamp create hot shards.",
+    "You will also handle the cases a single key cannot cover. A giant restaurant chain can overload whatever shard it lands on. Restaurant dashboards need orders grouped by restaurant even when the table is sharded by customer. And sometimes the key really must change, which calls for a careful sequence of copying, dual writing and switching over."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The shard key decides where each row lives, and so which queries hit one shard and which hit all of them.",
+      "visual": {
+        "template": "table",
+        "columns": ["Shard key", "Cheap query"],
+        "rows": [
+          { "cells": ["customer_id", "a customer's orders"] },
+          { "cells": ["restaurant_id", "a restaurant's orders"] },
+          { "cells": ["created_at", "orders in a time range"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A good shard key checks three boxes.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "key", "label": "many values", "tint": "right" },
+          { "icon": "scale", "label": "even load", "tint": "right" },
+          { "icon": "search", "label": "fits queries", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The most common orders query is “show this customer's order history”. Which key fits?",
+      "options": ["customer_id", "created_at", "order status"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "All of a customer's orders land on one shard, so their history is one quick query." },
+        "wrong": { "body": "Sharding by customer keeps each customer's orders together. Other keys scatter them across shards." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Good or bad shard key for orders?",
+      "bins": [
+        { "icon": "check", "label": "good" },
+        { "icon": "x", "label": "bad" }
+      ],
+      "items": [
+        { "text": "customer_id", "bin": 0 },
+        { "text": "created_at", "bin": 1 },
+        { "text": "country", "bin": 1 },
+        { "text": "order status", "bin": 1 },
+        { "text": "hash of order_id", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Time sends all new writes to one shard, country and status have too few values. Customer and hashed IDs spread well." },
+        "wrong": { "body": "created_at makes a hot shard; country and status have only a handful of values. customer_id and hashed order_id spread evenly." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Low-cardinality keys bunch up. Shard by country and one big market swamps its shard.",
+      "visual": {
+        "template": "bars",
+        "unit": "% of orders",
+        "values": [
+          { "label": "Portugal", "value": 71, "tint": "wrong" },
+          { "label": "Spain", "value": 19, "tint": "ink" },
+          { "label": "France", "value": 7, "tint": "ink" },
+          { "label": "Italy", "value": 3, "tint": "ink" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Restaurants are sharded by city. The Lisbon shard is at 95% CPU, the others at 15%. Why?",
+      "options": [
+        "One city has far more restaurants and orders",
+        "The Lisbon server is older",
+        "Hash sharding is uneven"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "City is a lumpy key. Load follows the biggest city, not the number of shards." },
+        "wrong": { "body": "It's range-like, not hashed, and the hardware is the same. Lisbon simply has most of the restaurants." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Even a good key can have one hot value. A huge chain's restaurant ID might get more orders than all others on its shard.",
+      "visual": {
+        "template": "log",
+        "title": "shard-6 top keys",
+        "lines": [
+          { "level": "warn", "text": "restaurant 1 (BurgerCo, 900 sites): 61% of writes" },
+          { "level": "info", "text": "restaurant 3417: 0.4%" },
+          { "level": "info", "text": "restaurant 2208: 0.3%" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "How can Dashbite handle that one huge chain?",
+      "options": [
+        "Split its key, e.g. restaurant 1 + site number",
+        "Shard everything by country instead",
+        "Reject some of its orders"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Adding a suffix spreads one hot key over many shards. Giving it a dedicated shard also works." },
+        "wrong": { "body": "Spread just the hot key: combine it with a site number or a small random suffix, or give it its own shard." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Match each shard key to the query it keeps on one shard.",
+      "pairs": [
+        { "left": "customer_id", "right": "My order history" },
+        { "left": "restaurant_id", "right": "A kitchen's open orders" },
+        { "left": "courier_id", "right": "A courier's deliveries" },
+        { "left": "order_id", "right": "Look up one order" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each key makes one access pattern cheap. You pick the key whose pattern matters most." },
+        "wrong": { "body": "A query is cheap when it filters on the shard key: customers by customer_id, kitchens by restaurant_id and so on." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "You should choose the shard key based on the queries you run most often.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "The key decides which queries are single-shard. Optimise for the busiest ones." },
+        "wrong": { "title": "It is true", "body": "Hot queries should touch one shard. Pick the key that makes that true." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Orders are sharded by customer, but kitchens need orders by restaurant. A common answer is a second copy, keyed the other way.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "o", "icon": "order", "label": "new order", "x": 0.08, "y": 0.5 },
+          { "id": "c", "icon": "shard", "label": "by customer", "x": 0.75, "y": 0.12 },
+          { "id": "r", "icon": "shard", "label": "by restaurant", "x": 0.75, "y": 0.88 }
+        ],
+        "edges": [
+          { "from": "o", "to": "c", "label": "main copy" },
+          { "from": "o", "to": "r", "tint": "accent", "style": "dashed", "label": "second copy" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Orders are sharded by customer. How can restaurant dashboards get their orders efficiently?",
+      "options": [
+        { "text": "Keep a copy of orders sharded by restaurant", "correct": true },
+        { "text": "Stream orders into a separate store for dashboards", "correct": true },
+        { "text": "Change the shard key every night", "correct": false },
+        { "text": "Move all orders onto one shard", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Give the second access pattern its own copy, either a second table or a separate store fed by a stream." },
+        "wrong": { "body": "Keep a second copy organized for restaurants. Reshuffling nightly or un-sharding defeats the purpose." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Changing a shard key later means moving nearly every row while the app is live. It's done in careful phases.",
+      "visual": {
+        "template": "steps",
+        "title": "Resharding",
+        "in": { "icon": "shard", "label": "old layout" },
+        "out": { "icon": "shard", "label": "new layout" },
+        "steps": ["Copy rows over", "Write to both", "Switch reads", "Retire the old"]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Put a live resharding in order.",
+      "items": [
+        "Create the new shard layout",
+        "Backfill existing rows into it",
+        "Write every change to both layouts",
+        "Move reads to the new layout",
+        "Stop writing to the old one"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Both layouts stay in sync until reads move over, so you can roll back at any step before the last." },
+        "wrong": { "body": "Create, backfill, dual-write, switch reads, and only then retire the old layout." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Keys can combine fields to fit how data is read.",
+      "visual": {
+        "template": "fact",
+        "company": "Discord",
+        "icon": "key-round",
+        "text": "Its post on storing billions of messages describes partitioning messages by channel plus a fixed time bucket, so reading recent messages in a channel hits one partition and none grows forever."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Why add a time bucket to the channel key?",
+      "options": [
+        "Busy channels would otherwise grow one partition without limit",
+        "To make old messages load faster than new ones",
+        "Because channel IDs aren't unique"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Channel alone means a years-old busy channel is one giant partition. Buckets cap the size while keeping recent reads local." },
+        "wrong": { "body": "Channel IDs are unique. The bucket stops a busy channel's partition from growing forever." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A good shard key has many values, spreads load and matches common queries.",
+        "Timestamps, countries and statuses make hot or lumpy shards.",
+        "Split a single hot key with a suffix or give it its own shard.",
+        "Serve a second access pattern from a second copy keyed differently.",
+        "Resharding is copy, dual-write, switch reads, retire."
+      ]
+    }
+  ]
+}

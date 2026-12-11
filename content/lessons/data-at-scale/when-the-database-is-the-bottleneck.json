@@ -1,0 +1,270 @@
+{
+  "description": "Spot when a single database becomes the limit: CPU, connections, disk and locks, the cheap fixes to try first, and when to scale up or out.",
+  "overview": [
+    "Every growing app eventually meets the same wall: the database. Dashbite started with one Postgres server that handled everything easily. Two years and many cities later, its CPU sits above 90% at dinner time, queries that took 5 ms now take 300 ms, and every new feature makes it worse.",
+    "This lesson teaches you to read the symptoms before reaching for big architecture changes. A single database can run out of CPU, memory, disk throughput or connections, or it can stall on locks around a few hot rows, and each limit points to a different fix. You will match common symptoms to their causes and learn which numbers to look at first.",
+    "You will also put the options in a sensible order. Missing indexes, uncached hot reads and connection storms are cheap to fix and often buy years of headroom. Scaling up to a bigger machine is simple but has a ceiling. Scaling out with replicas or shards is powerful but adds complexity, which is why the rest of this unit is about doing it well."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite's single database has carried the app for two years. Now its CPU tops 90% every dinner rush.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "DB CPU at 19:00, %", "tint": "wrong", "values": [22, 31, 45, 58, 74, 93] }],
+        "x_labels": ["Jan", "Mar", "May", "Jul", "Sep", "Nov"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "One database server can run out of several different things. Each limit has its own symptoms and fixes.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "cpu", "label": "CPU" },
+          { "icon": "memory", "label": "memory" },
+          { "icon": "disk", "label": "disk I/O" },
+          { "icon": "plug", "label": "connections" },
+          { "icon": "lock", "label": "locks" },
+          { "icon": "network", "label": "network" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each symptom to the likely limit.",
+      "pairs": [
+        { "left": "CPU pinned at 100%", "right": "Expensive queries" },
+        { "left": "“too many connections”", "right": "Connection limit" },
+        { "left": "High disk wait", "right": "Data doesn't fit in memory" },
+        { "left": "Queries stuck waiting", "right": "Lock contention" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each symptom points somewhere different, which is why you look at metrics before choosing a fix." },
+        "wrong": { "body": "Busy CPU means costly queries, connection errors mean too many clients, disk wait means memory is too small, waiting queries mean locks." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "First question: what kind of load is it? At Dashbite, almost all queries are reads.",
+      "visual": {
+        "template": "bars",
+        "unit": "% of queries",
+        "values": [
+          { "label": "reads", "value": 92, "tint": "accent" },
+          { "label": "writes", "value": 8, "tint": "ink" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "With 92% reads, anything that removes reads from the database, like a cache, attacks most of the load.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Reads are the bulk of the work, so caching them, or serving them elsewhere, gives the biggest relief." },
+        "wrong": { "title": "It is true", "body": "When 92% of queries are reads, moving reads off the database is the biggest lever you have." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Before scaling anything, check the slowest queries. This one reads every row in a 4-million-row table to find one customer's orders.",
+      "visual": {
+        "template": "code",
+        "title": "EXPLAIN",
+        "language": "sql",
+        "code": "EXPLAIN SELECT * FROM orders\n  WHERE customer_id = 8812;\n\nSeq Scan on orders  (rows=4,200,000)\n  Filter: customer_id = 8812"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the cheapest fix for that query?",
+      "options": [
+        "Add an index on `orders.customer_id`",
+        "Buy a bigger database server",
+        "Shard the orders table"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "An index turns a full scan into a quick lookup. It costs a few minutes, not a migration." },
+        "wrong": { "body": "Bigger hardware or sharding would still scan millions of rows. An index lets the database jump straight to that customer's orders." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "When tuning isn't enough, you have two directions: a bigger machine, or more machines.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Scale up", "tint": "accent", "items": [{ "icon": "server", "label": "bigger" }], "text": "more CPU and RAM, same design" },
+          { "label": "Scale out", "tint": "accent", "items": [{ "icon": "server" }, { "icon": "server" }, { "icon": "server" }], "text": "more servers, new design" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "sort",
+      "prompt": "Scaling up or scaling out?",
+      "bins": [
+        { "icon": "server", "label": "up" },
+        { "icon": "layers", "label": "out" }
+      ],
+      "items": [
+        { "text": "Move to a 64-core machine", "bin": 0 },
+        { "text": "Add read replicas", "bin": 1 },
+        { "text": "Double the RAM", "bin": 0 },
+        { "text": "Split orders across 8 databases", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Bigger hardware is scaling up. Spreading work across more servers is scaling out." },
+        "wrong": { "body": "More cores and RAM on one machine is scaling up. Replicas and splitting data across databases is scaling out." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Scaling up needs no code changes. Why can't Dashbite rely on it forever?",
+      "options": [
+        "There's a biggest machine, and cost climbs steeply near it",
+        "Bigger machines are always slower",
+        "Databases can't use more than 8 cores"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Machines top out, the largest ones cost far more per unit of power, and it's still one machine that can fail." },
+        "wrong": { "body": "Bigger machines are faster and databases use many cores. The problem is the ceiling, the price near it, and the single point of failure." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Connections are a quieter limit. Each one costs the database memory, so a pooler shares a few connections among many app servers.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a1", "icon": "server", "label": "app", "x": 0.08, "y": 0.1 },
+          { "id": "a2", "icon": "server", "label": "app", "x": 0.08, "y": 0.5 },
+          { "id": "a3", "icon": "server", "label": "app", "x": 0.08, "y": 0.9 },
+          { "id": "pool", "icon": "filter", "label": "pooler", "x": 0.5, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a1", "to": "pool", "tint": "muted" },
+          { "from": "a2", "to": "pool", "tint": "muted" },
+          { "from": "a3", "to": "pool", "tint": "muted" },
+          { "from": "pool", "to": "db", "label": "50 conns" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "200 app servers each open 50 connections. The database allows 500. What happens at peak?",
+      "visual": {
+        "template": "log",
+        "title": "app-server-117",
+        "lines": [
+          { "time": "19:04", "level": "error", "text": "FATAL: sorry, too many clients already" },
+          { "time": "19:04", "level": "error", "text": "GET /menu/42 failed: no DB connection" }
+        ]
+      },
+      "options": [
+        "Connections are refused; add a connection pooler",
+        "Queries get faster with more connections",
+        "The database adds more connection slots itself"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "10,000 wanted, 500 allowed. A pooler lets thousands of app-side connections share a few hundred real ones." },
+        "wrong": { "body": "200 × 50 = 10,000 connections against a limit of 500. A pooler multiplexes them onto far fewer real connections." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which are cheap fixes to try before re-architecting?",
+      "options": [
+        { "text": "Add missing indexes", "correct": true },
+        { "text": "Cache hot reads", "correct": true },
+        { "text": "Pool connections", "correct": true },
+        { "text": "Shard every table right away", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Indexes, caching and pooling are quick and often buy a lot of headroom. Sharding is a big, slow change." },
+        "wrong": { "body": "Sharding is the expensive end of the list. Indexes, caches and pooling come first." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Put a sensible scaling plan in order.",
+      "items": [
+        "Measure where the load comes from",
+        "Fix slow queries and indexes",
+        "Cache hot reads",
+        "Scale up the machine",
+        "Scale out with replicas or shards"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Cheap and safe first, complex last. Each step only when the previous one isn't enough." },
+        "wrong": { "body": "Start by measuring, then fix queries, cache, scale up, and only then scale out. Cost and complexity grow down the list." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Scaling up can carry a company a long way.",
+      "visual": {
+        "template": "fact",
+        "company": "Figma",
+        "icon": "database",
+        "text": "Its engineering blog describes running on a single Postgres database on AWS's largest instance until 2020, before splitting tables across several databases as growth continued."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Queries are tuned, hot data is cached, the machine is the biggest available, and reads still overwhelm it. What's the natural next step?",
+      "options": [
+        "Add read replicas",
+        "Remove the indexes",
+        "Lower the cache hit rate"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Reads are the bulk of the load. Copies of the database can share them, which is the next lesson." },
+        "wrong": { "body": "Reads dominate, so spread them over copies of the database: read replicas." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "true_false",
+      "statement": "Read replicas would also fix a database that's overloaded by writes.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Every replica still has to apply every write. Write-heavy load needs splitting the data, covered later in this unit." },
+        "wrong": { "title": "It's false", "body": "Each replica replays all the writes too. Replicas spread reads; write load needs the data itself split up." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A database can run out of CPU, memory, disk, connections or lock capacity.",
+        "Measure first: the read/write mix and the slowest queries point to the fix.",
+        "Indexes, caching and connection pooling are cheap and often enough.",
+        "Scaling up is simple but has a ceiling; scaling out adds capacity and complexity."
+      ]
+    }
+  ]
+}

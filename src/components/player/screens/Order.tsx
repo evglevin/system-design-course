@@ -38,7 +38,9 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
                 >
                   {pos + 1}
                 </span>
-                <RichText text={screen.items[item] ?? ''} />
+                <span>
+                  <RichText text={screen.items[item] ?? ''} />
+                </span>
               </button>
             </li>
           )
@@ -62,7 +64,9 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
                 onClick={() => onAnswer({ type: 'order', sequence: [...placed, item] })}
                 className="flex min-h-[48px] w-full items-center rounded-[10px] border-[1.5px] border-border-strong bg-surface px-3 py-2 text-left text-[16px] leading-snug hover:border-blue/60 hover:bg-surface-hover"
               >
-                <RichText text={screen.items[item] ?? ''} />
+                <span>
+                  <RichText text={screen.items[item] ?? ''} />
+                </span>
               </button>
             </li>
           ))}

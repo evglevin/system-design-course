@@ -1,0 +1,220 @@
+{
+  "description": "Scale reads with database replicas: how replication copies writes, which queries to send where, sizing a replica fleet, and the lag you take on.",
+  "overview": [
+    "When most of your database load is reads, the obvious move is to keep extra copies of the database and let them answer some of those reads. These copies are called read replicas. The original, the primary, still takes every write; it streams its changes to the replicas, which replay them and serve reads.",
+    "In this lesson you will wire up the basic topology, decide which Dashbite queries can go to a replica and which must stay on the primary, and do the simple arithmetic of how many replicas a given read load needs. You will also see a common trick: a dedicated replica for heavy analytics, so a slow report can never steal capacity from checkout.",
+    "Replicas are not free. They do nothing for write capacity, since every replica must apply every write, and they always trail the primary by some amount of time. The lesson ends by showing what that trailing looks like to a customer, setting up the next lesson on replication lag."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Read replicas are copies of the database. The primary takes all writes and streams changes to the replicas, which serve reads.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "App", "x": 0.08, "y": 0.5 },
+          { "id": "p", "icon": "primary", "label": "Primary", "x": 0.5, "y": 0.15 },
+          { "id": "r1", "icon": "replica", "label": "Replica", "x": 0.92, "y": 0.15 },
+          { "id": "r2", "icon": "replica", "label": "Replica", "x": 0.92, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "app", "to": "p", "label": "writes" },
+          { "from": "app", "to": "r2", "tint": "right", "label": "reads" },
+          { "from": "p", "to": "r1", "tint": "muted", "style": "dashed" },
+          { "from": "p", "to": "r2", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The primary records every change in a log. Replicas pull that log and replay it, in order, to stay in step.",
+      "visual": {
+        "template": "steps",
+        "title": "Replication",
+        "in": { "icon": "primary", "label": "write" },
+        "out": { "icon": "replica", "label": "same data" },
+        "steps": ["Primary commits", "Change goes to the log", "Replica replays it"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "wire",
+      "prompt": "Wire it up: the app writes to the primary, reads from the replica, and the primary feeds the replica.",
+      "nodes": [
+        { "id": "app", "icon": "server", "label": "app", "x": 0.1, "y": 0.5 },
+        { "id": "primary", "icon": "primary", "label": "primary", "x": 0.6, "y": 0.12 },
+        { "id": "replica", "icon": "replica", "label": "replica", "x": 0.6, "y": 0.88 }
+      ],
+      "answer": [
+        { "from": "app", "to": "primary" },
+        { "from": "app", "to": "replica" },
+        { "from": "primary", "to": "replica" }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Two arrows from the app, one for writes and one for reads, and replication flowing from primary to replica." },
+        "wrong": { "body": "The app talks to both databases, and changes flow one way: primary → replica." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Primary or replica?",
+      "bins": [
+        { "icon": "primary", "label": "primary" },
+        { "icon": "replica", "label": "replica" }
+      ],
+      "items": [
+        { "text": "Place an order", "bin": 0 },
+        { "text": "Browse a menu", "bin": 1 },
+        { "text": "Change delivery address", "bin": 0 },
+        { "text": "Last year's order history", "bin": 1 },
+        { "text": "Monthly sales report", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Every write goes to the primary. Reads that can tolerate a moment of delay go to replicas." },
+        "wrong": { "body": "Orders and address changes are writes, so they go to the primary. Menus, old history and reports are reads a replica can serve." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Adding replicas lets the database handle more writes per second.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "All writes still go to one primary, and every replica has to replay them. Replicas scale reads only." },
+        "wrong": { "title": "It's false", "body": "Writes still land on the single primary, and each replica repeats them. Only read capacity grows." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Read capacity grows roughly with each replica you add.",
+      "visual": {
+        "template": "bars",
+        "unit": "reads / s",
+        "values": [
+          { "label": "primary", "value": 5000, "tint": "ink" },
+          { "label": "+1 replica", "value": 10000, "tint": "accent" },
+          { "label": "+2", "value": 15000, "tint": "accent" },
+          { "label": "+3", "value": 20000, "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Each replica handles 5,000 reads a second. Dashbite's peak is 18,000 reads a second, and the primary should only take writes. How many replicas?",
+      "options": ["4", "3", "18"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "18,000 ÷ 5,000 = 3.6, so you need 4. In practice add one more, so losing a replica doesn't overload the rest." },
+        "wrong": { "body": "18,000 ÷ 5,000 = 3.6. Round up to 4; three would fall short at peak." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The app picks a connection per query. Many frameworks and proxies can route reads and writes for you.",
+      "visual": {
+        "template": "code",
+        "title": "orders.py",
+        "language": "python",
+        "code": "def place_order(order):\n    primary.execute(INSERT_ORDER, order)\n\ndef menu(restaurant_id):\n    return replica.query(MENU_SQL, restaurant_id)"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A 40-second analytics report slows checkout every Monday morning. What's the cleanest fix?",
+      "options": [
+        "Run reports on a dedicated replica",
+        "Run reports on the primary at night only",
+        "Delete the report"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "A replica just for analytics isolates heavy queries. Checkout's databases never feel them." },
+        "wrong": { "body": "A dedicated reporting replica keeps heavy queries away from the databases that serve customers, at any time of day." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Replicas pay off twice: they share the read load, and they're a ready copy if the primary fails.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Scale", "tint": "accent", "items": [{ "icon": "replica" }, { "icon": "replica" }], "text": "more reads per second" },
+          { "label": "Spare", "tint": "right", "items": [{ "icon": "life-buoy" }], "text": "a copy to promote" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What do read replicas give Dashbite?",
+      "options": [
+        { "text": "More read capacity", "correct": true },
+        { "text": "A copy ready to take over", "correct": true },
+        { "text": "Isolation for heavy reports", "correct": true },
+        { "text": "More write capacity", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Read scale, a warm spare and isolation. Writes still all go through one primary." },
+        "wrong": { "body": "Replicas help reads, failover and isolating reports. They don't add any write capacity." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The catch: replicas are always a little behind. Usually by milliseconds, sometimes by seconds.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "replica lag, ms", "tint": "warn", "values": [12, 15, 10, 14, 2300, 40, 11] }],
+        "x_labels": ["18:00", "18:10", "18:20", "18:30", "18:40", "18:50", "19:00"],
+        "caption": "A bulk import at 18:40 pushed lag past 2 seconds."
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A customer saves a new address, the page reloads, and the old address shows. What happened?",
+      "options": [
+        "The reload read from a replica that hadn't caught up",
+        "The write failed silently",
+        "The browser cached the page"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "The write went to the primary; the read went to a replica that hadn't replayed it yet. That's replication lag." },
+        "wrong": { "body": "The save worked on the primary. The reload read a replica that was still a moment behind: replication lag." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Large sites run this layout at scale.",
+      "visual": {
+        "template": "fact",
+        "company": "GitHub",
+        "icon": "replica",
+        "text": "Its MySQL clusters each have one writable primary and several replicas that serve read traffic, as its engineering blog describes in its posts on MySQL high availability."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "The primary takes all writes and streams changes to replicas.",
+        "Send writes to the primary and delay-tolerant reads to replicas.",
+        "Replicas scale reads, not writes.",
+        "A dedicated replica can isolate heavy reports.",
+        "Replicas trail the primary, so reads can be slightly stale."
+      ]
+    }
+  ]
+}

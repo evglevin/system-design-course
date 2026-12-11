@@ -1,0 +1,234 @@
+{
+  "description": "What happens when a cache runs out of memory: eviction policies like LRU and LFU, how they differ from expiry, and how cache size shapes the hit rate.",
+  "overview": [
+    "A cache lives in memory, and memory is finite. Dashbite has far more menus, prices and photos in its database than will ever fit in its cache cluster, so at some point the cache has to throw something away to make room for something new. That decision is called eviction, and the rule the cache follows is its eviction policy.",
+    "In this lesson you will compare the common policies. Least recently used (LRU) drops whatever has gone untouched the longest. Least frequently used (LFU) drops whatever is read least often. You will also see why some caches refuse new writes instead of evicting, and what that means for an application that is not expecting it.",
+    "You will learn to tell eviction apart from expiry, which look similar from the outside because both turn a hit into a miss. Finally, you will read a hit-rate curve and see the diminishing returns of adding memory: the first few gigabytes catch most of the hot data, and after that each extra gigabyte buys less."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A cache has a fixed amount of memory. When it's full and a new item arrives, it must evict something to make room.",
+      "visual": {
+        "template": "grid",
+        "columns": 4,
+        "items": [
+          { "icon": "cache", "label": "menu 7" },
+          { "icon": "cache", "label": "menu 42" },
+          { "icon": "cache", "label": "menu 3" },
+          { "icon": "evicted", "label": "menu 88", "tint": "wrong" },
+          { "icon": "cache", "label": "menu 15" },
+          { "icon": "cache", "label": "menu 9" },
+          { "icon": "cache", "label": "menu 61" },
+          { "icon": "cache", "label": "menu 120", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The most common rule is LRU, least recently used: evict the item that hasn't been read for the longest time.",
+      "visual": {
+        "template": "table",
+        "columns": ["Item", "Last read"],
+        "rows": [
+          { "cells": ["menu 42", "2 s ago"] },
+          { "cells": ["menu 7", "40 s ago"] },
+          { "cells": ["menu 88", "3 h ago"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The cache is full and uses LRU. Which item goes first?",
+      "visual": {
+        "template": "table",
+        "columns": ["Item", "Last read", "Reads today"],
+        "rows": [
+          { "cells": ["Pizza Roma menu", "1 min ago", "9,000"] },
+          { "cells": ["Sushi Go menu", "5 h ago", "12,000"] },
+          { "cells": ["Taco Loco menu", "10 s ago", "40"] }
+        ]
+      },
+      "options": ["Sushi Go menu", "Taco Loco menu", "Pizza Roma menu"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "LRU only looks at the last read. Sushi Go hasn't been touched for 5 hours, so it goes, despite its lunchtime popularity." },
+        "wrong": { "body": "LRU ignores totals and looks only at how long ago each item was read. Sushi Go's last read was 5 hours ago, the oldest." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "LFU, least frequently used, counts reads instead. It keeps items that are popular overall, even if they're quiet right now.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "LRU asks", "tint": "accent", "items": [{ "icon": "clock" }], "text": "when was it last read?" },
+          { "label": "LFU asks", "tint": "accent", "items": [{ "icon": "metrics" }], "text": "how often is it read?" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Same table, but the cache uses LFU. Which item goes first?",
+      "visual": {
+        "template": "table",
+        "columns": ["Item", "Last read", "Reads today"],
+        "rows": [
+          { "cells": ["Pizza Roma menu", "1 min ago", "9,000"] },
+          { "cells": ["Sushi Go menu", "5 h ago", "12,000"] },
+          { "cells": ["Taco Loco menu", "10 s ago", "40"] }
+        ]
+      },
+      "options": ["Taco Loco menu", "Sushi Go menu", "Pizza Roma menu"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "LFU drops the least-read item. Taco Loco was read just now, but only 40 times." },
+        "wrong": { "body": "LFU looks at how often an item is read, not when. Taco Loco has only 40 reads, so it's evicted first." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "match",
+      "prompt": "Match each eviction policy to what it removes.",
+      "pairs": [
+        { "left": "LRU", "right": "Untouched the longest" },
+        { "left": "LFU", "right": "Read the fewest times" },
+        { "left": "Random", "right": "Any item at all" },
+        { "left": "No eviction", "right": "Nothing; new writes fail" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "LRU looks at recency, LFU at frequency, random just picks one, and no-eviction refuses new writes when memory is full." },
+        "wrong": { "body": "LRU: oldest last read. LFU: fewest reads. Random: anything. No eviction: nothing is removed and writes start failing." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Redis lets you pick the policy. Its default, `noeviction`, rejects writes when memory is full, which surprises many teams.",
+      "visual": {
+        "template": "code",
+        "title": "redis.conf",
+        "code": "maxmemory 4gb\nmaxmemory-policy allkeys-lru   # default is noeviction\n\n# other options include:\n# allkeys-lfu, volatile-lru, volatile-ttl"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Dashbite's Redis hits its memory limit and menu writes start failing with errors. What's the likely cause?",
+      "visual": {
+        "template": "log",
+        "title": "menu-service",
+        "lines": [
+          { "time": "19:02", "level": "error", "text": "OOM command not allowed when used memory > 'maxmemory'" },
+          { "time": "19:02", "level": "error", "text": "SET menu:913 failed" }
+        ]
+      },
+      "options": [
+        "The policy is noeviction",
+        "LRU is evicting too much",
+        "The TTLs are too short"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "With `noeviction`, a full Redis refuses writes. For a pure cache, an LRU or LFU policy is usually what you want." },
+        "wrong": { "body": "An evicting policy would have made room silently. Write errors at the memory limit point to `noeviction`." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Eviction and expiry both make items disappear, but for different reasons.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Expiry", "tint": "warn", "items": [{ "icon": "expired" }], "text": "the item's TTL ran out" },
+          { "label": "Eviction", "tint": "wrong", "items": [{ "icon": "evicted" }], "text": "memory needed the space" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Expiry or eviction?",
+      "bins": [
+        { "icon": "expired", "label": "expiry" },
+        { "icon": "evicted", "label": "eviction" }
+      ],
+      "items": [
+        { "text": "A 5-minute TTL ran out", "bin": 0 },
+        { "text": "Cache full, a new menu needs room", "bin": 1 },
+        { "text": "An item disappears though its TTL is a day", "bin": 1 },
+        { "text": "Hours cached for 60 s are gone at 61 s", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Expiry is about time running out; eviction is about space running out, even for items with plenty of TTL left." },
+        "wrong": { "body": "Expiry happens when the TTL ends. Eviction happens when memory is needed, so it can remove items long before their TTL." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "More memory raises the hit rate, but with diminishing returns. The first gigabytes hold the hottest data.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "hit rate %", "tint": "accent", "values": [0, 70, 85, 91, 94, 95] }],
+        "x_labels": ["0", "2", "4", "8", "16", "32 GB"],
+        "caption": "Doubling from 16 to 32 GB adds just 1 point."
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Using that curve, which upgrade gives the most extra hits for the money?",
+      "options": ["2 GB → 4 GB", "16 GB → 32 GB", "They're about the same"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Going from 2 to 4 GB adds 15 points of hit rate; going from 16 to 32 GB adds 1 point for eight times the extra memory." },
+        "wrong": { "body": "The curve flattens. 2 → 4 GB adds 15 points; 16 → 32 GB adds only 1." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "A rising eviction count together with a falling hit rate suggests the cache is too small for its hot data.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Items are pushed out before they're read again. More memory, or caching less, usually helps." },
+        "wrong": { "title": "It is true", "body": "When hot items get evicted before their next read, hits turn into misses. That's the signature of a cache that's too small." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "The hit rate dropped because of evictions. What could help?",
+      "options": [
+        { "text": "Add memory to the cache", "correct": true },
+        { "text": "Stop caching huge, rarely read items", "correct": true },
+        { "text": "Switch to `noeviction`", "correct": false },
+        { "text": "Compress large values", "correct": true }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "More room, fewer wasted bytes, or smaller values all leave space for hot data. `noeviction` just turns misses into errors." },
+        "wrong": { "body": "Anything that frees space for hot data helps: more memory, skipping big cold items, compression. `noeviction` would make writes fail." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A full cache evicts items to make room for new ones.",
+        "LRU removes what was read longest ago; LFU removes what's read least.",
+        "Redis defaults to `noeviction`, which fails writes when memory is full.",
+        "Expiry is about time; eviction is about space.",
+        "More memory helps, with diminishing returns."
+      ]
+    }
+  ]
+}

@@ -125,7 +125,9 @@ export function MatchScreen({ screen, answer, onAnswer, checked }: QProps<'match
               aria-pressed={pick?.side === 'l' && pick.i === row}
               className={`col-start-1 flex min-h-[54px] items-center justify-center rounded-[10px] border-[1.5px] bg-surface px-2 py-2 text-center text-[15px] leading-tight ${tone(pairs[row] !== undefined, pick?.side === 'l' && pick.i === row, pairs[row] === row)}`}
             >
-              <RichText text={p.left} />
+              <span>
+                <RichText text={p.left} />
+              </span>
             </button>,
             <button
               key={`r-${right?.right ?? r}`}
@@ -138,7 +140,9 @@ export function MatchScreen({ screen, answer, onAnswer, checked }: QProps<'match
               aria-pressed={pick?.side === 'r' && pick.i === r}
               className={`col-start-2 flex min-h-[54px] items-center justify-center rounded-[10px] border-[1.5px] bg-surface px-2 py-2 text-center text-[15px] leading-tight ${tone(rOwner !== undefined, pick?.side === 'r' && pick.i === r, rOwner === r)}`}
             >
-              <RichText text={right?.right ?? ''} />
+              <span>
+                <RichText text={right?.right ?? ''} />
+              </span>
             </button>,
           ]
         })}

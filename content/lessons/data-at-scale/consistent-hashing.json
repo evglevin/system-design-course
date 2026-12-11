@@ -1,0 +1,251 @@
+{
+  "description": "Why hash-mod-N reshuffles almost every key when servers change, and how consistent hashing and virtual nodes move only a small share.",
+  "overview": [
+    "Hash sharding with `hash(key) % N` spreads keys evenly, right up until N changes. Add a fifth cache server to Dashbite's four and roughly 80% of keys suddenly map somewhere new. For a cache that means a sudden wave of misses; for a database it means moving most of your data at once.",
+    "Consistent hashing fixes this with a simple picture. Imagine the hash space bent into a circle. Each server takes a position on the ring, and each key belongs to the first server found by walking clockwise from the key's own position. Add a server and it only takes keys from its clockwise neighbour; remove one and only its keys move on.",
+    "In this lesson you will place keys on a ring, work out which keys move when servers join or leave, and see why plain rings spread load unevenly. Virtual nodes, many ring positions per physical server, smooth that out and spread a failed server's load across many survivors. You will finish by recognising where the idea shows up in real systems, starting with Amazon's Dynamo."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The simple way to pick a server is `hash(key) % N`. It spreads keys evenly, as long as N never changes.",
+      "visual": {
+        "template": "code",
+        "title": "4 cache servers",
+        "language": "python",
+        "code": "server = hash(\"menu:42\") % 4   # -> 2\nserver = hash(\"menu:43\") % 4   # -> 0\nserver = hash(\"menu:44\") % 4   # -> 3"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Dashbite adds a fifth cache server, so `% 4` becomes `% 5`. Roughly what share of keys now map to a different server?",
+      "options": ["About 80%", "About 20%", "None"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A key only stays put if its hash gives the same remainder for 4 and 5, which is true for just 1 in 5 keys." },
+        "wrong": { "body": "Changing the divisor changes almost every remainder. Only about 1 key in 5 stays where it was." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "For a cache, moved keys mean misses. A small change to the cluster becomes a flood of database reads.",
+      "visual": {
+        "template": "bars",
+        "unit": "% of keys moved, 4 → 5 servers",
+        "values": [
+          { "label": "hash % N", "value": 80, "tint": "wrong" },
+          { "label": "consistent", "value": 20, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Consistent hashing bends the hash space into a ring. Servers sit at points on it. A key belongs to the next server clockwise.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 1.6,
+        "nodes": [
+          { "id": "a", "icon": "server", "label": "A · 50", "x": 0.8, "y": 0.18 },
+          { "id": "b", "icon": "server", "label": "B · 120", "x": 0.82, "y": 0.78 },
+          { "id": "c", "icon": "server", "label": "C · 200", "x": 0.36, "y": 0.95 },
+          { "id": "d", "icon": "server", "label": "D · 310", "x": 0.18, "y": 0.2 }
+        ],
+        "edges": [
+          { "from": "a", "to": "b", "tint": "muted", "style": "dashed" },
+          { "from": "b", "to": "c", "tint": "muted", "style": "dashed" },
+          { "from": "c", "to": "d", "tint": "muted", "style": "dashed" },
+          { "from": "d", "to": "a", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "The ring runs 0–359. A key hashes to 130. Which server owns it?",
+      "visual": {
+        "template": "table",
+        "columns": ["Server", "Ring position"],
+        "rows": [
+          { "cells": ["A", "50"] },
+          { "cells": ["B", "120"] },
+          { "cells": ["C", "200"] },
+          { "cells": ["D", "310"] }
+        ]
+      },
+      "options": ["C", "B", "A"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Walk clockwise from 130: the first server you meet is C at 200." },
+        "wrong": { "body": "Go clockwise, to higher numbers. From 130, the next server is C at 200. B at 120 is behind it." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Same ring. A key hashes to 340. Who owns it?",
+      "options": ["A", "D", "C"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "No server sits between 340 and 359, so the walk wraps past 0 to A at 50." },
+        "wrong": { "body": "It's a ring: from 340 you pass 359, wrap to 0, and reach A at 50." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Add server E at 160. It takes over only the keys between B (120) and 160, all from C. Every other key stays put.",
+      "visual": {
+        "template": "table",
+        "columns": ["Keys at", "Before", "After"],
+        "rows": [
+          { "cells": ["51–120", "B", "B"] },
+          { "cells": ["121–160", "C", "E"] },
+          { "cells": ["161–200", "C", "C"] },
+          { "cells": ["201–310", "D", "D"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "accent" }]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "When a server leaves the ring, its keys move to the next server clockwise and nobody else's keys move.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Only the leaving server's arc changes owner. That's the whole point of the ring." },
+        "wrong": { "title": "It is true", "body": "Removing a server hands its arc to the next server clockwise. All other keys keep their owner." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "With few servers, arcs are uneven and one server can own a huge slice. Virtual nodes give each server many small slices.",
+      "visual": {
+        "template": "grid",
+        "columns": 5,
+        "items": [
+          { "icon": "circle-dot", "label": "A1", "tint": "accent" },
+          { "icon": "circle-dot", "label": "B1", "tint": "warn" },
+          { "icon": "circle-dot", "label": "C1", "tint": "right" },
+          { "icon": "circle-dot", "label": "A2", "tint": "accent" },
+          { "icon": "circle-dot", "label": "C2", "tint": "right" },
+          { "icon": "circle-dot", "label": "B2", "tint": "warn" },
+          { "icon": "circle-dot", "label": "A3", "tint": "accent" },
+          { "icon": "circle-dot", "label": "B3", "tint": "warn" },
+          { "icon": "circle-dot", "label": "C3", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "What do virtual nodes improve?",
+      "options": [
+        { "text": "Load spreads more evenly", "correct": true },
+        { "text": "A failed server's keys spread over many survivors", "correct": true },
+        { "text": "Bigger servers can take more slices", "correct": true },
+        { "text": "Hashing becomes unnecessary", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Many small slices average out, scatter a failure's load, and let you weight servers by capacity." },
+        "wrong": { "body": "Virtual nodes still use hashing. They even out load, spread a failure across many servers, and allow weighting." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "Ring", "right": "Hash space bent into a circle" },
+        { "left": "Clockwise walk", "right": "Finds the key's owner" },
+        { "left": "Virtual node", "right": "One of a server's many positions" },
+        { "left": "Rebalancing", "right": "Moving keys after a change" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "That's the whole vocabulary of consistent hashing." },
+        "wrong": { "body": "The ring is the circular hash space, the clockwise walk finds the owner, virtual nodes are extra positions, rebalancing moves keys." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Does this change move most keys or few keys?",
+      "bins": [
+        { "icon": "shuffle", "label": "most" },
+        { "icon": "check", "label": "few" }
+      ],
+      "items": [
+        { "text": "`% 8` becomes `% 9`", "bin": 0 },
+        { "text": "Add one node to a ring of 8", "bin": 1 },
+        { "text": "Remove one node from a ring", "bin": 1 },
+        { "text": "`% 4` becomes `% 3`", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Changing N in a modulo reshuffles nearly everything. A ring only moves the affected arc." },
+        "wrong": { "body": "Any change to N in `% N` moves most keys. Adding or removing one ring node moves only about 1/N of them." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put a ring lookup in order.",
+      "items": [
+        "Hash the key",
+        "Find that position on the ring",
+        "Walk clockwise",
+        "The first server reached owns the key"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "In code the walk is a binary search over sorted positions, so lookups stay fast." },
+        "wrong": { "body": "Hash, place it on the ring, walk clockwise, stop at the first server." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "The idea powers well-known storage systems.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "circle-dot",
+        "text": "Its 2007 Dynamo paper describes partitioning data with consistent hashing and virtual nodes. Cassandra and Riak later adopted the same approach."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A ring of 10 cache servers loses one. About what share of reads start missing?",
+      "options": ["About 10%", "About 90%", "About 50%"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only the dead server's keys move, roughly 1 in 10. The other 90% still hit." },
+        "wrong": { "body": "Only that server's keys change owner, roughly a tenth of them. Everything else still hits." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "true_false",
+      "statement": "If the number of shards will never change, plain `hash % N` is fine.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "The ring only pays off when membership changes. Fixed shard counts, like many logical shards, work well with modulo." },
+        "wrong": { "title": "It is true", "body": "Modulo is only a problem when N changes. With a fixed number of logical shards it's simple and even." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Changing N in `hash % N` moves most keys.",
+        "On a ring, a key belongs to the next server clockwise.",
+        "Adding or removing a server only moves one arc of keys.",
+        "Virtual nodes even out load and spread a failure's keys widely."
+      ]
+    }
+  ]
+}

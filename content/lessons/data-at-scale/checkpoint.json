@@ -1,0 +1,452 @@
+{
+  "description": "Checkpoint for the data at scale unit: database limits, read replicas, replication lag, failover, sharding, shard keys and consistent hashing.",
+  "overview": [
+    "This checkpoint brings together the whole data at scale unit in seventeen questions. You will diagnose an overloaded database, decide which queries belong on replicas, explain what a customer sees when replicas fall behind, and walk through a failover without losing track of the writes.",
+    "The second half moves to splitting data: choosing between vertical splits and sharding, spotting a bad shard key before it creates a hot shard, and working out which keys move when a ring of cache servers changes. Several questions show a chart, a table or a log and ask you to read it, the way you would during a real incident.",
+    "Wrong answers come back once at the end, so you get a second try before the score. Your score is shown on the final screen, but nothing is locked: you can carry on to the async work unit either way, and revisit any lesson in the unit from the list on this page whenever a topic needs another look."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "match",
+      "prompt": "Match each database symptom to its likely cause.",
+      "pairs": [
+        {
+          "left": "“too many clients”",
+          "right": "Connection limit"
+        },
+        {
+          "left": "CPU at 100%",
+          "right": "Expensive queries"
+        },
+        {
+          "left": "High disk wait",
+          "right": "Working set exceeds RAM"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each limit has its own fix: pooling, query tuning, more memory."
+        },
+        "wrong": {
+          "body": "Connection errors mean too many clients, busy CPU means costly queries, disk wait means data doesn't fit in memory."
+        }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "`EXPLAIN` shows a sequential scan of 4 million rows for one customer's orders. Cheapest fix?",
+      "options": [
+        "Add an index on customer_id",
+        "Add a read replica",
+        "Shard the table"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "An index turns the scan into a lookup. Replicas and shards would still scan."
+        },
+        "wrong": {
+          "body": "The query itself is the problem. An index on customer_id fixes it in minutes."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "order",
+      "prompt": "Order these scaling steps from cheapest to most complex.",
+      "items": [
+        "Tune queries and indexes",
+        "Cache hot reads",
+        "Scale up the machine",
+        "Shard the data"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each step only when the previous one runs out."
+        },
+        "wrong": {
+          "body": "Tune, cache, scale up, and shard last."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Primary or replica?",
+      "bins": [
+        {
+          "icon": "primary",
+          "label": "primary"
+        },
+        {
+          "icon": "replica",
+          "label": "replica"
+        }
+      ],
+      "items": [
+        {
+          "text": "Cancel an order",
+          "bin": 0
+        },
+        {
+          "text": "Search restaurants",
+          "bin": 1
+        },
+        {
+          "text": "Update a menu price",
+          "bin": 0
+        },
+        {
+          "text": "Quarterly revenue report",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Writes go to the primary; delay-tolerant reads go to replicas."
+        },
+        "wrong": {
+          "body": "Cancelling and price updates are writes. Search and reports are reads a replica can serve."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Adding a third read replica raises the number of writes the database can handle.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Writes all go to the primary and every replica replays them."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Replicas scale reads only. Each one still replays every write."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Each replica serves 4,000 reads a second. Peak is 14,000. How many replicas, at minimum?",
+      "options": [
+        "4",
+        "3",
+        "14"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "14,000 ÷ 4,000 = 3.5, so 4. One spare on top is wise."
+        },
+        "wrong": {
+          "body": "14,000 ÷ 4,000 = 3.5; round up to 4."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A courier updates their phone number, reloads, and sees the old one. Best fix?",
+      "options": [
+        "Read their data from the primary briefly after they write",
+        "Send all reads to the primary forever",
+        "Remove the replicas"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Read-your-writes protects just the writer, briefly, without losing the replicas' capacity."
+        },
+        "wrong": {
+          "body": "Only the person who wrote needs fresh reads, and only for a few seconds. That's read-your-writes."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "An order appears, vanishes on refresh, then reappears. What fixes it?",
+      "options": [
+        "Pin each customer to one replica",
+        "Add more replicas",
+        "Use a longer cache TTL"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Jumping between replicas with different lag shows older states. Sticking to one gives monotonic reads."
+        },
+        "wrong": {
+          "body": "The reads land on replicas with different lag. Pinning a customer to one replica stops time going backwards."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Match each replication mode to its trade-off.",
+      "pairs": [
+        {
+          "left": "Async",
+          "right": "Fast, can lose recent writes"
+        },
+        {
+          "left": "Sync",
+          "right": "Safe, every write waits"
+        },
+        {
+          "left": "Semi-sync",
+          "right": "Waits for one replica"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "More waiting, more safety, slower writes."
+        },
+        "wrong": {
+          "body": "Async doesn't wait, sync waits for replicas, semi-sync waits for one."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The primary dies. Which replica should be promoted?",
+      "visual": {
+        "template": "table",
+        "columns": [
+          "Replica",
+          "Lag at crash"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "r1",
+              "4 s"
+            ]
+          },
+          {
+            "cells": [
+              "r2",
+              "0.1 s"
+            ]
+          },
+          {
+            "cells": [
+              "r3",
+              "30 s"
+            ]
+          }
+        ]
+      },
+      "options": [
+        "r2",
+        "r1",
+        "r3"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The least-lagging replica has the most data, so the fewest writes are lost."
+        },
+        "wrong": {
+          "body": "Promote the replica furthest along: r2, only 0.1 s behind."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "Which make failover safer?",
+      "options": [
+        {
+          "text": "Fencing the old primary",
+          "correct": true
+        },
+        {
+          "text": "Several missed heartbeats before acting",
+          "correct": true
+        },
+        {
+          "text": "Clients finding the primary via DNS or a proxy",
+          "correct": true
+        },
+        {
+          "text": "Hardcoding the primary's IP",
+          "correct": false
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Fencing prevents split brain, patience avoids false alarms, indirection lets clients move."
+        },
+        "wrong": {
+          "body": "Fencing, patient detection and indirection all help. A hardcoded IP can't move."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Vertical split or sharding?",
+      "bins": [
+        {
+          "icon": "columns-3",
+          "label": "vertical"
+        },
+        {
+          "icon": "shard",
+          "label": "sharding"
+        }
+      ],
+      "items": [
+        {
+          "text": "Reviews move to their own database",
+          "bin": 0
+        },
+        {
+          "text": "Customers spread over 16 databases by ID",
+          "bin": 1
+        },
+        {
+          "text": "Courier GPS gets its own database",
+          "bin": 0
+        },
+        {
+          "text": "Orders split by hash of order ID",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Moving a feature is vertical; splitting one table's rows is sharding."
+        },
+        "wrong": {
+          "body": "Whole features moving out is vertical. One table split by key is sharding."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Orders are sharded by `created_at` ranges. What goes wrong?",
+      "options": [
+        "All new writes hit the newest shard",
+        "Old orders become unreadable",
+        "Writes spread too evenly"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Time only moves forward, so today's orders all land in one range: a hot shard."
+        },
+        "wrong": {
+          "body": "Every new order has the latest timestamp, so they all pile onto the newest shard."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "The busiest query is “a restaurant's open orders”. Which shard key keeps it on one shard?",
+      "options": [
+        "restaurant_id",
+        "customer_id",
+        "order status"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Queries filtered by the shard key touch one shard."
+        },
+        "wrong": {
+          "body": "Shard by what the hot query filters on: restaurant_id."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "With hash sharding, a query without the shard key has to ask every shard.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Yes",
+          "body": "Without the key, the router can't know where rows live, so it scatters and gathers."
+        },
+        "wrong": {
+          "title": "It is true",
+          "body": "No key, no routing: every shard must be asked."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A ring has servers at 40, 150 and 260 (range 0–359). A key hashes to 290. Who owns it?",
+      "options": [
+        "The server at 40",
+        "The server at 260",
+        "The server at 150"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Clockwise from 290 there's nothing before 359, so it wraps to 40."
+        },
+        "wrong": {
+          "body": "Walk clockwise to higher numbers, wrapping past 359. The first server reached is at 40."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "Why use consistent hashing instead of `hash % N` for a cache cluster?",
+      "options": [
+        "Adding or removing a node moves only a small share of keys",
+        "It makes each lookup faster",
+        "It removes the need for a hash function"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Changing N in a modulo moves most keys; a ring moves about 1/N."
+        },
+        "wrong": {
+          "body": "The benefit is stability: membership changes move only the affected arc of keys."
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Data at scale, covered",
+      "points": [
+        "Measure first; indexes, caching and pooling come before big changes.",
+        "Replicas scale reads and trail the primary; handle lag with read-your-writes.",
+        "Failover: promote the freshest replica and fence the old primary.",
+        "Shard to scale writes, with a key that spreads load and fits your queries."
+      ]
+    }
+  ]
+}

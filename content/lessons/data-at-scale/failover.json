@@ -1,0 +1,233 @@
+{
+  "description": "What happens when the primary database dies: detecting failure, promoting a replica, repointing clients, and avoiding data loss and split brain.",
+  "overview": [
+    "Read replicas keep reads flowing when one copy is slow, but every write still goes to a single primary. When that primary dies, Dashbite cannot take a single order until something takes its place. Failover is the process of noticing the failure, choosing a replica, promoting it to be the new primary, and pointing every client at it.",
+    "In this lesson you will walk through each of those steps and the decisions hidden inside them. How many missed heartbeats count as dead? Which replica should win? How do application servers learn the new address? Automating the process turns a 20-minute scramble into a 30-second blip, but only if each step is designed carefully.",
+    "You will also meet the two ways failover goes wrong. With asynchronous replication, writes the old primary confirmed but never shipped are lost. And if the old primary is not really dead and comes back still accepting writes, you get split brain: two primaries with diverging data. A real incident at GitHub shows how a 43-second network blip turned into a day of cleanup."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "All writes go to one primary. If it dies, nobody can place an order until a replica takes over. That handover is failover.",
+      "visual": {
+        "template": "states",
+        "current": "down",
+        "states": [
+          { "id": "ok", "label": "healthy", "tint": "right" },
+          { "id": "down", "label": "primary down", "tint": "wrong" },
+          { "id": "new", "label": "replica promoted", "tint": "accent" }
+        ],
+        "transitions": [
+          { "from": "ok", "to": "down", "label": "crash" },
+          { "from": "down", "to": "new", "label": "failover" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Failover has four jobs, whether a person or a tool does them.",
+      "visual": {
+        "template": "steps",
+        "title": "Failover",
+        "in": { "icon": "server-crash", "label": "primary dies" },
+        "out": { "icon": "primary", "label": "writes resume" },
+        "steps": ["Detect", "Pick a replica", "Promote it", "Repoint clients"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "order",
+      "prompt": "Put the failover steps in order.",
+      "items": [
+        "Notice heartbeats have stopped",
+        "Choose the most up-to-date replica",
+        "Promote it to primary",
+        "Point the app's writes at it"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Detect, choose, promote, repoint." },
+        "wrong": { "body": "First detect the failure, then choose a replica, promote it, and finally send writes to it." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why wait for several missed heartbeats before failing over, rather than one?",
+      "options": [
+        "A single miss is often just a network blip",
+        "Heartbeats are only sent once a minute",
+        "Promotion needs many heartbeats as input"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Failover is disruptive. Waiting for a few misses avoids flipping the primary because of one dropped packet." },
+        "wrong": { "body": "One lost heartbeat is usually noise. Failing over on a blip causes more disruption than it fixes." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "With async replication, the dead primary may have confirmed writes it never shipped. They're gone with it.",
+      "visual": {
+        "template": "log",
+        "title": "last seconds of primary-1",
+        "lines": [
+          { "time": "20:14:07.100", "level": "info", "text": "commit order 55120 → replicated" },
+          { "time": "20:14:07.320", "level": "info", "text": "commit order 55121 → not yet shipped" },
+          { "time": "20:14:07.410", "level": "info", "text": "commit order 55122 → not yet shipped" },
+          { "time": "20:14:07.450", "level": "error", "text": "primary-1 power loss" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "replica-2 is promoted. What happens to orders 55121 and 55122?",
+      "options": [
+        "They're lost: the customers were told they succeeded",
+        "replica-2 fetches them from the dead primary",
+        "They're automatically retried"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "The new primary never saw them. That's the price of async replication, and why sync or semi-sync exists." },
+        "wrong": { "body": "The dead primary can't send anything, and nobody retries a write that already succeeded. Those orders are lost." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Which replica should be promoted?",
+      "visual": {
+        "template": "table",
+        "columns": ["Replica", "Lag at crash"],
+        "rows": [
+          { "cells": ["replica-1", "1.8 s"] },
+          { "cells": ["replica-2", "0.2 s"] },
+          { "cells": ["replica-3", "9 s"] }
+        ]
+      },
+      "options": ["replica-2", "replica-1", "replica-3"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The least-lagging replica has the most data, so promoting it loses the fewest writes." },
+        "wrong": { "body": "Promote the replica that's furthest along. replica-2 was only 0.2 s behind." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The worst outcome: the old primary wasn't dead, just cut off. It comes back still taking writes. Now there are two primaries.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a1", "icon": "server", "label": "app A", "x": 0.08, "y": 0.2 },
+          { "id": "a2", "icon": "server", "label": "app B", "x": 0.08, "y": 0.8 },
+          { "id": "p1", "icon": "primary", "label": "old", "x": 0.85, "y": 0.2, "tint": "wrong" },
+          { "id": "p2", "icon": "primary", "label": "new", "x": 0.85, "y": 0.8, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "a1", "to": "p1", "tint": "wrong", "label": "writes" },
+          { "from": "a2", "to": "p2", "tint": "wrong", "label": "writes" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Fencing means making sure the old primary can't accept writes once a new one is promoted.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Cutting its power, revoking its network access or rejecting its stale credentials all prevent split brain." },
+        "wrong": { "title": "It is true", "body": "Fencing shuts the old primary out, for example by cutting it off or rejecting its writes, so only one primary exists." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "How can app servers find the new primary?",
+      "options": [
+        { "text": "A DNS name that's updated", "correct": true },
+        { "text": "A proxy that knows the current primary", "correct": true },
+        { "text": "Service discovery like Consul or etcd", "correct": true },
+        { "text": "The primary's IP hardcoded in config", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Any level of indirection works. A hardcoded IP means redeploying every app server to fail over." },
+        "wrong": { "body": "Clients need indirection: DNS, a proxy, or service discovery. A hardcoded address can't move." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Automating failover shrinks write downtime from minutes of paging people to seconds.",
+      "visual": {
+        "template": "bars",
+        "unit": "seconds without writes",
+        "values": [
+          { "label": "manual", "value": 1200, "tint": "wrong" },
+          { "label": "automatic", "value": 30, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Does this problem cause downtime or data loss?",
+      "bins": [
+        { "icon": "clock", "label": "downtime" },
+        { "icon": "trash", "label": "data loss" }
+      ],
+      "items": [
+        { "text": "Slow failure detection", "bin": 0 },
+        { "text": "Async writes never shipped", "bin": 1 },
+        { "text": "Clients cache the old DNS answer", "bin": 0 },
+        { "text": "Split brain: two primaries", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Slow detection and stale DNS delay recovery. Unshipped writes and split brain lose or scramble data." },
+        "wrong": { "body": "Detection and DNS problems just stretch the outage. Unshipped writes and two primaries damage the data itself." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Automatic failover can also overreact.",
+      "visual": {
+        "template": "fact",
+        "company": "GitHub",
+        "icon": "unplug",
+        "text": "In October 2018, a 43-second network break made its failover tool promote databases on the opposite US coast. Writes landed in both sites, and it took about 24 hours to fully recover."
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "What made that short network break so expensive?",
+      "options": [
+        "Failover moved writes while some hadn't replicated",
+        "The databases ran out of disk",
+        "Nobody noticed for a day"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Both sites ended up with writes the other didn't have. Reconciling them, not the blip itself, took the time." },
+        "wrong": { "body": "It was detected fast. The cost came from failing over while each site held writes the other lacked." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Failover: detect, choose a replica, promote, repoint clients.",
+        "Wait for several missed heartbeats to avoid failing over on a blip.",
+        "Promote the least-lagging replica; async writes not yet shipped are lost.",
+        "Fence the old primary so you never have two."
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import {
   ArrowDefs,
+  boxWidth,
   clipToBox,
   DiagramBox,
   nodeSize,
@@ -20,8 +21,9 @@ export function WireScreen({ screen, answer, onAnswer, checked }: QProps<'wire'>
   const height = Math.min(300, Math.max(220, width * 0.62))
   const size = Math.max(56, nodeSize(width) + 6)
   const pad = size / 2 + 6
+  const padX = Math.max(...screen.nodes.map((n) => boxWidth(size, n.label))) / 2 + 6
   const pos = (n: { x: number; y: number }): Point => ({
-    x: pad + n.x * (width - pad * 2),
+    x: padX + n.x * (width - padX * 2),
     y: pad + n.y * (height - pad * 2),
   })
   const byId = new Map(screen.nodes.map((n) => [n.id, n]))
@@ -79,11 +81,13 @@ export function WireScreen({ screen, answer, onAnswer, checked }: QProps<'wire'>
             const s = clipToBox(
               { x: pa.x + shift.x, y: pa.y + shift.y },
               { x: pb.x + shift.x, y: pb.y + shift.y },
+              boxWidth(size, a.label) / 2 + 6,
               size / 2 + 6,
             )
             const t = clipToBox(
               { x: pb.x + shift.x, y: pb.y + shift.y },
               { x: pa.x + shift.x, y: pa.y + shift.y },
+              boxWidth(size, b.label) / 2 + 6,
               size / 2 + 6,
             )
             const marker = tone === 'missing' ? 'right' : tone

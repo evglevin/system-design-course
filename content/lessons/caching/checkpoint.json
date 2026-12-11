@@ -1,0 +1,286 @@
+{
+  "description": "Checkpoint for the caching unit: hits and misses, cache-aside, TTLs, invalidation, eviction and CDNs, tested with 18 questions and no hints.",
+  "overview": [
+    "This checkpoint covers everything in the caching unit, with questions only. There are no new ideas here: each question draws on something you met in an earlier lesson, from why a cache hit is fast to how a CDN decides what counts as the same request.",
+    "Expect a mix of formats. Some questions ask you to pick the right strategy for a piece of Dashbite data, others ask you to read a chart or a log and say what is going on, and a few ask you to put steps in order or wire up a flow. Wrong answers come back once at the end, so you get a second chance before the score.",
+    "Your score is shown at the end but nothing is locked: you can move on to the next unit whatever happens. If a topic trips you up, the lesson list on this page links back to every lesson in the unit, so you can revisit the one you need and come back."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "A menu read takes 4 ms on a hit and 180 ms on a miss. Why is the miss so much slower?",
+      "options": [
+        "It also reads the database before answering",
+        "The cache is slower on a miss",
+        "Misses are retried three times"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A miss pays for the cache check plus the database read, and usually the cache fill too." },
+        "wrong": { "body": "The cache answers a miss quickly. The extra time is the database read that follows." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "100,000 menu reads an hour, 95% hit rate. How many reach the database?",
+      "options": ["5,000", "95,000", "500"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "5% of 100,000 is 5,000 misses, and only misses hit the database." },
+        "wrong": { "body": "Only misses reach the database: 5% of 100,000 = 5,000." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Good candidate for caching?",
+      "bins": [
+        { "icon": "cache-it", "label": "cache it" },
+        { "icon": "no-cache", "label": "don't" }
+      ],
+      "items": [
+        { "text": "Restaurant menus", "bin": 0 },
+        { "text": "A payment being authorized", "bin": 1 },
+        { "text": "Supported cities", "bin": 0 },
+        { "text": "A one-time login code check", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Read-heavy, slow-changing data caches well. One-off, must-be-exact operations don't." },
+        "wrong": { "body": "Menus and cities are read constantly and change rarely. Payments and login codes must always hit the source of truth." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "Put a cache-aside read on a miss in order.",
+      "items": [
+        "Check the cache",
+        "Read the database",
+        "Store the result in the cache",
+        "Return it"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Check, fall back, fill, respond." },
+        "wrong": { "body": "Cache first; on a miss, read the database, fill the cache, then return." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "wire",
+      "prompt": "Draw every call made by a cache-aside read that misses.",
+      "nodes": [
+        { "id": "app", "icon": "server", "label": "app", "x": 0.5, "y": 0.15 },
+        { "id": "cache", "icon": "cache", "label": "cache", "x": 0.15, "y": 0.8 },
+        { "id": "db", "icon": "database", "label": "db", "x": 0.85, "y": 0.8 }
+      ],
+      "answer": [
+        { "from": "app", "to": "cache" },
+        { "from": "app", "to": "db" }
+      ],
+      "check": {
+        "right": { "title": "Right", "body": "The app talks to both; the cache and database never talk to each other." },
+        "wrong": { "body": "In cache-aside the app makes both calls. There's no cache-to-database link." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "In cache-aside, if the cache cluster fails, reads keep working but the database takes all the load.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Every read becomes a miss. Correct, but possibly too much load for the database." },
+        "wrong": { "title": "It is true", "body": "The app falls back to the database on every read. It works, but load jumps." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "build",
+      "prompt": "Build the write path for cache-aside.",
+      "slots": ["first", "then"],
+      "tray": [{ "text": "cache.delete" }, { "text": "db.update" }, { "text": "cache.get" }],
+      "answer": [1, 0],
+      "check": {
+        "right": { "title": "Nice!", "body": "Update the source of truth, then drop the stale copy." },
+        "wrong": { "body": "Database first, then delete the key, so no reader can refill the old value in between." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Short or long TTL?",
+      "bins": [
+        { "icon": "ttl-short", "label": "short" },
+        { "icon": "ttl-long", "label": "long" }
+      ],
+      "items": [
+        { "text": "Courier's live ETA", "bin": 0 },
+        { "text": "List of cuisines", "bin": 1 },
+        { "text": "Kitchen busy status", "bin": 0 },
+        { "text": "Restaurant address", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Live, fast-changing data gets short TTLs; stable data gets long ones." },
+        "wrong": { "body": "ETAs and busy status change by the minute. Cuisines and addresses almost never change." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Database reads spike every 10 minutes, on the dot. What's the likely fix?",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "DB reads / s", "tint": "wrong", "values": [80, 1500, 80, 80, 1500, 80, 80, 1500] }],
+        "x_labels": ["0", "10", "20", "30 min"]
+      },
+      "options": ["Add jitter to the TTLs", "Lower the TTL to 1 s", "Remove the cache"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Keys cached together with the same TTL expire together. Jitter spreads them out." },
+        "wrong": { "body": "Regular spikes mean synchronized expiry. Random jitter on each TTL breaks the rhythm." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The “top restaurants” key is read 3,000 times a second and just expired. What avoids a stampede?",
+      "options": [
+        "One request refreshes it; others get the old copy",
+        "Every request reads the database",
+        "Return an error until it's refilled"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A single refresher protects the database while users keep getting answers." },
+        "wrong": { "body": "Letting one request refresh while others reuse the old copy avoids thousands of identical DB reads." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "match",
+      "prompt": "Match each write strategy to its trade-off.",
+      "pairs": [
+        { "left": "Write-through", "right": "Slower writes, warm cache" },
+        { "left": "Write-behind", "right": "Fast writes, may lose data" },
+        { "left": "Delete on write", "right": "Next read is a miss" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each strategy pays somewhere: write latency, durability, or a miss." },
+        "wrong": { "body": "Write-through pays at write time, write-behind risks losing unflushed data, delete-on-write pays with a miss." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Which data is safe to handle with write-behind?",
+      "options": ["Menu view counters", "Customer payments", "Placed orders"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Losing a few counter increments is harmless. Orders and payments must be durable." },
+        "wrong": { "body": "Write-behind can lose unflushed writes. Only data where small losses are fine, like counters, qualifies." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "With delete-on-write, a slow reader can put an old value back into the cache after the delete.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "It read before the write and set after the delete. TTLs limit how long that stale copy lives." },
+        "wrong": { "title": "It is true", "body": "A reader that loaded the old value before the write can set it after the delete." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A full cache uses LRU. Which item is evicted?",
+      "visual": {
+        "template": "table",
+        "columns": ["Item", "Last read", "Reads today"],
+        "rows": [
+          { "cells": ["A", "2 min ago", "50"] },
+          { "cells": ["B", "3 h ago", "20,000"] },
+          { "cells": ["C", "5 s ago", "3"] }
+        ]
+      },
+      "options": ["B", "C", "A"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "LRU only cares about the last read. B was read longest ago." },
+        "wrong": { "body": "LRU ignores totals. B's last read is the oldest, so it goes." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which are signs the cache is too small?",
+      "options": [
+        { "text": "Evictions climbing", "correct": true },
+        { "text": "Hit rate falling", "correct": true },
+        { "text": "Items expiring on time", "correct": false },
+        { "text": "Memory always at its limit", "correct": true }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A full cache evicting hot items shows up as rising evictions and a falling hit rate." },
+        "wrong": { "body": "Expiry on schedule is normal. Rising evictions, a falling hit rate and memory pinned at the limit point to a small cache." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "sort",
+      "prompt": "Can a shared CDN cache it?",
+      "bins": [
+        { "icon": "cdn", "label": "edge" },
+        { "icon": "lock", "label": "never" }
+      ],
+      "items": [
+        { "text": "Dish photos", "bin": 0 },
+        { "text": "A customer's address book", "bin": 1 },
+        { "text": "Hashed JS bundle", "bin": 0 },
+        { "text": "Account settings page", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Same-for-everyone files go to the edge; personal data never does." },
+        "wrong": { "body": "Photos and bundles are public. Address books and account pages are personal and must stay out of shared caches." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "Which file should have a short `max-age`?",
+      "options": ["index.html", "app.9c1f2e.js", "logo.77ab01.png"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Its URL never changes, so it must expire quickly to point to new hashed files." },
+        "wrong": { "body": "Hashed files never change and can be cached for a year. `index.html` must stay fresh." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "A script updated prices directly in the database, and menus show old prices. What's the lasting fix?",
+      "options": [
+        "Invalidate the cache from the DB change log",
+        "Ask people not to run scripts",
+        "Restart the cache after each script"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The change log sees every write, whoever made it, so no writer can skip invalidation." },
+        "wrong": { "body": "Rules and restarts rely on people remembering. Invalidating from the change log catches every write." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Caching, covered",
+      "points": [
+        "Caches trade freshness for speed; the hit rate decides how much the DB is spared.",
+        "Cache-aside: check, fall back, fill; on writes, update the DB and delete the key.",
+        "TTLs, jitter and single refreshers keep expiry from hurting the database.",
+        "Eviction makes room in a full cache; CDNs move caching close to customers."
+      ]
+    }
+  ]
+}

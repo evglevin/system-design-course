@@ -193,15 +193,15 @@ export function LogVisual({ visual }: { visual: VisualOf<'log'> }) {
         <span className="truncate">{visual.title}</span>
         <span>LOG</span>
       </figcaption>
-      <div className="space-y-1 overflow-x-auto px-3 py-2.5 font-mono text-[12px] leading-snug">
+      <div className="space-y-1.5 px-3 py-2.5 font-mono text-[12px] leading-snug">
         {visual.lines.map((l, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: log lines are positional
-          <div key={i} className="flex gap-2 whitespace-nowrap">
-            {l.time && <span className="text-text3">{l.time}</span>}
+          <div key={i} className="flex gap-2">
+            {l.time && <span className="shrink-0 text-text3">{l.time}</span>}
             <span className="w-[38px] shrink-0 font-bold" style={{ color: levelColor[l.level] }}>
               {l.level.toUpperCase()}
             </span>
-            <span className="text-text">{l.text}</span>
+            <span className="min-w-0 text-text [overflow-wrap:anywhere]">{l.text}</span>
           </div>
         ))}
       </div>

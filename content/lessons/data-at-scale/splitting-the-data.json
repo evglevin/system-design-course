@@ -1,0 +1,253 @@
+{
+  "description": "Split data across databases when one can't keep up: vertical partitioning, sharding by range, hash or directory, and the queries that get harder.",
+  "overview": [
+    "Replicas help with reads, but every write still lands on one primary, and eventually one machine cannot hold all the data or absorb all the writes. The answer is to split the data itself. Dashbite can move whole features into their own databases, or it can spread the rows of one huge table, like orders, across many databases called shards.",
+    "This lesson compares the two kinds of split and the three common ways to decide which shard a row belongs to. Range sharding keeps nearby keys together, which makes range queries cheap but can create hot spots. Hash sharding spreads rows evenly but scatters ranges. A directory looks up each key's location in a table, which is flexible at the cost of an extra hop.",
+    "Sharding has real costs, and you will see them clearly: joins and transactions across shards, global unique constraints, and queries that must ask every shard at once. You will also look at the trick Instagram used early on, many small logical shards on fewer physical machines, which makes it much easier to add capacity later."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "When one primary can't take all the writes or hold all the data, split the data across several databases.",
+      "visual": {
+        "template": "grid",
+        "columns": 4,
+        "items": [
+          { "icon": "shard", "label": "shard 1", "tint": "accent" },
+          { "icon": "shard", "label": "shard 2", "tint": "accent" },
+          { "icon": "shard", "label": "shard 3", "tint": "accent" },
+          { "icon": "shard", "label": "shard 4", "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "There are two ways to split. Vertical: move whole tables or features to their own database. Horizontal: spread one table's rows across shards.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Vertical", "tint": "accent", "items": [{ "icon": "order", "label": "orders" }, { "icon": "user", "label": "users" }], "text": "one database per feature" },
+          { "label": "Sharding", "tint": "accent", "items": [{ "icon": "shard", "label": "A–M" }, { "icon": "shard", "label": "N–Z" }], "text": "rows of one table split" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Vertical split or sharding?",
+      "bins": [
+        { "icon": "columns-3", "label": "vertical" },
+        { "icon": "shard", "label": "sharding" }
+      ],
+      "items": [
+        { "text": "Move payments to their own database", "bin": 0 },
+        { "text": "Orders 1–10M on db1, 10M–20M on db2", "bin": 1 },
+        { "text": "Give courier tracking its own database", "bin": 0 },
+        { "text": "Customers split across 8 databases by ID", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Separating features is vertical. Splitting rows of the same table is sharding." },
+        "wrong": { "body": "Moving a whole feature out is a vertical split. Dividing one table's rows across databases is sharding." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "With sharding, a router uses each row's shard key to find its home.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "App", "x": 0.08, "y": 0.5 },
+          { "id": "r", "icon": "router", "label": "Router", "x": 0.45, "y": 0.5 },
+          { "id": "s1", "icon": "shard", "label": "shard 1", "x": 0.92, "y": 0.1 },
+          { "id": "s2", "icon": "shard", "label": "shard 2", "x": 0.92, "y": 0.5 },
+          { "id": "s3", "icon": "shard", "label": "shard 3", "x": 0.92, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "app", "to": "r", "label": "customer 8812" },
+          { "from": "r", "to": "s2", "tint": "right" },
+          { "from": "r", "to": "s1", "tint": "muted", "style": "dashed" },
+          { "from": "r", "to": "s3", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why does sharding add write capacity when replicas don't?",
+      "options": [
+        "Each shard only handles writes for its own rows",
+        "Shards skip writing to disk",
+        "Shards replicate faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Four shards each take about a quarter of the writes. Replicas each take all of them." },
+        "wrong": { "body": "Each shard owns a slice of the rows, so it only sees a slice of the writes. Replicas all replay every write." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Range sharding gives each shard a range of keys. Hash sharding sends a key wherever its hash points.",
+      "visual": {
+        "template": "code",
+        "title": "two ways to pick a shard",
+        "language": "python",
+        "code": "# range\nshard = 1 if order_id < 10_000_000 else 2\n\n# hash\nshard = hash(customer_id) % 4"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "match",
+      "prompt": "Match each sharding scheme to its trade-off.",
+      "pairs": [
+        { "left": "Range", "right": "Cheap ranges, risk of hot spots" },
+        { "left": "Hash", "right": "Even spread, ranges scatter" },
+        { "left": "Directory", "right": "Flexible, needs a lookup" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Range keeps neighbours together, hash spreads them evenly, a directory can put any key anywhere." },
+        "wrong": { "body": "Range: good for ranges, prone to hot spots. Hash: even, but ranges hit every shard. Directory: flexible, one extra lookup." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Orders are range-sharded by order ID. New IDs only grow. What happens?",
+      "visual": {
+        "template": "bars",
+        "unit": "% of today's writes",
+        "values": [
+          { "label": "shard 1", "value": 0, "tint": "muted" },
+          { "label": "shard 2", "value": 0, "tint": "muted" },
+          { "label": "shard 3", "value": 2, "tint": "muted" },
+          { "label": "shard 4", "value": 98, "tint": "wrong" }
+        ]
+      },
+      "options": [
+        "All new writes pile onto the last shard",
+        "Writes spread evenly",
+        "Old shards fill up first"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "Growing keys all land in the newest range. One shard is hot while the rest idle." },
+        "wrong": { "body": "Every new order ID is larger than the last, so it lands in the last range. That shard takes nearly all writes." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "With orders hash-sharded by customer ID, “all orders in the last hour” must ask every shard.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Hashing scatters an hour's orders across every shard, so the query fans out to all of them." },
+        "wrong": { "title": "It is true", "body": "The hash spreads orders evenly, so any shard may hold some from the last hour. The query must ask all of them." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Queries that don't include the shard key scatter to every shard and gather the results. That gets slow as shards multiply.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "r", "icon": "router", "label": "Router", "x": 0.12, "y": 0.5 },
+          { "id": "s1", "icon": "shard", "label": "1", "x": 0.88, "y": 0.05 },
+          { "id": "s2", "icon": "shard", "label": "2", "x": 0.88, "y": 0.37 },
+          { "id": "s3", "icon": "shard", "label": "3", "x": 0.88, "y": 0.68 },
+          { "id": "s4", "icon": "shard", "label": "4", "x": 0.88, "y": 1 }
+        ],
+        "edges": [
+          { "from": "r", "to": "s1", "tint": "warn", "both": true },
+          { "from": "r", "to": "s2", "tint": "warn", "both": true },
+          { "from": "r", "to": "s3", "tint": "warn", "both": true },
+          { "from": "r", "to": "s4", "tint": "warn", "both": true }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What gets harder once orders are sharded?",
+      "options": [
+        { "text": "Joins across shards", "correct": true },
+        { "text": "Transactions spanning shards", "correct": true },
+        { "text": "Globally unique constraints", "correct": true },
+        { "text": "Reading one order by its shard key", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything that spans shards gets harder. A lookup by shard key goes to exactly one shard and stays fast." },
+        "wrong": { "body": "Cross-shard joins, transactions and uniqueness all get harder. A single lookup by shard key is still one fast query." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Put a request to a sharded database in order.",
+      "items": [
+        "Request arrives with customer 8812",
+        "Compute which shard owns 8812",
+        "Query that shard only",
+        "Return the result"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "The shard key turns one big database into a quick routing step plus a small query." },
+        "wrong": { "body": "Use the key to pick the shard, query just that shard, then return the answer." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "A common trick: many logical shards on few machines.",
+      "visual": {
+        "template": "fact",
+        "company": "Instagram",
+        "icon": "shard",
+        "text": "Its 2012 post on sharding describes thousands of logical shards mapped to far fewer physical database servers, with the shard ID built into every generated ID."
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Why split data into thousands of logical shards when you only have a few servers?",
+      "options": [
+        "Adding a server means moving whole shards, not re-splitting rows",
+        "More shards always make queries faster",
+        "Servers can only hold one shard each"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Growing from 4 to 8 servers just moves half the logical shards. The mapping of rows to shards never changes." },
+        "wrong": { "body": "With many small shards, scaling is moving some of them to a new server. No row has to be re-split." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "Sharding should be the first fix for a slow database.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It's powerful but expensive. Indexes, caching, replicas and bigger machines usually come first." },
+        "wrong": { "title": "It's false", "body": "Sharding adds lasting complexity. Try the cheaper fixes first and shard when writes or data size demand it." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Vertical splits move features apart; sharding spreads one table's rows.",
+        "Sharding adds write capacity because each shard owns a slice of rows.",
+        "Range sharding risks hot spots; hash sharding scatters range queries.",
+        "Cross-shard joins, transactions and uniqueness get harder.",
+        "Many logical shards on few servers make growing easier."
+      ]
+    }
+  ]
+}

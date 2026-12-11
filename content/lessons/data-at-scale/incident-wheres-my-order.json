@@ -1,0 +1,252 @@
+{
+  "description": "Incident review: customers place orders, see “order not found”, and order again. Trace it to replica lag from a backfill and fix the read path.",
+  "overview": [
+    "This incident starts with a puzzle. On a Friday evening, Dashbite's order page begins returning “order not found” for orders that were created a second earlier. Customers assume the order failed, tap the button again, and end up paying for two dinners. The orders themselves are safe in the primary database the whole time.",
+    "You will follow the trail from the alert to the cause: the order page reads from replicas, and a data backfill running on the primary has pushed replication lag from milliseconds to nearly a minute. You will decide what to do in the first ten minutes, and why adding more replicas or restarting the lagging ones would not help.",
+    "The postmortem turns the lessons of this unit into fixes. Customers should always see their own new order, which is read-your-writes. Big migrations should throttle themselves on replica lag. And submitting the same order twice should never create two orders, which is the idea of idempotency that the next unit explores in depth."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Friday, 19:12. The dinner rush is building when an alert fires on the order service.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Order page 404 rate is 30× normal",
+        "service": "order-service",
+        "time": "Fri 19:12",
+        "detail": "GET /orders/{id} returning 404 for new orders"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The request log shows a pattern: the order is created, then can't be found a moment later.",
+      "visual": {
+        "template": "log",
+        "title": "order-service",
+        "lines": [
+          { "time": "19:11:02", "level": "info", "text": "POST /orders → 201 (order 77310)" },
+          { "time": "19:11:03", "level": "warn", "text": "GET /orders/77310 → 404" },
+          { "time": "19:11:20", "level": "info", "text": "POST /orders → 201 (order 77344)" },
+          { "time": "19:11:58", "level": "info", "text": "GET /orders/77310 → 200" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The order is created, missing a second later, then found after a minute. What's the most likely explanation?",
+      "options": [
+        "Reads go to a replica that hasn't caught up",
+        "The order was deleted and recreated",
+        "The client sent the wrong order ID"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Created on the primary, invisible on the replica, then visible once it replays. Classic replication lag." },
+        "wrong": { "body": "Same ID, missing, then present: the read side is behind the write side. That's replication lag." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The replica lag graph confirms it. Normally under 50 ms, it's now close to a minute.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "replica lag, s", "tint": "wrong", "values": [0, 0, 4, 18, 37, 52] }],
+        "x_labels": ["18:50", "18:55", "19:00", "19:05", "19:10", "19:15"]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Something started writing heavily around 19:00. The jobs log has it: a backfill adding delivery zones to every order.",
+      "visual": {
+        "template": "log",
+        "title": "migrations",
+        "lines": [
+          { "time": "18:58", "level": "info", "text": "backfill_delivery_zone started" },
+          { "time": "18:59", "level": "info", "text": "UPDATE orders … batch 1 (2,000,000 rows)" },
+          { "time": "19:06", "level": "info", "text": "UPDATE orders … batch 2 (2,000,000 rows)" },
+          { "time": "19:13", "level": "info", "text": "batch 3 starting…" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why does a backfill on the primary slow down the replicas?",
+      "options": [
+        "Replicas must replay millions of row changes, falling behind",
+        "The backfill locks the replicas",
+        "The replicas run the backfill again from scratch"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Every changed row flows through replication. Two million rows at once is a flood the replicas replay in order, so new orders queue behind it." },
+        "wrong": { "body": "Every row the backfill changes must be replayed on each replica. New orders wait in line behind millions of those changes." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "The real damage: customers think their order failed and order again.",
+      "visual": {
+        "template": "bars",
+        "unit": "duplicate orders / hour",
+        "values": [
+          { "label": "normal Friday", "value": 3, "tint": "ink" },
+          { "label": "tonight", "value": 410, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "What should on-call do right now?",
+      "options": [
+        { "text": "Pause the backfill", "correct": true },
+        { "text": "Read customers' own recent orders from the primary", "correct": true },
+        { "text": "Add more replicas", "correct": false },
+        { "text": "Restart the lagging replicas", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pausing stops the flood, and primary reads hide the lag from customers while replicas catch up." },
+        "wrong": { "body": "New replicas would start even further behind, and restarts slow replay down. Pause the backfill and route own-order reads to the primary." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Adding replicas would have reduced the lag.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Every replica replays the same write stream. More replicas means more copies that are all behind." },
+        "wrong": { "title": "It's false", "body": "Lag comes from the write flood, which every replica must replay. Adding replicas adds more lagging copies." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "order",
+      "prompt": "Put the response in order.",
+      "items": [
+        "Confirm 404s match replica lag",
+        "Pause the backfill",
+        "Route own-order reads to the primary",
+        "Watch lag fall and 404s stop",
+        "Refund duplicate orders"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Stop the cause, shield customers, confirm recovery, then clean up the damage." },
+        "wrong": { "body": "Confirm, stop the backfill, protect customers, verify recovery, and then handle the duplicates." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Lasting fix one: read-your-writes. The order page reads a customer's own recent orders from the primary.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "u", "icon": "phone", "label": "Customer", "x": 0.1, "y": 0.5 },
+          { "id": "p", "icon": "primary", "label": "Primary", "x": 0.85, "y": 0.15 },
+          { "id": "r", "icon": "replica", "label": "Replica", "x": 0.85, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "u", "to": "p", "tint": "right", "label": "own new order" },
+          { "from": "u", "to": "r", "tint": "muted", "label": "everything else" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "What's an even simpler way to make the confirmation page work?",
+      "options": [
+        "Return the full order in the POST response",
+        "Make the page wait 60 seconds",
+        "Retry the GET until it works"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The service already has the order when it answers the POST. Sending it back means no read is needed at all." },
+        "wrong": { "body": "Waiting or retrying just hides lag badly. Return the order in the POST response and skip the read." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Mitigation tonight, or lasting fix?",
+      "bins": [
+        { "icon": "fire", "label": "mitigation" },
+        { "icon": "shield-check", "label": "lasting fix" }
+      ],
+      "items": [
+        { "text": "Pause the backfill", "bin": 0 },
+        { "text": "Backfills throttle on replica lag", "bin": 1 },
+        { "text": "Refund duplicates", "bin": 0 },
+        { "text": "Read-your-writes for own orders", "bin": 1 },
+        { "text": "Idempotency key on order submit", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Tonight: stop the cause and repair. Later: make lag harmless and duplicates impossible." },
+        "wrong": { "body": "Pausing and refunding are tonight's moves. Throttled backfills, read-your-writes and idempotency stop it recurring." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "The app sends a unique key with each order submission. How does that stop duplicates?",
+      "options": [
+        "A repeat with the same key returns the first order",
+        "The key makes replicas faster",
+        "The key blocks the customer from ordering again today"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The server sees the key already used and returns the existing order instead of creating another. That's idempotency, coming up in Unit 3." },
+        "wrong": { "body": "The server remembers the key. A repeated submission with it returns the original order instead of creating a new one." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Backfills now run in small batches and pause whenever lag passes a threshold.",
+      "visual": {
+        "template": "code",
+        "title": "backfill loop",
+        "language": "python",
+        "code": "for batch in batches(orders, size=5_000):\n    while replica_lag() > 2.0:\n        sleep(5)\n    update(batch)"
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "The postmortem, blameless as always.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "~700 duplicate orders, 25 min"] },
+          { "cells": ["Cause", "backfill pushed replica lag to 52 s"] },
+          { "cells": ["Trigger", "order page read new orders from replicas"] },
+          { "cells": ["Fixes", "read-your-writes, throttled backfills, idempotency keys"] }
+        ]
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Postmortem",
+      "points": [
+        "“Created, then not found” is the signature of replication lag.",
+        "Big writes on the primary make every replica fall behind; more replicas don't help.",
+        "Read a customer's own new data from the primary, or return it in the write response.",
+        "Throttle backfills on lag, and make order submits idempotent."
+      ]
+    }
+  ]
+}

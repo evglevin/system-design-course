@@ -1,0 +1,583 @@
+{
+  "description": "Incident review: Dashbite's menus show old prices while checkout charges new ones. Trace the stale cache, stop the damage, and fix how invalidation works.",
+  "overview": [
+    "This lesson is an incident. At 11:40 on a Monday, Dashbite's support team starts getting the same complaint again and again: the menu says a burrito costs $9.50, but checkout charges $11.00. Nothing has crashed, every dashboard is green, and yet customers are being charged more than the price they were shown.",
+    "You will work the incident the way an on-call engineer would. First you read the alert and the support log to understand the symptoms. Then you compare what the cache holds with what the database says, find the bulk price update that changed thousands of rows without telling the cache, and choose how to stop the damage quickly without taking the menu service down.",
+    "The last part is the postmortem. You will separate the quick mitigation from the lasting fix, design invalidation that cannot be bypassed by a script, and decide which safety nets, such as a shorter TTL on prices and a checkout check against the shown price, make the next mistake less costly. Everything here uses ideas from the caching unit, put under pressure."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Monday, 11:40. Support escalates a spike of tickets. Nothing is down, but something is clearly wrong.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Checkout total doesn't match menu price",
+        "service": "menu-service · checkout",
+        "time": "Mon 11:40",
+        "detail": "212 tickets in 30 min, all in the Lisbon region"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The tickets all say the same thing: the menu shows one price, checkout charges another.",
+      "visual": {
+        "template": "log",
+        "title": "support tickets",
+        "lines": [
+          {
+            "time": "11:12",
+            "level": "warn",
+            "text": "Menu said burrito $9.50, charged $11.00"
+          },
+          {
+            "time": "11:19",
+            "level": "warn",
+            "text": "Lunch deal shows 2-for-1 but I paid for both"
+          },
+          {
+            "time": "11:31",
+            "level": "warn",
+            "text": "Price changed between menu and payment??"
+          },
+          {
+            "time": "11:38",
+            "level": "warn",
+            "text": "Overcharged at Taco Loco, menu shows old price"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Complaints started around 11:00 and keep climbing as the lunch rush builds.",
+      "visual": {
+        "template": "line",
+        "series": [
+          {
+            "label": "price tickets / 10 min",
+            "tint": "wrong",
+            "values": [
+              0,
+              1,
+              14,
+              38,
+              61,
+              98
+            ]
+          }
+        ],
+        "x_labels": [
+          "10:50",
+          "11:00",
+          "11:10",
+          "11:20",
+          "11:30",
+          "11:40"
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Checkout reads prices from the database. The menu page reads from the cache. Which price is the real one?",
+      "options": [
+        "The database price at checkout",
+        "The cached price on the menu",
+        "Whichever is lower"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The database is the source of truth. The menu is showing a copy that no longer matches it."
+        },
+        "wrong": {
+          "body": "The cache only holds copies. The database is the source of truth, so the menu is the one that's out of date."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "You compare a few restaurants. The cache and database disagree for every one of them.",
+      "visual": {
+        "template": "table",
+        "columns": [
+          "Restaurant",
+          "Cache",
+          "Database"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Taco Loco",
+              "$9.50",
+              "$11.00"
+            ]
+          },
+          {
+            "cells": [
+              "Pizza Roma",
+              "$14.00",
+              "$15.50"
+            ]
+          },
+          {
+            "cells": [
+              "Sushi Go",
+              "$18.00",
+              "$19.80"
+            ]
+          }
+        ],
+        "highlight": [
+          {
+            "row": 0,
+            "tint": "wrong"
+          },
+          {
+            "row": 1,
+            "tint": "wrong"
+          },
+          {
+            "row": 2,
+            "tint": "wrong"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What's the most likely cause?",
+      "options": [
+        "The database changed but cached menus weren't invalidated",
+        "The cache server is down",
+        "Checkout has a rounding bug"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "The cache is up and serving hits; it's just serving old copies. Something changed prices without deleting the cached menus."
+        },
+        "wrong": {
+          "body": "A down cache would mean misses and fresh prices. A rounding bug wouldn't add 10–15%. The menus are stale copies."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "The deploy log shows it. At 10:55, a script raised Lisbon prices by 10% with SQL, straight against the database.",
+      "visual": {
+        "template": "log",
+        "title": "ops-jobs",
+        "lines": [
+          {
+            "time": "10:55",
+            "level": "info",
+            "text": "price_adjust.sql started (region=lisbon, +10%)"
+          },
+          {
+            "time": "10:56",
+            "level": "info",
+            "text": "UPDATE dishes … 48,213 rows affected"
+          },
+          {
+            "time": "10:56",
+            "level": "info",
+            "text": "price_adjust.sql done"
+          },
+          {
+            "time": "10:56",
+            "level": "warn",
+            "text": "cache invalidations sent: 0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Menu-service deletes cached menus when an owner edits a price through the app. The script went around the app, so nobody told the cache.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "app",
+            "icon": "server",
+            "label": "menu-service",
+            "x": 0.15,
+            "y": 0.2
+          },
+          {
+            "id": "job",
+            "icon": "file",
+            "label": "SQL script",
+            "x": 0.15,
+            "y": 0.85,
+            "tint": "wrong"
+          },
+          {
+            "id": "db",
+            "icon": "database",
+            "label": "DB",
+            "x": 0.85,
+            "y": 0.85
+          },
+          {
+            "id": "cache",
+            "icon": "cache",
+            "label": "Cache",
+            "x": 0.85,
+            "y": 0.2
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "db",
+            "tint": "ink"
+          },
+          {
+            "from": "app",
+            "to": "cache",
+            "tint": "ink",
+            "label": "delete"
+          },
+          {
+            "from": "job",
+            "to": "db",
+            "tint": "wrong",
+            "label": "UPDATE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Cached menus have a 24-hour TTL, so without action some stale prices could stay up until tomorrow morning.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Yes",
+          "body": "Menus cached just before 10:55 won't expire until about 10:55 tomorrow. Waiting it out isn't an option."
+        },
+        "wrong": {
+          "title": "It is true",
+          "body": "A 24-hour TTL means a copy cached at 10:50 lives until 10:50 tomorrow. The cache won't fix this on its own soon."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "What should the on-call engineer do right now to stop the damage?",
+      "options": [
+        {
+          "text": "Delete the cached menus for Lisbon restaurants",
+          "correct": true
+        },
+        {
+          "text": "Honour the shown price for affected orders",
+          "correct": true
+        },
+        {
+          "text": "Flush the entire cache cluster at lunch peak",
+          "correct": false
+        },
+        {
+          "text": "Wait for the TTLs to run out",
+          "correct": false
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "A targeted delete fixes menus fast without a cold-cache stampede, and honouring the shown price protects customers meanwhile."
+        },
+        "wrong": {
+          "body": "Delete only the affected keys and honour shown prices. Flushing everything at peak would slam the database; waiting takes a day."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Why not just flush the whole cache cluster?",
+      "visual": {
+        "template": "bars",
+        "unit": "DB reads / s",
+        "values": [
+          {
+            "label": "normal",
+            "value": 400,
+            "tint": "ink"
+          },
+          {
+            "label": "cold cache",
+            "value": 9000,
+            "tint": "wrong"
+          }
+        ]
+      },
+      "options": [
+        "Every read would miss at peak and overload the DB",
+        "Flushing deletes data from the database",
+        "A flush takes several hours"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "That's it",
+          "body": "A cold cache at lunchtime turns 400 reads a second into thousands. Deleting only Lisbon menus limits the miss wave."
+        },
+        "wrong": {
+          "body": "Flushing is fast and doesn't touch the database's data. The danger is load: every menu read would miss during the rush."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Put the response in order.",
+      "items": [
+        "Confirm cache and DB prices disagree",
+        "Find the script that changed prices",
+        "Delete the affected cached menus",
+        "Check new tickets have stopped",
+        "Write the postmortem"
+      ],
+      "check": {
+        "right": {
+          "title": "Good call",
+          "body": "Confirm, find the cause, mitigate, verify, then learn from it. The postmortem comes after customers are safe."
+        },
+        "wrong": {
+          "body": "First confirm the symptom, then find what changed, then fix the menus, check it worked, and only then write it up."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "The deeper problem: invalidation lived in one code path. Any other writer, a script, a migration or a new service, could skip it.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          {
+            "icon": "server",
+            "label": "menu-service",
+            "tint": "right"
+          },
+          {
+            "icon": "file",
+            "label": "SQL scripts",
+            "tint": "wrong"
+          },
+          {
+            "icon": "workflow",
+            "label": "migrations",
+            "tint": "wrong"
+          },
+          {
+            "icon": "service",
+            "label": "new services",
+            "tint": "wrong"
+          },
+          {
+            "icon": "user",
+            "label": "admin tools",
+            "tint": "wrong"
+          },
+          {
+            "icon": "database",
+            "label": "DB",
+            "tint": "ink"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "wire",
+      "prompt": "Design the fix: invalidation driven by the database's change log. Draw the flow.",
+      "nodes": [
+        {
+          "id": "db",
+          "icon": "database",
+          "label": "db",
+          "x": 0.12,
+          "y": 0.5
+        },
+        {
+          "id": "log",
+          "icon": "log",
+          "label": "change log",
+          "x": 0.42,
+          "y": 0.5
+        },
+        {
+          "id": "inv",
+          "icon": "worker",
+          "label": "invalidator",
+          "x": 0.68,
+          "y": 0.5
+        },
+        {
+          "id": "cache",
+          "icon": "cache",
+          "label": "cache",
+          "x": 0.92,
+          "y": 0.5
+        }
+      ],
+      "answer": [
+        {
+          "from": "db",
+          "to": "log"
+        },
+        {
+          "from": "log",
+          "to": "inv"
+        },
+        {
+          "from": "inv",
+          "to": "cache"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Every committed change lands in the log, whoever made it. The invalidator reads it and deletes matching keys."
+        },
+        "wrong": {
+          "body": "The database writes every change to its log; an invalidator reads the log and deletes the matching cache keys."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Quick mitigation or lasting fix?",
+      "bins": [
+        {
+          "icon": "fire",
+          "label": "mitigation"
+        },
+        {
+          "icon": "shield-check",
+          "label": "lasting fix"
+        }
+      ],
+      "items": [
+        {
+          "text": "Delete Lisbon menu keys",
+          "bin": 0
+        },
+        {
+          "text": "Invalidate from the DB change log",
+          "bin": 1
+        },
+        {
+          "text": "Honour shown prices today",
+          "bin": 0
+        },
+        {
+          "text": "Checkout compares shown vs current price",
+          "bin": 1
+        },
+        {
+          "text": "Shorter TTL on prices",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Mitigations stop today's bleeding; lasting fixes make the next bypass impossible or harmless."
+        },
+        "wrong": {
+          "body": "Deleting keys and honouring prices are for today. Change-log invalidation, a checkout price check and shorter TTLs prevent a repeat."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Prices now use a 5-minute TTL instead of 24 hours. What does that buy?",
+      "options": [
+        "A cap: future stale prices last at most 5 minutes",
+        "Prices can never be stale again",
+        "Lower load on the database"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A TTL is a safety net, not a guarantee. If invalidation fails again, the damage window shrinks from a day to minutes."
+        },
+        "wrong": {
+          "body": "A shorter TTL slightly raises DB load and doesn't prevent staleness. It limits how long a missed invalidation can hurt."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "The postmortem is blameless: the script did what it was asked. The system made the mistake easy.",
+      "visual": {
+        "template": "table",
+        "columns": [
+          "Postmortem",
+          "Details"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Impact",
+              "~1,900 orders overcharged, 2 h"
+            ]
+          },
+          {
+            "cells": [
+              "Cause",
+              "bulk SQL skipped cache invalidation"
+            ]
+          },
+          {
+            "cells": [
+              "Mitigation",
+              "deleted Lisbon menus, refunds"
+            ]
+          },
+          {
+            "cells": [
+              "Fix",
+              "change-log invalidation, 5-min TTL"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Postmortem",
+      "points": [
+        "Stale cache: the DB changed but nothing deleted the cached menus.",
+        "Mitigate narrowly: delete only affected keys, never flush at peak.",
+        "Invalidation in one code path can be bypassed; drive it from the DB change log.",
+        "Short TTLs and a checkout price check limit the damage of the next miss."
+      ]
+    }
+  ]
+}

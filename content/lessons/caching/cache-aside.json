@@ -1,0 +1,299 @@
+{
+  "description": "How the cache-aside pattern works: check the cache, fall back to the database on a miss, fill the cache, and delete stale keys when data changes.",
+  "overview": [
+    "Cache-aside is the caching pattern you will meet most often in real systems, and it is the one Dashbite uses for restaurant menus. The idea is simple: the application, not the cache, is in charge. It looks in the cache first, and only when the data is missing does it read the database and put a copy into the cache for next time.",
+    "In this lesson you will trace the read path step by step, draw who talks to whom, and see why this approach is called lazy loading: only data that someone actually asks for ends up cached. You will also look at the write side, where the usual move is to update the database and then delete the cached copy, rather than trying to keep both in sync by hand.",
+    "Finally, you will weigh the pattern's trade-offs. Cache-aside keeps working when the cache is down, because the database is still there, but that same fallback can flood the database at the worst moment. The first read of anything is always a miss, and copies can go stale. Knowing these edges is what lets you use the pattern with confidence."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "In cache-aside, the app does the work. It asks the cache first; on a miss it reads the database itself and saves a copy in the cache.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "App", "x": 0.5, "y": 0.15 },
+          { "id": "cache", "icon": "cache", "label": "Cache", "x": 0.12, "y": 0.85 },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.88, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "app", "to": "cache", "label": "1. get / 3. set" },
+          { "from": "app", "to": "db", "label": "2. on miss" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Here it is as code. Notice that the cache never calls the database. It's just a key-value store the app reads and writes.",
+      "visual": {
+        "template": "code",
+        "title": "menu_service.py",
+        "language": "python",
+        "code": "def get_menu(restaurant_id):\n    key = f\"menu:{restaurant_id}\"\n    menu = cache.get(key)\n    if menu is None:\n        menu = db.fetch_menu(restaurant_id)\n        cache.set(key, menu)\n    return menu"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "wire",
+      "prompt": "The menu for restaurant 42 isn't cached yet. Draw every call the app makes.",
+      "nodes": [
+        { "id": "app", "icon": "server", "label": "app", "x": 0.5, "y": 0.15 },
+        { "id": "cache", "icon": "cache", "label": "cache", "x": 0.15, "y": 0.8 },
+        { "id": "db", "icon": "database", "label": "db", "x": 0.85, "y": 0.8 }
+      ],
+      "answer": [
+        { "from": "app", "to": "cache" },
+        { "from": "app", "to": "db" }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Both arrows start at the app: it checks the cache, then reads the database. The cache and database never talk to each other." },
+        "wrong": { "body": "In cache-aside every call comes from the app: one to the cache, one to the database. There's no arrow between cache and database." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "A customer opens restaurant 42's menu, which isn't cached. Put the app's steps in order.",
+      "items": [
+        "Look up `menu:42` in the cache",
+        "Miss: read the menu from the database",
+        "Store the menu in the cache",
+        "Send the menu to the customer"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Check, fall back, fill, respond. The next customer who opens menu 42 gets a hit." },
+        "wrong": { "body": "The app checks the cache first, reads the database on the miss, saves the copy, and then answers the customer." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "What should the app do next?",
+      "visual": {
+        "template": "code",
+        "title": "debug log",
+        "code": "cache.get(\"menu:42\")  ->  None"
+      },
+      "options": [
+        "Tell the customer the menu is empty",
+        "Read the database, then cache the result",
+        "Wait for the cache to fetch it"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "Right", "body": "`None` just means a miss. The app loads from the database and fills the cache so the next read is fast." },
+        "wrong": { "body": "A miss isn't an empty menu, and the cache won't fetch anything on its own. The app reads the database and stores the copy." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "This is called lazy loading: data enters the cache only when someone reads it. Menus nobody opens never take up cache memory.",
+      "visual": {
+        "template": "grid",
+        "columns": 4,
+        "items": [
+          { "icon": "cache", "label": "menu 42", "tint": "right" },
+          { "icon": "cache", "label": "menu 7", "tint": "right" },
+          { "icon": "ban", "label": "menu 913", "tint": "muted" },
+          { "icon": "ban", "label": "menu 77", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Some caches load data for you on a miss. That's read-through. Cache-aside keeps that logic in your app, so any plain cache works.",
+      "visual": {
+        "template": "table",
+        "columns": ["Pattern", "Who loads on a miss"],
+        "rows": [
+          { "cells": ["Cache-aside", "your app"] },
+          { "cells": ["Read-through", "the cache layer"] }
+        ],
+        "highlight": [{ "row": 0, "tint": "accent" }]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "With cache-aside, a menu that nobody ever opens never takes space in the cache.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Only reads fill the cache. Unread data stays in the database and costs no cache memory." },
+        "wrong": { "title": "It is true", "body": "Lazy loading means the cache fills only on reads. A menu nobody opens is never copied into it." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Writes need care too. The common move: update the database, then delete the cached copy. The next read misses and loads the fresh value.",
+      "visual": {
+        "template": "steps",
+        "title": "Owner edits a price",
+        "in": { "icon": "restaurant", "label": "new price" },
+        "out": { "icon": "client", "label": "fresh menu" },
+        "steps": ["Update the database", "Delete `menu:42`", "Next read refills it"]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The code updates a dish price. What line belongs where the comment is?",
+      "visual": {
+        "template": "code",
+        "title": "update_price",
+        "language": "python",
+        "code": "db.update_price(dish_id, price)\n# ???"
+      },
+      "options": [
+        "`cache.delete(f\"menu:{restaurant_id}\")`",
+        "Nothing, the cache updates itself",
+        "`cache.get(f\"menu:{restaurant_id}\")`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "Deleting the key forces the next read to miss and reload the new price from the database." },
+        "wrong": { "body": "A plain cache never notices database changes, and reading it doesn't help. Delete the key so the next read reloads it." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Why delete the cached menu instead of writing the new menu into the cache?",
+      "options": [
+        "Deleting is always faster",
+        "Two racing writes can't leave an old copy behind",
+        "Caches can't overwrite keys"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "Exactly", "body": "If two updates race, writing copies can leave the older one in the cache. A delete just forces a fresh read from the database." },
+        "wrong": { "body": "Caches overwrite keys fine, and speed isn't the point. With concurrent updates, a written copy can land out of order; a delete can't go stale." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "This pattern runs at enormous scale.",
+      "visual": {
+        "template": "fact",
+        "company": "Facebook",
+        "icon": "cache",
+        "text": "The “Scaling Memcache at Facebook” paper describes a look-aside cache: web servers read from memcache, fall back to the database on a miss, and delete keys when data changes."
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Right after a deploy restarts the cache servers, database load jumps for a few minutes, then settles. Why?",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "DB queries / s", "tint": "wrong", "values": [300, 2900, 2100, 900, 350, 320] }],
+        "x_labels": ["6:00", "6:01", "6:02", "6:03", "6:04", "6:05"],
+        "caption": "Deploy at 6:00"
+      },
+      "options": [
+        "The new code has a slow query",
+        "The empty cache misses until it refills",
+        "Customers refresh more after deploys"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "Right", "body": "A restarted cache starts cold. Every first read is a miss, so the database carries the load until hot data is cached again." },
+        "wrong": { "body": "The shape gives it away: a spike that fades as reads refill the cache. A cold cache sends everything to the database at first." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "build",
+      "prompt": "Build the write path for a price change, in order.",
+      "slots": ["first", "then"],
+      "tray": [
+        { "text": "cache.get" },
+        { "text": "db.update" },
+        { "text": "cache.delete" },
+        { "text": "cache.set" }
+      ],
+      "answer": [1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Change the source of truth, then drop the stale copy. The next read loads the new price." },
+        "wrong": { "body": "Update the database first, then `cache.delete` the old copy. Reading or setting the cache here isn't needed." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "If the cache goes down, cache-aside keeps working: every read becomes a miss and goes to the database. Slower, but still correct.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 3,
+        "nodes": [
+          { "id": "cache", "icon": "cache", "label": "Cache", "x": 0.1, "y": 0.5, "muted": true },
+          { "id": "app", "icon": "server", "label": "App", "x": 0.5, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.9, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "app", "to": "cache", "tint": "wrong", "style": "dashed" },
+          { "from": "app", "to": "db", "tint": "ink", "label": "100% of reads" }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "The cache cluster fails during the Friday dinner rush. What's the real danger?",
+      "options": [
+        "Menus are lost forever",
+        "The database gets every read at peak",
+        "Customers see other people's menus"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "You got it", "body": "The data is safe in the database. The risk is load: it suddenly serves every read at the busiest hour and may not keep up." },
+        "wrong": { "body": "Nothing is lost, since the database holds the real data. The danger is that it now handles every read at peak traffic." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "multi",
+      "prompt": "Which are true of cache-aside?",
+      "options": [
+        { "text": "The app fills the cache", "correct": true },
+        { "text": "The first read of anything is a miss", "correct": true },
+        { "text": "The cache keeps itself in sync", "correct": false },
+        { "text": "Reads still work if the cache is down", "correct": true }
+      ],
+      "check": {
+        "right": { "title": "That's it", "body": "The app does all the loading, first reads always miss, and the database is the fallback. Keeping copies fresh is still your job." },
+        "wrong": { "body": "The cache knows nothing about the database, so it can't sync itself. The other three are true." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "concept",
+      "text": "Cache-aside is simple and resilient. Its weak spots are cold starts and stale copies, which the next lessons tackle.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Strengths", "tint": "right", "items": [{ "icon": "cache", "label": "hot only" }], "text": "simple, survives cache loss" },
+          { "label": "Watch for", "tint": "warn", "items": [{ "icon": "expired", "label": "stale" }], "text": "cold starts, old copies" }
+        ]
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Cache-aside: the app checks the cache, reads the DB on a miss, then fills the cache.",
+        "Lazy loading caches only what's actually read.",
+        "On writes, update the database, then delete the cached key.",
+        "A cold or failed cache pushes all reads onto the database."
+      ]
+    }
+  ]
+}

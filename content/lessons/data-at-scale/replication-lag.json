@@ -1,0 +1,215 @@
+{
+  "description": "Why replicas fall behind and how to live with it: async vs sync replication, read-your-writes, monotonic reads, and keeping an eye on lag.",
+  "overview": [
+    "Replication lag is the gap between a write committing on the primary and that write becoming visible on a replica. Most of the time it is a few milliseconds and nobody notices. But a bulk import, an overloaded replica or a slow network link can stretch it to seconds or minutes, and then customers start seeing things that make no sense.",
+    "In this lesson you will compare asynchronous replication, where the primary does not wait for replicas, with synchronous and semi-synchronous replication, where it does. You will see the trade: waiting makes writes slower but means a confirmed write already exists in more than one place.",
+    "Most of the lesson is about the user-facing fixes. Read-your-writes consistency makes sure people always see their own changes, usually by reading from the primary for a short time after they write. Monotonic reads stop data from appearing and then disappearing when consecutive requests land on replicas with different lag. You will also sort Dashbite's data by how much staleness it can tolerate, and learn how to measure lag before customers report it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Replication lag is the delay between a write committing on the primary and showing up on a replica.",
+      "visual": {
+        "template": "log",
+        "title": "order 9812",
+        "lines": [
+          { "time": "12:00:00.000", "level": "info", "text": "primary: INSERT order 9812 committed" },
+          { "time": "12:00:00.900", "level": "warn", "text": "replica-2: SELECT order 9812 → not found" },
+          { "time": "12:00:01.400", "level": "info", "text": "replica-2: replayed order 9812" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Replica lag is 2 seconds. An order commits at 12:00:00. A read hits the replica at 12:00:01. What does it see?",
+      "options": ["No such order", "The new order", "An error"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The replica is showing the world as of about 11:59:59. The order simply doesn't exist there yet." },
+        "wrong": { "body": "With 2 s of lag, the replica at 12:00:01 reflects roughly 11:59:59, before the order was written." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Most replication is asynchronous: the primary confirms the write without waiting. Synchronous replication waits for a replica first.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Async", "tint": "accent", "items": [{ "icon": "zap" }], "text": "fast writes, replicas trail" },
+          { "label": "Sync", "tint": "warn", "items": [{ "icon": "hourglass" }], "text": "slower writes, copy guaranteed" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each mode to its trade-off.",
+      "pairs": [
+        { "left": "Asynchronous", "right": "Fast; recent writes can be lost" },
+        { "left": "Synchronous", "right": "Every write waits for replicas" },
+        { "left": "Semi-synchronous", "right": "Wait for at least one replica" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The more replicas a write waits for, the safer it is and the slower it gets." },
+        "wrong": { "body": "Async doesn't wait, sync waits for replicas, semi-sync waits for just one. Waiting buys safety at the cost of latency." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Synchronous replication removes stale reads from that replica, but every write now waits on the replica's response.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "That's the trade: freshness and safety for write latency, and a slow replica slows every write." },
+        "wrong": { "title": "It is true", "body": "Waiting for the replica means it has the write, but each write is only as fast as that round trip." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The most common fix is read-your-writes: right after someone writes, read their data from the primary.",
+      "visual": {
+        "template": "steps",
+        "title": "Read-your-writes",
+        "in": { "icon": "user", "label": "saves address" },
+        "out": { "icon": "user", "label": "sees new address" },
+        "steps": ["Write to primary", "Note the time", "Next 5 s: read primary"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put read-your-writes in order.",
+      "items": [
+        "Customer saves a new address",
+        "Write goes to the primary",
+        "App remembers when this customer last wrote",
+        "Their reads for a few seconds use the primary",
+        "After that, reads go back to replicas"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Only the person who wrote gets primary reads, and only briefly, so the primary isn't flooded." },
+        "wrong": { "body": "Write, remember when, send that customer's reads to the primary for a short window, then go back to replicas." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Can this read tolerate a few seconds of lag?",
+      "bins": [
+        { "icon": "replica", "label": "stale ok" },
+        { "icon": "primary", "label": "must be fresh" }
+      ],
+      "items": [
+        { "text": "Browsing restaurants", "bin": 0 },
+        { "text": "The order you just placed", "bin": 1 },
+        { "text": "Restaurant star ratings", "bin": 0 },
+        { "text": "Payment status right after paying", "bin": 1 },
+        { "text": "Weekly sales report", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Your own fresh changes must show up. Everything else can be a second or two old." },
+        "wrong": { "body": "People notice when their own order or payment seems missing. Browsing, ratings and reports are fine a few seconds old." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "A subtler bug: two replicas with different lag. Consecutive requests can make data appear, then vanish.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "u", "icon": "phone", "label": "Customer", "x": 0.1, "y": 0.5 },
+          { "id": "r1", "icon": "replica", "label": "replica-1", "caption": "lag 10 ms", "x": 0.85, "y": 0.12, "tint": "right" },
+          { "id": "r2", "icon": "replica", "label": "replica-2", "caption": "lag 8 s", "x": 0.85, "y": 0.75, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "u", "to": "r1", "tint": "right", "label": "1st: order there" },
+          { "from": "u", "to": "r2", "tint": "wrong", "label": "2nd: gone" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How do you stop data from going “back in time” between refreshes?",
+      "options": [
+        "Send each customer's reads to the same replica",
+        "Add more replicas",
+        "Refresh the page twice"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Pinning a customer to one replica gives monotonic reads: they never see an older state than they already saw." },
+        "wrong": { "body": "More replicas means more chances to jump between different lags. Pin each customer to one replica." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What can make lag spike?",
+      "options": [
+        { "text": "A huge bulk UPDATE on the primary", "correct": true },
+        { "text": "A replica overloaded by heavy queries", "correct": true },
+        { "text": "A slow network between data centers", "correct": true },
+        { "text": "Customers browsing menus on replicas at normal load", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Lag grows when changes arrive faster than a replica can receive or replay them." },
+        "wrong": { "body": "Bulk writes, an overloaded replica and slow links all slow replay. Normal browsing load doesn't." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A backfill must update 30 million rows. How should it run?",
+      "options": [
+        "In small batches, pausing when lag rises",
+        "As one giant UPDATE, to finish fast",
+        "Directly on each replica"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Small batches let replicas keep up. Watching lag and pausing turns the backfill into a polite background job." },
+        "wrong": { "body": "One giant write floods the replicas, and writing to replicas directly breaks replication. Batch it and throttle on lag." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Measure lag and alert on it, before customers notice. In Postgres, a replica can report how old its last replayed change is.",
+      "visual": {
+        "template": "code",
+        "title": "on the replica",
+        "language": "sql",
+        "code": "SELECT now() - pg_last_xact_replay_timestamp()\n  AS replica_lag;\n\n-- alert if replica_lag > 5 s for 2 minutes"
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "A replica lagging by 30 seconds should keep taking customer reads as normal.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Many setups take a badly lagging replica out of rotation until it catches up, so customers don't read old data." },
+        "wrong": { "title": "It's false", "body": "Thirty seconds is very stale. Routing should skip that replica until it catches up." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Lag is the delay before a primary's write appears on a replica.",
+        "Async replication is fast but lags; sync waits and slows writes.",
+        "Read-your-writes: briefly read from the primary after someone writes.",
+        "Pin a customer to one replica so data never goes back in time.",
+        "Batch big writes, measure lag, and pull badly lagging replicas."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "description": "How CDNs cache content close to customers: edge servers, the origin, Cache-Control headers, cache keys, versioned file names and purging.",
+  "overview": [
+    "Every millisecond a request spends crossing an ocean is a millisecond a customer spends waiting. A content delivery network, or CDN, fixes this by keeping copies of your content on servers spread around the world, so a customer in Lisbon fetches Dashbite's dish photos from a server in Lisbon instead of from the origin in Virginia.",
+    "In this lesson you will learn the vocabulary: edge servers, the origin, and cache hits at the edge. You will see how the origin tells the CDN what it may cache and for how long, using the `Cache-Control` header, and why personal data like a customer's order history must never be cached in a shared CDN.",
+    "You will also tackle the CDN's own invalidation problem. When you ship a new app bundle, how do you make sure thousands of edge servers stop serving the old one? You will compare purging with versioned file names, the approach most modern build tools use, and learn why the cache key matters when the same URL can mean different things."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A CDN keeps copies of your content on edge servers around the world. Customers fetch from the closest one instead of your origin.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "origin", "icon": "server", "label": "Origin", "caption": "Virginia", "x": 0.5, "y": 0.15 },
+          { "id": "e1", "icon": "cdn", "label": "Edge", "caption": "Lisbon", "x": 0.12, "y": 0.6 },
+          { "id": "e2", "icon": "cdn", "label": "Edge", "caption": "Tokyo", "x": 0.88, "y": 0.6 },
+          { "id": "u1", "icon": "phone", "x": 0.12, "y": 0.95 },
+          { "id": "u2", "icon": "phone", "x": 0.88, "y": 0.95 }
+        ],
+        "edges": [
+          { "from": "e1", "to": "origin", "style": "dashed", "tint": "muted", "label": "on miss" },
+          { "from": "e2", "to": "origin", "style": "dashed", "tint": "muted" },
+          { "from": "u1", "to": "e1", "tint": "right" },
+          { "from": "u2", "to": "e2", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Distance is time. Light in fibre needs roughly 60 ms for a Lisbon-to-Virginia round trip, before any work is done.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms per round trip",
+        "values": [
+          { "label": "from origin", "value": 85, "tint": "wrong" },
+          { "label": "from edge", "value": 8, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Can a shared CDN cache this for everyone?",
+      "bins": [
+        { "icon": "cdn", "label": "cache at edge" },
+        { "icon": "lock", "label": "never" }
+      ],
+      "items": [
+        { "text": "Dish photos", "bin": 0 },
+        { "text": "The app's JavaScript bundle", "bin": 0 },
+        { "text": "A customer's saved cards", "bin": 1 },
+        { "text": "A customer's order history", "bin": 1 },
+        { "text": "Restaurant logos", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Public, identical-for-everyone files belong at the edge. Personal data must never land in a shared cache." },
+        "wrong": { "body": "Photos, logos and bundles are the same for everyone, so they cache well. Saved cards and order history are personal and must stay out." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The origin tells the CDN what to do with the `Cache-Control` response header.",
+      "visual": {
+        "template": "code",
+        "title": "response headers",
+        "language": "http",
+        "code": "# dish photo\nCache-Control: public, max-age=86400\n\n# order history\nCache-Control: private, no-store"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "match",
+      "prompt": "Match each directive to its meaning.",
+      "pairs": [
+        { "left": "max-age=600", "right": "Fresh for 10 minutes" },
+        { "left": "public", "right": "Shared caches may store it" },
+        { "left": "private", "right": "Only the user's browser" },
+        { "left": "no-store", "right": "Don't store it anywhere" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "`max-age` sets the lifetime in seconds, `public` and `private` decide who may store it, `no-store` forbids storing at all." },
+        "wrong": { "body": "`max-age` is a lifetime in seconds. `public` allows shared caches like CDNs, `private` allows only the browser, `no-store` allows nobody." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Which header fits a restaurant's logo that changes maybe once a year?",
+      "options": [
+        "`Cache-Control: public, max-age=86400`",
+        "`Cache-Control: no-store`",
+        "`Cache-Control: private, max-age=5`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "A public, day-long lifetime lets every edge server and browser reuse the logo." },
+        "wrong": { "body": "A logo is the same for everyone and rarely changes: let shared caches keep it, for a long time." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "On a miss, the edge fetches from the origin and keeps a copy. The next customer in that city gets an edge hit.",
+      "visual": {
+        "template": "steps",
+        "title": "Edge miss",
+        "in": { "icon": "phone", "label": "GET /logo.png" },
+        "out": { "icon": "phone", "label": "logo" },
+        "steps": ["Edge checks its cache", "Miss: fetch from origin", "Store copy, reply"]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "Each edge location has its own cache, so the first customer in a new city can still miss even when other edges have the file.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Edges warm up independently. Many CDNs add a middle tier so edges miss to a regional cache instead of the origin." },
+        "wrong": { "title": "It is true", "body": "Each edge has its own copy. A Tokyo hit doesn't help the first request in Lisbon." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Shipping a new version is the CDN's invalidation problem. You can purge old copies, or give each version a new file name.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Purge", "tint": "warn", "items": [{ "icon": "trash" }], "text": "ask every edge to drop app.js" },
+          { "label": "Versioned name", "tint": "right", "items": [{ "icon": "file" }], "text": "app.3f9c2a.js is a new URL" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Dashbite's build names bundles like `app.3f9c2a.js`, from a hash of the contents. What `max-age` can these files use?",
+      "options": [
+        "A year, with `immutable`",
+        "A few seconds",
+        "Zero, always revalidate"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The contents behind that name never change. A new build gets a new name, so the old file can be cached forever." },
+        "wrong": { "body": "A hashed name always points to the same bytes. A change produces a new name, so the file can be cached for a year." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "So which file should keep a short lifetime?",
+      "options": [
+        "`index.html`, which points to the current bundle",
+        "`app.3f9c2a.js`",
+        "`logo.8b21e0.png`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The HTML is the only file whose URL stays the same. Keep it short-lived so it can point to new hashed files quickly." },
+        "wrong": { "body": "The hashed files never change. `index.html` keeps its name across builds, so it must expire quickly to pick up new versions." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The cache key decides what counts as “the same” request. Usually it's the URL, but you can add headers like language.",
+      "visual": {
+        "template": "table",
+        "columns": ["Request", "Cache key"],
+        "rows": [
+          { "cells": ["/menu/42 (en)", "/menu/42|en"] },
+          { "cells": ["/menu/42 (pt)", "/menu/42|pt"] }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Portuguese customers start seeing English menus. The response depends on `Accept-Language`, but the CDN key is just the URL. Why?",
+      "options": [
+        "The first language cached is served to everyone",
+        "The edge server translates menus",
+        "Customers have the wrong browser setting"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "Same URL, same key, so one copy is reused for all. Add the language to the key, or use `Vary: Accept-Language`." },
+        "wrong": { "body": "The CDN can't tell the two responses apart. If the key is just the URL, whichever language was cached first wins." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Some CDNs move the edge right into the customer's internet provider.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "cdn",
+        "text": "Its Open Connect program places Netflix-owned cache servers inside internet providers' networks, so most video bytes travel only a short distance to viewers."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A CDN serves copies from edge servers near customers, falling back to the origin.",
+        "`Cache-Control` sets who may cache a response and for how long.",
+        "Never put personal data in a shared cache.",
+        "Hashed file names can be cached for a year; keep `index.html` short-lived.",
+        "The cache key must include everything the response depends on."
+      ]
+    }
+  ]
+}
