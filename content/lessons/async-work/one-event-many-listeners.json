@@ -1,0 +1,257 @@
+{
+  "description": "Publish/subscribe for many listeners: events vs commands, topics with a queue per subscriber, good event payloads, and replaying a retained event log.",
+  "overview": [
+    "When a Dashbite order is placed, many parts of the company care. The kitchen needs to start cooking, dispatch needs to find a courier, the customer needs an email, loyalty needs to add points, and analytics wants to count it. If checkout calls each of them in turn, every new feature means editing checkout, and any one slow listener slows everything.",
+    "Publish/subscribe turns this around. Checkout publishes a single fact, “order placed”, to a topic, and every interested service subscribes and gets its own copy. In this lesson you will learn the difference between queues that hand each message to one worker and topics that hand each message to every subscriber, and between commands that ask for something to be done and events that announce what already happened.",
+    "You will also design an event payload that will survive years of change, see why each subscriber should have its own queue so that one slow listener cannot hurt the rest, and look at log-based systems such as Kafka, where events are kept for days and a brand-new service can replay history to catch up."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "When an order is placed, many services need to know. Calling each one from checkout couples them all to checkout.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.1, "y": 0.5 },
+          { "id": "k", "icon": "kitchen", "label": "kitchen", "x": 0.9, "y": 0 },
+          { "id": "d", "icon": "courier", "label": "dispatch", "x": 0.9, "y": 0.33 },
+          { "id": "e", "icon": "mail", "label": "email", "x": 0.9, "y": 0.67 },
+          { "id": "a", "icon": "metrics", "label": "analytics", "x": 0.9, "y": 1 }
+        ],
+        "edges": [
+          { "from": "c", "to": "k", "tint": "warn" },
+          { "from": "c", "to": "d", "tint": "warn" },
+          { "from": "c", "to": "e", "tint": "warn" },
+          { "from": "c", "to": "a", "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A queue gives each message to one worker. A topic gives each message to every subscriber.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Queue", "tint": "accent", "items": [{ "icon": "queue" }, { "icon": "worker", "label": "one" }], "text": "share the work" },
+          { "label": "Topic", "tint": "accent", "items": [{ "icon": "topic" }, { "icon": "users", "label": "all" }], "text": "share the news" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Queue or topic?",
+      "bins": [
+        { "icon": "queue", "label": "queue" },
+        { "icon": "topic", "label": "topic" }
+      ],
+      "items": [
+        { "text": "“Resize this photo”", "bin": 0 },
+        { "text": "“Order placed” for five teams", "bin": 1 },
+        { "text": "“Send this one email”", "bin": 0 },
+        { "text": "“Price changed” for cache, search, analytics", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Work that one worker should do goes on a queue. News that many services react to goes on a topic." },
+        "wrong": { "body": "A single task belongs on a queue. A fact several services each need belongs on a topic." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Commands ask someone to do something. Events state what already happened, and anyone may react.",
+      "visual": {
+        "template": "table",
+        "columns": ["Kind", "Example", "Reads as"],
+        "rows": [
+          { "cells": ["Command", "SendReceipt", "please do this"] },
+          { "cells": ["Event", "OrderPlaced", "this happened"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Which of these is an event?",
+      "options": ["`PaymentCaptured`", "`ChargeCard`", "`SendPushNotification`"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Past tense, a fact. The others are instructions to a specific service." },
+        "wrong": { "body": "Events are past-tense facts: `PaymentCaptured`. The others tell a service what to do." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "With a topic, checkout publishes once. Each service subscribes, and nothing in checkout knows who's listening.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.06, "y": 0.5 },
+          { "id": "t", "icon": "topic", "label": "OrderPlaced", "x": 0.42, "y": 0.5 },
+          { "id": "k", "icon": "kitchen", "label": "kitchen", "x": 0.92, "y": 0 },
+          { "id": "d", "icon": "courier", "label": "dispatch", "x": 0.92, "y": 0.33 },
+          { "id": "e", "icon": "mail", "label": "email", "x": 0.92, "y": 0.67 },
+          { "id": "a", "icon": "metrics", "label": "analytics", "x": 0.92, "y": 1 }
+        ],
+        "edges": [
+          { "from": "c", "to": "t", "label": "publish" },
+          { "from": "t", "to": "k", "tint": "right" },
+          { "from": "t", "to": "d", "tint": "right" },
+          { "from": "t", "to": "e", "tint": "right" },
+          { "from": "t", "to": "a", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A new loyalty service wants to award points per order. What changes in checkout?",
+      "options": [
+        "Nothing; loyalty subscribes to OrderPlaced",
+        "Checkout must call the loyalty API",
+        "Checkout publishes a second event for loyalty"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "New listeners plug in without touching the publisher. That's the main payoff of pub/sub." },
+        "wrong": { "body": "The event is already published. Loyalty just subscribes; checkout doesn't change." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "In pub/sub, the publisher must know the full list of subscribers.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The topic tracks subscribers. The publisher only knows the topic." },
+        "wrong": { "title": "It's false", "body": "Publishers only know the topic. Who subscribes is the topic's business." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Usually each subscriber gets its own queue fed by the topic. A slow subscriber's backlog then stays its own problem.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "t", "icon": "topic", "label": "topic", "x": 0.08, "y": 0.5 },
+          { "id": "q1", "icon": "queue", "label": "kitchen q", "x": 0.5, "y": 0.15 },
+          { "id": "q2", "icon": "queue", "label": "analytics q", "x": 0.5, "y": 0.85, "tint": "warn" },
+          { "id": "k", "icon": "kitchen", "label": "kitchen", "x": 0.92, "y": 0.15 },
+          { "id": "a", "icon": "metrics", "label": "analytics", "x": 0.92, "y": 0.85, "muted": true }
+        ],
+        "edges": [
+          { "from": "t", "to": "q1" },
+          { "from": "t", "to": "q2" },
+          { "from": "q1", "to": "k", "tint": "right" },
+          { "from": "q2", "to": "a", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Analytics is down for an hour. What happens to kitchen notifications?",
+      "options": [
+        "Nothing; only the analytics queue builds up",
+        "They stop until analytics returns",
+        "They go to analytics instead"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Separate queues isolate subscribers. Analytics catches up from its own backlog later." },
+        "wrong": { "body": "Each subscriber has its own queue. The kitchen's keeps flowing; analytics' just grows." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Events live for years and outlive the code that made them. Give them an ID, a time, a version and the facts listeners need.",
+      "visual": {
+        "template": "code",
+        "title": "OrderPlaced",
+        "language": "json",
+        "code": "{\n  \"event_id\": \"e-7f31…\",\n  \"type\": \"OrderPlaced\",\n  \"version\": 2,\n  \"occurred_at\": \"2026-05-08T19:02:11Z\",\n  \"order_id\": 77310,\n  \"restaurant_id\": 42,\n  \"total_cents\": 2450\n}"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which are good practices for event payloads?",
+      "options": [
+        { "text": "A unique event ID", "correct": true },
+        { "text": "A schema version", "correct": true },
+        { "text": "Past-tense names", "correct": true },
+        { "text": "The customer's full card number", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "IDs enable dedup, versions allow change, names state facts. Sensitive data should never spread to every subscriber." },
+        "wrong": { "body": "IDs, versions and past-tense names help. Card numbers would leak to every subscriber's systems and logs." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "wire",
+      "prompt": "Wire up pub/sub: checkout publishes to the topic; the kitchen and email both subscribe.",
+      "nodes": [
+        { "id": "checkout", "icon": "cart", "label": "checkout", "x": 0.1, "y": 0.5 },
+        { "id": "topic", "icon": "topic", "label": "topic", "x": 0.48, "y": 0.5 },
+        { "id": "kitchen", "icon": "kitchen", "label": "kitchen", "x": 0.88, "y": 0.12 },
+        { "id": "email", "icon": "mail", "label": "email", "x": 0.88, "y": 0.88 }
+      ],
+      "answer": [
+        { "from": "checkout", "to": "topic" },
+        { "from": "topic", "to": "kitchen" },
+        { "from": "topic", "to": "email" }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "One arrow in, one arrow out per subscriber. Checkout never points at a subscriber." },
+        "wrong": { "body": "Checkout → topic, then topic → kitchen and topic → email. No direct links from checkout." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Log-based systems like Kafka keep events after delivery. Each consumer tracks its own position, so it can rewind and replay.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Classic queue", "tint": "ink", "items": [{ "icon": "trash" }], "text": "deleted once acked" },
+          { "label": "Event log", "tint": "accent", "items": [{ "icon": "log" }], "text": "kept for days; replayable" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A new fraud service needs the last 7 days of orders to train on. What makes that easy?",
+      "options": [
+        "A log that keeps 7+ days of events to replay",
+        "A queue that deletes on ack",
+        "Asking checkout to resend old orders"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "With retention, a new consumer starts at an old position and reads forward. No one has to resend anything." },
+        "wrong": { "body": "Deleted messages are gone. A retained log lets the new service start a week back and replay." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Queues share work among workers; topics share news with every subscriber.",
+        "Commands ask for action; events state facts in the past tense.",
+        "Publishers don't know subscribers, so new listeners need no publisher change.",
+        "A queue per subscriber isolates slow listeners; logs let consumers replay."
+      ]
+    }
+  ]
+}

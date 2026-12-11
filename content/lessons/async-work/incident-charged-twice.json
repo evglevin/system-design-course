@@ -1,0 +1,233 @@
+{
+  "description": "Incident review: a slow payment provider outlasts the queue's visibility timeout, messages are redelivered, and customers are charged twice.",
+  "overview": [
+    "On a busy Saturday, Dashbite's support inbox fills with screenshots of bank statements: two identical charges for a single order. Nothing was deployed, no errors were logged, and the payment workers report every job as a success. That last detail is the clue.",
+    "You will follow the evidence through the worker logs, where the same message is picked up by two different workers thirty seconds apart, to the payment provider's latency graph, where calls that normally take two seconds are now taking more than thirty. Put next to the queue's 30-second visibility timeout, the cause becomes clear: the queue assumed the first worker had died and handed the job to another.",
+    "The postmortem draws on the whole async unit. Redelivery is normal behaviour for an at-least-once queue, so the real defect is a charge that is not idempotent. You will choose the safe settings for tonight, design an idempotent charge step with a stable key, and separate quick mitigations from lasting fixes."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Saturday, 20:20. Support escalates: customers are sending bank screenshots with two identical charges.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev1",
+        "title": "Duplicate card charges reported",
+        "service": "payments-worker",
+        "time": "Sat 20:20",
+        "detail": "143 reports in 25 min; no errors logged"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The worker logs show the same message handled by two workers, 30 seconds apart. Both succeed.",
+      "visual": {
+        "template": "log",
+        "title": "payments-worker",
+        "lines": [
+          { "time": "20:01:00", "level": "info", "text": "worker-a: received msg 881 (order 90211)" },
+          { "time": "20:01:30", "level": "warn", "text": "worker-b: received msg 881 (order 90211)" },
+          { "time": "20:01:36", "level": "info", "text": "worker-a: charge ok, ack" },
+          { "time": "20:02:05", "level": "info", "text": "worker-b: charge ok, ack" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why did worker-b get message 881 while worker-a still had it?",
+      "options": [
+        "The visibility timeout ran out before worker-a acked",
+        "The producer sent the message twice",
+        "worker-a crashed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Exactly 30 s after worker-a received it, the message reappeared. The queue assumed worker-a was gone." },
+        "wrong": { "body": "worker-a was alive and finished at 20:01:36. The message reappeared after 30 s: the visibility timeout." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Why so slow? The payment provider's response times have climbed all evening.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "provider p99, s", "tint": "wrong", "values": [2, 2, 6, 14, 29, 38] }],
+        "x_labels": ["19:00", "19:15", "19:30", "19:45", "20:00", "20:15"]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Two settings were never compared with each other.",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Value"],
+        "rows": [
+          { "cells": ["queue visibility timeout", "30 s"] },
+          { "cells": ["payment call timeout", "60 s"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "wrong" },
+          { "row": 1, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Redelivery is normal for an at-least-once queue. So what's the real defect?",
+      "options": [
+        "The charge isn't idempotent",
+        "The queue redelivers messages",
+        "The provider is slow"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Slowness and redelivery will happen again. A charge that can't be safely repeated turns them into double charges." },
+        "wrong": { "body": "Queues redeliver by design and providers get slow. The defect is a charge step that isn't safe to repeat." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Raising the visibility timeout alone guarantees there will never be duplicate charges.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A worker can still crash after charging but before acking, and the message will come back." },
+        "wrong": { "title": "It's false", "body": "Crashes between charge and ack still cause redelivery. Only idempotency makes the repeat harmless." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "Which steps stop new duplicates tonight?",
+      "options": [
+        { "text": "Raise the visibility timeout above the payment timeout", "correct": true },
+        { "text": "Cut the payment call timeout below the visibility timeout", "correct": true },
+        { "text": "Add more payment workers", "correct": false },
+        { "text": "Purge and recreate the queue", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Either way, a worker always finishes or gives up before the queue hands its job to someone else." },
+        "wrong": { "body": "The fix is aligning the timeouts. More workers just grab redelivered messages faster; purging loses orders." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The lasting fix: the worker passes a stable idempotency key to the provider. A repeat returns the first charge instead of making a new one.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "a", "icon": "worker", "label": "worker-a", "x": 0.1, "y": 0.15 },
+          { "id": "b", "icon": "worker", "label": "worker-b", "x": 0.1, "y": 0.85 },
+          { "id": "p", "icon": "payment", "label": "provider", "x": 0.85, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "p", "tint": "right", "label": "key order-90211" },
+          { "from": "b", "to": "p", "tint": "muted", "label": "same key → same charge" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Which value makes a good idempotency key for the charge?",
+      "options": [
+        "The order ID, e.g. `charge-order-90211`",
+        "The time the worker received the message",
+        "A random UUID made by each worker"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Every worker computes the same key for the same order, so the provider can recognise repeats." },
+        "wrong": { "body": "Times and per-worker UUIDs differ between workers. The key must be the same for every attempt: derive it from the order." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "build",
+      "prompt": "Build the idempotent charge step.",
+      "slots": ["first", "then", "finally"],
+      "tray": [
+        { "text": "Check for a saved charge" },
+        { "text": "Charge with order key" },
+        { "text": "Save result, then ack" },
+        { "text": "Ack, then charge" },
+        { "text": "Retry with a new key" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Skip if already charged, charge with a stable key, and only ack once the result is saved." },
+        "wrong": { "body": "Check for an existing charge, charge with the order's key, then save and ack. Acking first or new keys bring back loss or duplicates." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Put the response in order.",
+      "items": [
+        "Match duplicate charges to redelivered messages",
+        "Raise the visibility timeout",
+        "Confirm duplicates stop",
+        "Refund affected customers",
+        "Ship idempotent charging"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Confirm the cause, stop the bleeding, verify, make customers whole, then fix it for good." },
+        "wrong": { "body": "Diagnose, mitigate, verify, refund, and then ship the lasting fix." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Mitigation tonight, or lasting fix?",
+      "bins": [
+        { "icon": "fire", "label": "mitigation" },
+        { "icon": "shield-check", "label": "lasting fix" }
+      ],
+      "items": [
+        { "text": "Raise the visibility timeout", "bin": 0 },
+        { "text": "Refund duplicates", "bin": 0 },
+        { "text": "Idempotency key on every charge", "bin": 1 },
+        { "text": "Alert when provider latency nears the timeout", "bin": 1 },
+        { "text": "Test that checks timeouts against each other", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Tonight: stop and repair. Later: make repeats harmless and catch mismatched settings early." },
+        "wrong": { "body": "Timeout changes and refunds are tonight. Idempotency, latency alerts and config tests stop a repeat." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "612 double charges, 75 min"] },
+          { "cells": ["Trigger", "provider latency rose past 30 s"] },
+          { "cells": ["Cause", "visibility timeout < call timeout; charge not idempotent"] },
+          { "cells": ["Fixes", "aligned timeouts, idempotency keys, alerts"] }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Postmortem",
+      "points": [
+        "Work outlasting the visibility timeout gets redelivered to another worker.",
+        "Keep every call timeout shorter than the visibility timeout.",
+        "Redelivery is normal; make side effects like charges idempotent.",
+        "Derive the key from the order so every attempt uses the same one."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "description": "Make checkout fast and robust by moving work that can wait into background jobs: what must happen now, what can happen later, and the cost of “later”.",
+  "overview": [
+    "When a Dashbite customer taps “Place order”, a lot happens: the card is charged, the order is saved, the restaurant is notified, a confirmation email goes out, a PDF receipt is generated, loyalty points are added and analytics are recorded. Done one after another inside the request, that takes more than two seconds, and if any step fails the whole order can fail with it.",
+    "This lesson is about separating what the customer needs an answer to right now from what can happen a few seconds later. You will sort checkout's steps into those two groups, see how a background job queue takes the second group off the critical path, and measure the difference in response time.",
+    "You will also see the second, less obvious benefit: decoupling failures. When the email provider has an outage, a synchronous checkout breaks, while an asynchronous one simply lets emails wait in line. Finally, you will weigh the costs of async work, from results the customer cannot see yet to failures that now need retries and monitoring of their own."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Today, Dashbite's checkout does everything inside the request, one step after another, while the customer waits.",
+      "visual": {
+        "template": "steps",
+        "title": "Checkout, all in one request",
+        "in": { "icon": "cart", "label": "Place order" },
+        "out": { "icon": "check", "label": "“Order placed”" },
+        "steps": ["Charge card", "Save order", "Email + PDF receipt", "Loyalty + analytics"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Add up the steps and the customer stares at a spinner for over two seconds.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "charge", "value": 300, "tint": "ink" },
+          { "label": "save", "value": 50, "tint": "ink" },
+          { "label": "notify", "value": 200, "tint": "ink" },
+          { "label": "email", "value": 400, "tint": "warn" },
+          { "label": "PDF", "value": 900, "tint": "warn" },
+          { "label": "points", "value": 150, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "What truly has to finish before telling the customer “order placed”?",
+      "options": [
+        "Charging the card and saving the order",
+        "Sending the confirmation email",
+        "Generating the PDF receipt"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "“Order placed” is a promise that you have their money and their order. Everything else can follow." },
+        "wrong": { "body": "The confirmation means the order exists and is paid for. Emails and receipts can arrive a few seconds later." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Must it happen now, or can it happen later?",
+      "bins": [
+        { "icon": "zap", "label": "now" },
+        { "icon": "clock", "label": "later" }
+      ],
+      "items": [
+        { "text": "Check the address is in range", "bin": 0 },
+        { "text": "Charge the card", "bin": 0 },
+        { "text": "Send confirmation email", "bin": 1 },
+        { "text": "Generate PDF receipt", "bin": 1 },
+        { "text": "Add loyalty points", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything that decides whether the order can succeed happens now. Follow-ups can wait." },
+        "wrong": { "body": "Range checks and payment decide if the order is valid, so they run now. Emails, receipts and points are follow-ups." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The follow-ups become jobs. Checkout puts a job on a queue and answers right away; a worker picks it up moments later.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.08, "y": 0.5 },
+          { "id": "q", "icon": "queue", "label": "queue", "x": 0.45, "y": 0.5 },
+          { "id": "w", "icon": "worker", "label": "worker", "x": 0.75, "y": 0.5 },
+          { "id": "m", "icon": "mail", "label": "email", "x": 0.95, "y": 0.1 },
+          { "id": "p", "icon": "receipt", "label": "PDF", "x": 0.95, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "c", "to": "q", "label": "job" },
+          { "from": "q", "to": "w" },
+          { "from": "w", "to": "m", "tint": "muted" },
+          { "from": "w", "to": "p", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The customer now waits only for the essentials.",
+      "visual": {
+        "template": "bars",
+        "unit": "checkout response, ms",
+        "values": [
+          { "label": "all in request", "value": 2000, "tint": "wrong" },
+          { "label": "with jobs", "value": 360, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "If checkout sends emails inside the request, an outage at the email provider can stop orders from being placed.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "In a synchronous chain, any failing step fails the request. A side task can take down the main one." },
+        "wrong": { "title": "It is true", "body": "When every step runs inside the request, an error or timeout in any of them fails the whole checkout." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "That's the second win of async work: failures stop spreading. A broken worker leaves jobs waiting instead of breaking checkout.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "In the request", "tint": "wrong", "items": [{ "icon": "mail", "label": "down" }, { "icon": "cart", "label": "fails" }], "text": "one outage, two broken" },
+          { "label": "As a job", "tint": "right", "items": [{ "icon": "mail", "label": "down" }, { "icon": "cart", "label": "fine" }], "text": "emails wait in the queue" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Emails are now jobs. The email provider is down for 10 minutes. What happens?",
+      "options": [
+        "Orders work; emails queue up and go out when it's back",
+        "Orders fail until the provider is back",
+        "The emails are lost"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The queue holds the jobs. Workers retry and the backlog drains when the provider recovers." },
+        "wrong": { "body": "Checkout no longer depends on email. The jobs wait in the queue and are sent once the provider recovers." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "match",
+      "prompt": "Match each part to its role.",
+      "pairs": [
+        { "left": "Producer", "right": "Creates the job" },
+        { "left": "Queue", "right": "Holds jobs until picked up" },
+        { "left": "Worker", "right": "Does the job" },
+        { "left": "Job", "right": "One unit of work" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Checkout produces, the queue holds, workers consume." },
+        "wrong": { "body": "Producers create jobs, the queue holds them, workers process them, one job at a time." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "wire",
+      "prompt": "Wire the receipt flow: checkout hands the job to a queue, a worker takes it and calls the email service.",
+      "nodes": [
+        { "id": "checkout", "icon": "cart", "label": "checkout", "x": 0.08, "y": 0.5 },
+        { "id": "queue", "icon": "queue", "label": "queue", "x": 0.38, "y": 0.5 },
+        { "id": "worker", "icon": "worker", "label": "worker", "x": 0.65, "y": 0.5 },
+        { "id": "email", "icon": "mail", "label": "email", "x": 0.92, "y": 0.5 }
+      ],
+      "answer": [
+        { "from": "checkout", "to": "queue" },
+        { "from": "queue", "to": "worker" },
+        { "from": "worker", "to": "email" }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Checkout never talks to the email service. The queue sits between them." },
+        "wrong": { "body": "Checkout → queue → worker → email. Checkout and email never connect directly." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which are good candidates for background jobs?",
+      "options": [
+        { "text": "Resizing a restaurant's uploaded photos", "correct": true },
+        { "text": "Sending push notifications", "correct": true },
+        { "text": "Building the nightly sales report", "correct": true },
+        { "text": "Checking the card has funds before confirming", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Slow follow-ups fit jobs. Anything the answer depends on, like payment approval, stays in the request." },
+        "wrong": { "body": "Photos, notifications and reports can wait. Payment approval decides the outcome, so it must happen now." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "An owner uploads a 12 MB dish photo. Resizing takes 8 seconds. What should the upload endpoint do?",
+      "options": [
+        "Save it, reply at once, resize in a job",
+        "Resize first, then reply",
+        "Reject photos over 1 MB"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "The owner gets an instant “uploaded” and the resized versions show up shortly after." },
+        "wrong": { "body": "Nobody should wait 8 seconds for an upload. Store the original, answer, and resize in the background." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Jobs move through a few states. Tracking them lets you show progress and spot failures.",
+      "visual": {
+        "template": "states",
+        "current": "running",
+        "states": [
+          { "id": "queued", "label": "queued", "tint": "muted" },
+          { "id": "running", "label": "running", "tint": "accent" },
+          { "id": "done", "label": "done", "tint": "right" },
+          { "id": "failed", "label": "failed", "tint": "wrong" }
+        ],
+        "transitions": [
+          { "from": "queued", "to": "running", "label": "picked up" },
+          { "from": "running", "to": "done", "label": "ok" },
+          { "from": "running", "to": "failed", "label": "error" },
+          { "from": "failed", "to": "queued", "label": "retry" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put a background job's life in order.",
+      "items": [
+        "Checkout creates the job",
+        "The queue stores it",
+        "A worker picks it up",
+        "The worker does the work",
+        "The job is marked done"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Create, store, pick up, do, finish." },
+        "wrong": { "body": "The producer creates it, the queue stores it, a worker picks it up, runs it, and marks it done." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "What's a real cost of moving work into jobs?",
+      "options": [
+        "Results arrive later, and failures need retries and monitoring",
+        "Checkout gets slower",
+        "Jobs can only run at night"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Async work is eventually done, not done now. You need retries, alerts on stuck jobs, and UI that says “on its way”." },
+        "wrong": { "body": "Checkout gets faster and jobs run any time. The cost is delay plus new failure handling you must build." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Background job systems are old, well-worn tools.",
+      "visual": {
+        "template": "fact",
+        "company": "GitHub",
+        "icon": "worker",
+        "text": "In 2009 it built and open-sourced Resque, a Redis-backed job queue, to move slow tasks out of web requests. Many Ruby apps adopted it."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "true_false",
+      "statement": "After moving receipts to jobs, the confirmation screen should say the receipt is on its way, not that it was sent.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "The UI should be honest about async work: the job is queued, not finished." },
+        "wrong": { "title": "It is true", "body": "When checkout answers, the email job may not have run yet. “On its way” is the honest wording." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Do in the request only what decides the answer; queue the rest as jobs.",
+        "Jobs make responses faster and stop side failures from breaking the main flow.",
+        "Producers create jobs, queues hold them, workers run them.",
+        "The cost: delayed results, retries and monitoring."
+      ]
+    }
+  ]
+}

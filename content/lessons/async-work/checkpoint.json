@@ -1,0 +1,505 @@
+{
+  "description": "Checkpoint for the async work unit: background jobs, queues, pub/sub, delivery guarantees, idempotency and handling backlogs, in 17 questions.",
+  "overview": [
+    "This checkpoint covers the async work unit from start to finish. The early questions ask you to decide what belongs inside a request and what can safely become a background job, and to reason about how queues buffer spikes, acknowledge finished work and redeliver it after a crash.",
+    "Later questions cover topics and subscribers, the difference between events and commands, what at-least-once delivery means for your consumers, and how idempotency keys and the transactional outbox keep repeated or half-finished work from causing damage. A few questions show a queue table or a timeline and ask what is going wrong.",
+    "Any question you miss comes back once before the end, and the final screen shows your score. Nothing is locked behind it: you can continue to the choosing storage unit whatever your result, and use the lesson list on this page to revisit any topic in the unit that needs another pass."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "sort",
+      "prompt": "In the request, or a background job?",
+      "bins": [
+        {
+          "icon": "zap",
+          "label": "in request"
+        },
+        {
+          "icon": "clock",
+          "label": "job"
+        }
+      ],
+      "items": [
+        {
+          "text": "Approve the payment",
+          "bin": 0
+        },
+        {
+          "text": "Send the receipt email",
+          "bin": 1
+        },
+        {
+          "text": "Check the restaurant is open",
+          "bin": 0
+        },
+        {
+          "text": "Resize the review photo",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Whatever decides the answer stays in the request; follow-ups become jobs."
+        },
+        "wrong": {
+          "body": "Payment approval and opening hours decide the outcome. Emails and resizes can wait."
+        }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Receipts are sent by a job. The email provider goes down. What happens to new orders?",
+      "options": [
+        "They work; receipts wait in the queue",
+        "They fail until email is back",
+        "They're placed without receipts, ever"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The queue isolates the failure and holds the work for later."
+        },
+        "wrong": {
+          "body": "Checkout no longer depends on email. Jobs wait and are sent after recovery."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A worker crashes after receiving a message but before acking. What happens?",
+      "options": [
+        "It's redelivered after the visibility timeout",
+        "It's lost",
+        "It goes to the dead-letter queue right away"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "No ack, so it becomes visible again for another worker."
+        },
+        "wrong": {
+          "body": "Un-acked messages reappear after the visibility timeout."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "30,000 jobs wait. Each worker handles 50 a minute. How many workers clear them in 20 minutes, ignoring new arrivals?",
+      "options": [
+        "30",
+        "15",
+        "600"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "30,000 ÷ 20 = 1,500 a minute; ÷ 50 = 30 workers."
+        },
+        "wrong": {
+          "body": "You need 1,500 a minute. At 50 each, that's 30 workers."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        {
+          "left": "Dead-letter queue",
+          "right": "Where failing messages are parked"
+        },
+        {
+          "left": "Competing consumers",
+          "right": "Workers sharing one queue"
+        },
+        {
+          "left": "FIFO queue",
+          "right": "Keeps order, lower throughput"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "The core vocabulary of queues."
+        },
+        "wrong": {
+          "body": "DLQs park poison messages, competing consumers share work, FIFO queues keep order."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "sort",
+      "prompt": "Queue or topic?",
+      "bins": [
+        {
+          "icon": "queue",
+          "label": "queue"
+        },
+        {
+          "icon": "topic",
+          "label": "topic"
+        }
+      ],
+      "items": [
+        {
+          "text": "“Generate this invoice”",
+          "bin": 0
+        },
+        {
+          "text": "“Restaurant closed” for search, cache, app",
+          "bin": 1
+        },
+        {
+          "text": "“Send this SMS”",
+          "bin": 0
+        },
+        {
+          "text": "“Order delivered” for ratings, loyalty, analytics",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "One task for one worker: queue. One fact for many listeners: topic."
+        },
+        "wrong": {
+          "body": "Single tasks go on queues; facts many services react to go on topics."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Which name describes an event?",
+      "options": [
+        "`CourierAssigned`",
+        "`AssignCourier`",
+        "`NotifyCustomer`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Events are past-tense facts."
+        },
+        "wrong": {
+          "body": "`AssignCourier` and `NotifyCustomer` are commands. Events read like `CourierAssigned`."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "When each subscriber has its own queue, one slow subscriber doesn't delay the others.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Yes",
+          "body": "Its own backlog grows; everyone else keeps flowing."
+        },
+        "wrong": {
+          "title": "It is true",
+          "body": "Separate queues isolate subscribers from each other."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "wire",
+      "prompt": "Wire up pub/sub for OrderDelivered: the orders service publishes, ratings and loyalty subscribe.",
+      "nodes": [
+        {
+          "id": "orders",
+          "icon": "order",
+          "label": "orders",
+          "x": 0.1,
+          "y": 0.5
+        },
+        {
+          "id": "topic",
+          "icon": "topic",
+          "label": "topic",
+          "x": 0.48,
+          "y": 0.5
+        },
+        {
+          "id": "ratings",
+          "icon": "trophy",
+          "label": "ratings",
+          "x": 0.88,
+          "y": 0.12
+        },
+        {
+          "id": "loyalty",
+          "icon": "card",
+          "label": "loyalty",
+          "x": 0.88,
+          "y": 0.88
+        }
+      ],
+      "answer": [
+        {
+          "from": "orders",
+          "to": "topic"
+        },
+        {
+          "from": "topic",
+          "to": "ratings"
+        },
+        {
+          "from": "topic",
+          "to": "loyalty"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "The publisher only knows the topic."
+        },
+        "wrong": {
+          "body": "orders → topic, then topic → each subscriber."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A consumer sends a push notification, then crashes before acking. What will the customer likely see?",
+      "options": [
+        "The push twice",
+        "No push",
+        "The push once"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Work, then crash before ack, means redelivery and repeated work: at-least-once."
+        },
+        "wrong": {
+          "body": "The message wasn't acked, so it comes back and the push is sent again."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Checkout commits an order, then fails to publish OrderPlaced. What prevents this?",
+      "options": [
+        "A transactional outbox",
+        "Publishing before the commit",
+        "Retrying the commit"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The event is written in the same transaction as the order, then relayed."
+        },
+        "wrong": {
+          "body": "Publishing first just flips which write can go missing. The outbox makes both commit together."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Idempotent or not?",
+      "bins": [
+        {
+          "icon": "repeat",
+          "label": "idempotent"
+        },
+        {
+          "icon": "triangle-alert",
+          "label": "not"
+        }
+      ],
+      "items": [
+        {
+          "text": "Set rating to 4 stars",
+          "bin": 0
+        },
+        {
+          "text": "Refund $12",
+          "bin": 1
+        },
+        {
+          "text": "Cancel order 881",
+          "bin": 0
+        },
+        {
+          "text": "Increment a counter",
+          "bin": 1
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Setting and cancelling end the same way; refunds and increments stack."
+        },
+        "wrong": {
+          "body": "“Set” and “cancel” are safe to repeat. Refunds and increments happen again each time."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "When should the app create a new idempotency key?",
+      "options": [
+        "Once per user action, reused on retries",
+        "On every network attempt",
+        "Once per day"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The key identifies the action, not the attempt."
+        },
+        "wrong": {
+          "body": "One key per action, sent with every retry of it."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Two requests with the same key arrive at the same instant. What stops both from charging?",
+      "options": [
+        "Claiming the key with an atomic insert first",
+        "Checking the key store twice",
+        "Sleeping 100 ms before charging"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Only one insert can win a unique key."
+        },
+        "wrong": {
+          "body": "Only an atomic claim, like a unique insert, lets exactly one request proceed."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Which queue needs attention first?",
+      "visual": {
+        "template": "table",
+        "columns": [
+          "Queue",
+          "Messages",
+          "Oldest"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "search-index",
+              "400,000",
+              "15 s"
+            ]
+          },
+          {
+            "cells": [
+              "password-reset",
+              "120",
+              "18 min"
+            ]
+          }
+        ]
+      },
+      "options": [
+        "password-reset",
+        "search-index",
+        "Neither"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Age is what users feel. Reset codes 18 minutes late lock people out."
+        },
+        "wrong": {
+          "body": "Size isn't delay. Password resets are 18 minutes late."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A topic has 4 partitions. You scale the consumer group from 4 to 12. What changes?",
+      "options": [
+        "Nothing much: only 4 consumers can be active",
+        "Throughput triples",
+        "Messages get processed twice"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "One consumer per partition. Add partitions to go wider."
+        },
+        "wrong": {
+          "body": "Each partition is read by one consumer in the group, so 8 sit idle."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "multi",
+      "prompt": "A push queue is 40 minutes behind. Which are sensible moves?",
+      "options": [
+        {
+          "text": "Drop pushes older than a few minutes",
+          "correct": true
+        },
+        {
+          "text": "Scale consumers if downstream has room",
+          "correct": true
+        },
+        {
+          "text": "Move bulk promos to their own queue",
+          "correct": true
+        },
+        {
+          "text": "Let the queue grow without limit",
+          "correct": false
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Shed stale work, add capacity, and separate priorities."
+        },
+        "wrong": {
+          "body": "Drop spoiled pushes, scale if you can, separate bulk from urgent. Unbounded growth only delays the pain."
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Async work, covered",
+      "points": [
+        "Keep the request to what decides the answer; queue the rest.",
+        "Queues buffer and redeliver; topics fan facts out to every subscriber.",
+        "Assume at-least-once: make side effects idempotent, use an outbox.",
+        "Watch the oldest message's age; scale, shed and prioritise when behind."
+      ]
+    }
+  ]
+}

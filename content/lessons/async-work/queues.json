@@ -1,0 +1,257 @@
+{
+  "description": "How message queues work: buffering spikes, acknowledgements and redelivery, competing consumers, ordering, and dead-letter queues for poison messages.",
+  "overview": [
+    "A queue sits between the code that creates work and the code that does it. Producers add messages at whatever rate traffic demands, and consumers take them out at whatever rate they can manage. That simple buffer is what lets Dashbite survive the dinner rush without sizing every service for the busiest minute of the week.",
+    "This lesson opens the box. You will follow a message from producer to consumer and see why it is hidden rather than deleted when a consumer receives it, how acknowledgements and visibility timeouts let another worker retry a job after a crash, and how adding consumers to the same queue scales the work out.",
+    "You will also meet the practical edges: standard queues that may reorder messages versus FIFO queues that keep order at lower throughput, and the poison message that fails every time it is processed. Dead-letter queues move such messages aside so they stop wasting workers, and give you a place to inspect what went wrong."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A queue decouples two rates: producers add messages as fast as traffic comes, consumers take them as fast as they can work.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 3,
+        "nodes": [
+          { "id": "p", "icon": "cart", "label": "producer", "x": 0.08, "y": 0.5 },
+          { "id": "q", "icon": "queue", "label": "queue", "x": 0.5, "y": 0.5 },
+          { "id": "c", "icon": "worker", "label": "consumer", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "p", "to": "q", "label": "send" },
+          { "from": "q", "to": "c", "label": "receive" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "During a spike, the queue absorbs the extra. Consumers keep a steady pace and catch up afterwards.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "incoming / min", "tint": "warn", "values": [1000, 1200, 3000, 3200, 1500, 800, 700] },
+          { "label": "processed / min", "tint": "accent", "values": [1000, 1200, 2000, 2000, 2000, 2000, 700] }
+        ],
+        "x_labels": ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "At peak, 3,000 notifications a minute arrive and workers process 2,000. What happens?",
+      "options": [
+        "The queue grows, then drains after the rush",
+        "1,000 notifications a minute are dropped",
+        "Producers get errors"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The backlog grows by about 1,000 a minute at peak and shrinks once traffic falls below 2,000." },
+        "wrong": { "body": "That's what the buffer is for. Messages wait, the backlog grows, and it drains when the rush ends." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Receiving a message doesn't delete it. It's hidden for a while; the consumer deletes it with an acknowledgement once the work is done.",
+      "visual": {
+        "template": "steps",
+        "title": "Ack after work",
+        "in": { "icon": "queue", "label": "message" },
+        "out": { "icon": "check", "label": "deleted" },
+        "steps": ["Receive: hidden", "Process", "Ack: delete"]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A worker receives a message, then crashes before acknowledging it. What happens?",
+      "options": [
+        "It reappears after the timeout and another worker gets it",
+        "It's lost",
+        "The queue waits for that worker to restart"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "No ack within the visibility timeout means the message becomes visible again for any worker." },
+        "wrong": { "body": "Unacknowledged messages come back after the visibility timeout. Any worker can then take them." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "order",
+      "prompt": "Put a message's life in order.",
+      "items": [
+        "Producer sends it",
+        "Queue stores it",
+        "Consumer receives it; it's hidden",
+        "Consumer processes it",
+        "Consumer acks; it's deleted"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Send, store, receive, process, ack." },
+        "wrong": { "body": "Sent, stored, received and hidden, processed, then acknowledged and deleted." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "With acknowledgements, a message is deleted the moment a consumer receives it.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It's only hidden. The ack deletes it, so a crash before the ack means it comes back." },
+        "wrong": { "title": "It's false", "body": "Receiving only hides the message. Deletion waits for the ack." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "To go faster, add consumers to the same queue. Each message goes to just one of them. These are competing consumers.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "q", "icon": "queue", "label": "queue", "x": 0.12, "y": 0.5 },
+          { "id": "w1", "icon": "worker", "label": "worker 1", "x": 0.85, "y": 0.1 },
+          { "id": "w2", "icon": "worker", "label": "worker 2", "x": 0.85, "y": 0.5 },
+          { "id": "w3", "icon": "worker", "label": "worker 3", "x": 0.85, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "q", "to": "w1" },
+          { "from": "q", "to": "w2" },
+          { "from": "q", "to": "w3" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "60,000 jobs are waiting. Each worker does 100 a minute. How many workers clear it in 10 minutes, ignoring new jobs?",
+      "options": ["60", "6", "600"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "60,000 ÷ 10 min = 6,000 a minute; at 100 each, that's 60 workers." },
+        "wrong": { "body": "You need 6,000 a minute. At 100 per worker, that's 60." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Ordering isn't free. Standard queues can deliver out of order; FIFO queues keep order, usually per group, with less throughput.",
+      "visual": {
+        "template": "table",
+        "columns": ["Queue", "Order", "Throughput"],
+        "rows": [
+          { "cells": ["Standard", "best effort", "very high"] },
+          { "cells": ["FIFO", "kept per group", "lower"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Does order matter for these messages?",
+      "bins": [
+        { "icon": "list-ordered", "label": "keep order" },
+        { "icon": "shuffle", "label": "any order" }
+      ],
+      "items": [
+        { "text": "Status changes for one order", "bin": 0 },
+        { "text": "Marketing emails", "bin": 1 },
+        { "text": "Photo resizes", "bin": 1 },
+        { "text": "Edits to one menu, in sequence", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "When later messages depend on earlier ones for the same thing, keep order for that thing." },
+        "wrong": { "body": "“Delivered” before “cooking” for the same order is wrong; edits to one menu must apply in sequence. Emails and resizes are independent." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Some messages fail every time, like one with a malformed payload. After a few tries, move it to a dead-letter queue.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "q", "icon": "queue", "label": "queue", "x": 0.1, "y": 0.5 },
+          { "id": "w", "icon": "worker", "label": "worker", "x": 0.5, "y": 0.5 },
+          { "id": "d", "icon": "dead-letter", "label": "DLQ", "x": 0.9, "y": 0.5, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "q", "to": "w", "label": "try ×5" },
+          { "from": "w", "to": "d", "tint": "wrong", "label": "give up" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Without a dead-letter queue, what does a poison message do?",
+      "options": [
+        "Fails and returns forever, wasting workers",
+        "Disappears after the first failure",
+        "Fixes itself on retry"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "It keeps coming back, burning worker time and cluttering error logs. The DLQ parks it for a human to inspect." },
+        "wrong": { "body": "A message that always fails is redelivered again and again. A DLQ stops the loop and keeps it for inspection." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "Ack", "right": "“Done, delete it”" },
+        { "left": "Visibility timeout", "right": "Time before redelivery" },
+        { "left": "Dead-letter queue", "right": "Parking for failing messages" },
+        { "left": "Competing consumers", "right": "Workers sharing one queue" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "That's the core vocabulary of working queues." },
+        "wrong": { "body": "Ack deletes, the visibility timeout decides when an un-acked message returns, the DLQ parks failures, competing consumers share work." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Why put a queue between checkout and the notification service?",
+      "options": [
+        { "text": "It absorbs traffic spikes", "correct": true },
+        { "text": "Notifications can be down briefly without losing work", "correct": true },
+        { "text": "Each side can scale on its own", "correct": true },
+        { "text": "Notifications are guaranteed to go out instantly", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Buffering, isolation and independent scaling. Speed is not guaranteed; that's the trade." },
+        "wrong": { "body": "A queue buffers, isolates and lets each side scale. It does not make processing instant." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Queues were among the first cloud building blocks.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "queue",
+        "text": "Simple Queue Service (SQS) entered public beta in 2004, before S3 and EC2, which makes it the oldest AWS infrastructure service."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Queues buffer between producers and consumers, absorbing spikes.",
+        "Receiving hides a message; an ack deletes it; no ack means redelivery.",
+        "Competing consumers share one queue to scale out.",
+        "FIFO keeps order at lower throughput; DLQs park poison messages."
+      ]
+    }
+  ]
+}

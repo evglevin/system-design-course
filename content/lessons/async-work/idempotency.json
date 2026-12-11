@@ -1,0 +1,220 @@
+{
+  "description": "Make repeated requests and messages harmless: idempotent operations, idempotency keys, handling races, and deduplicating in consumers.",
+  "overview": [
+    "Retries are everywhere. Phones resend requests when a connection drops, queues redeliver messages that were not acknowledged, and impatient customers tap the button twice. Each of these is a good thing, since it keeps work from being lost, but only if doing the same thing twice is safe. An operation with that property is called idempotent.",
+    "In this lesson you will sort Dashbite operations into naturally idempotent ones, like setting an address, and dangerous ones, like charging a card or adding credit. Then you will build the standard tool for the dangerous kind: an idempotency key that the client generates once per action and sends with every retry, so the server can recognise a repeat and return the original result.",
+    "You will also handle the details that make keys work in production. Two identical requests can arrive at the same instant and both look new, so the key has to be claimed atomically. A key reused with a different request body is a bug and should be rejected. And consumers reading from queues need the same protection, usually by recording the IDs of messages they have already processed."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "An operation is idempotent if doing it twice has the same effect as doing it once.",
+      "visual": {
+        "template": "table",
+        "columns": ["Operation", "Twice =", "Idempotent?"],
+        "rows": [
+          { "cells": ["Set address to X", "address is X", "yes"] },
+          { "cells": ["Add $5 credit", "$10 added", "no"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "right" },
+          { "row": 1, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Is it safe to do twice?",
+      "bins": [
+        { "icon": "repeat", "label": "idempotent" },
+        { "icon": "triangle-alert", "label": "not" }
+      ],
+      "items": [
+        { "text": "Set order status to delivered", "bin": 0 },
+        { "text": "Charge the card $20", "bin": 1 },
+        { "text": "Delete saved card 3", "bin": 0 },
+        { "text": "Add 50 loyalty points", "bin": 1 },
+        { "text": "Insert a new order row", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Setting and deleting land in the same final state. Charging, adding and inserting stack up." },
+        "wrong": { "body": "“Set to” and “delete” end the same however often you run them. Charges, increments and inserts happen again each time." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "To make unsafe operations safe, the client sends an idempotency key: a unique ID for this one action, repeated on every retry.",
+      "visual": {
+        "template": "code",
+        "title": "place order",
+        "language": "http",
+        "code": "POST /orders\nIdempotency-Key: 5d1c9e2a-0b7f-4c1e-9a55-3f8e2c71d0aa\n\n{ \"restaurant_id\": 42, \"items\": [...] }"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "Put the server's handling of a keyed request in order.",
+      "items": [
+        "Request arrives with a key",
+        "Look the key up in the key store",
+        "New key: process, save the response",
+        "Seen key: return the saved response"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "The first request does the work; every repeat gets the stored answer." },
+        "wrong": { "body": "Check the key first. Unknown keys are processed and their response stored; known keys get that stored response." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "The same key arrives twice, two seconds apart. What should the second request get?",
+      "options": [
+        "The first request's response, with no new charge",
+        "A new order and a new charge",
+        "An error telling the customer to try again"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "To the client, the retry simply succeeds with the same order. Nothing happens twice." },
+        "wrong": { "body": "The point is to make retries harmless and invisible: return the original response." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "When should the app generate a new key?",
+      "options": [
+        "Once per user action, reused for all its retries",
+        "On every network attempt",
+        "Once per app install"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One tap of “Place order” = one key. Retries reuse it; the next order gets a new one." },
+        "wrong": { "body": "A key per attempt makes every retry look new; a key per install makes every order look like a repeat. One key per action." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "If the app makes a fresh key for each retry, duplicates are still prevented.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The server can only spot repeats by the key. New key, new action." },
+        "wrong": { "title": "It's false", "body": "Different keys look like different actions to the server, so each retry would charge again." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A race: two copies arrive at the same instant. Both check the key store, both see nothing, both charge.",
+      "visual": {
+        "template": "log",
+        "title": "api",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "req A: key 5d1c… not found" },
+          { "time": "t1", "level": "info", "text": "req B: key 5d1c… not found" },
+          { "time": "t2", "level": "warn", "text": "req A: charge $24.50" },
+          { "time": "t2", "level": "warn", "text": "req B: charge $24.50" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "How do you close that race?",
+      "options": [
+        "Claim the key with an atomic insert before doing the work",
+        "Check the key store twice",
+        "Add a short sleep before charging"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A unique constraint lets only one insert win. The loser waits for, or returns, the winner's result." },
+        "wrong": { "body": "Checking twice or sleeping still lets both through. An atomic insert with a unique key means only one can claim it." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Queue consumers need the same protection. A common trick: record each processed message ID in the same transaction as the work.",
+      "visual": {
+        "template": "code",
+        "title": "consumer",
+        "language": "sql",
+        "code": "BEGIN;\nINSERT INTO processed (message_id) VALUES ('m-881')\n  ON CONFLICT DO NOTHING;  -- 0 rows? already done: skip\nUPDATE loyalty SET points = points + 50 WHERE ...;\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What should the server store with each idempotency key?",
+      "options": [
+        { "text": "The response it returned", "correct": true },
+        { "text": "Whether processing is in progress or done", "correct": true },
+        { "text": "When the key expires", "correct": true },
+        { "text": "The customer's password", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The response to replay, a status for in-flight requests, and an expiry so the store doesn't grow forever." },
+        "wrong": { "body": "Store the response, the status and an expiry. Secrets have no place in the key store." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A key arrives again, but this time the order total is $30 instead of $20. What should the server do?",
+      "options": [
+        "Reject it: the key was reused for a different request",
+        "Charge the extra $10",
+        "Return the $20 order silently"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Same key, different body means a client bug. Failing loudly is safer than guessing." },
+        "wrong": { "body": "A key belongs to one exact request. A different body under the same key is a bug, so return an error." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Payment APIs build this in.",
+      "visual": {
+        "template": "fact",
+        "company": "Stripe",
+        "icon": "payment",
+        "text": "Its API accepts an Idempotency-Key header on POST requests and returns the saved result for repeats. Its docs say keys can be removed once they're at least 24 hours old."
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each operation to a way to make it safe to repeat.",
+      "pairs": [
+        { "left": "Charge a card", "right": "Pass an idempotency key" },
+        { "left": "Add loyalty points", "right": "Record the message ID first" },
+        { "left": "Update status", "right": "Set the value, don't toggle it" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Keys for external calls, processed-ID records for consumers, and plain “set” for state." },
+        "wrong": { "body": "Charges use keys, point awards record processed IDs, status updates set an absolute value." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Idempotent: doing it twice has the same effect as once.",
+        "Idempotency keys: one per user action, reused on every retry.",
+        "Claim keys atomically to close the race between simultaneous copies.",
+        "Consumers dedupe by recording processed message IDs with the work."
+      ]
+    }
+  ]
+}

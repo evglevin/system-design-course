@@ -1,0 +1,249 @@
+{
+  "description": "At-most-once, at-least-once and “exactly-once” delivery explained, plus the dual-write problem and the transactional outbox that solves it.",
+  "overview": [
+    "Messages travel over networks, and networks lose things. A producer may send a message and never hear back; a consumer may finish its work and crash just before saying so. Every messaging system has to decide what happens in those gaps, and the answer is its delivery guarantee.",
+    "In this lesson you will compare the three guarantees you will see in documentation. At-most-once never duplicates but can lose messages. At-least-once never loses them but can deliver some twice. Exactly-once sounds ideal, and you will see what it really means in practice: at-least-once delivery combined with processing that ignores duplicates. You will also see how simply moving the acknowledgement before or after the work switches a consumer between the first two.",
+    "The second half tackles a problem that catches nearly every team: saving an order to the database and publishing an event about it are two separate writes, and one can succeed while the other fails. The transactional outbox pattern fixes this by writing the event into the same database transaction and publishing it afterwards, so the order and its event can never disagree."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Networks drop messages and acknowledgements. Every messaging system picks what to promise in those gaps.",
+      "visual": {
+        "template": "table",
+        "columns": ["Guarantee", "Lost?", "Duplicated?"],
+        "rows": [
+          { "cells": ["At-most-once", "maybe", "never"] },
+          { "cells": ["At-least-once", "never", "maybe"] },
+          { "cells": ["Exactly-once", "never", "no effect"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Here's how duplicates happen: the broker stores the message, but its acknowledgement gets lost, so the producer sends it again.",
+      "visual": {
+        "template": "log",
+        "title": "producer",
+        "lines": [
+          { "time": "19:02:11.000", "level": "info", "text": "send OrderPlaced #77310" },
+          { "time": "19:02:11.004", "level": "info", "text": "broker: stored (ack sent)" },
+          { "time": "19:02:16.000", "level": "warn", "text": "no ack after 5 s, retrying" },
+          { "time": "19:02:16.003", "level": "info", "text": "broker: stored again" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A producer sends a message and gets no reply. What does it know?",
+      "options": [
+        "Nothing for sure: it may or may not have been stored",
+        "The message was lost",
+        "The message was stored"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Silence is ambiguous. The send or the ack could have been lost. Retrying risks duplicates; not retrying risks loss." },
+        "wrong": { "body": "Either the message or its ack could have been lost. The producer can't tell which." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each guarantee to its promise.",
+      "pairs": [
+        { "left": "At-most-once", "right": "May lose, never repeats" },
+        { "left": "At-least-once", "right": "Never loses, may repeat" },
+        { "left": "Exactly-once", "right": "Effect happens once" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Loss or duplicates: pick which you can live with, or do the extra work to hide duplicates." },
+        "wrong": { "body": "At-most-once risks loss, at-least-once risks repeats, exactly-once hides repeats so the effect happens once." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Is losing an occasional message acceptable?",
+      "bins": [
+        { "icon": "check", "label": "at-most-once ok" },
+        { "icon": "shield", "label": "need at-least-once" }
+      ],
+      "items": [
+        { "text": "Courier GPS ping every 2 s", "bin": 0 },
+        { "text": "Page-view analytics", "bin": 0 },
+        { "text": "PaymentCaptured", "bin": 1 },
+        { "text": "OrderPlaced", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A lost ping is replaced 2 s later; a lost order or payment event is a real problem." },
+        "wrong": { "body": "Pings and page views are cheap to lose. Orders and payments must never be lost." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "On the consumer, the guarantee depends on when you ack: before the work, or after it.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Ack, then work", "tint": "warn", "items": [{ "icon": "check" }, { "icon": "worker" }], "text": "crash = lost: at-most-once" },
+          { "label": "Work, then ack", "tint": "accent", "items": [{ "icon": "worker" }, { "icon": "check" }], "text": "crash = redo: at-least-once" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A consumer acks a “send receipt” message, then crashes before sending. Result?",
+      "options": ["The receipt is never sent", "The receipt is sent twice", "The queue redelivers it"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The ack removed the message before the work happened. That's at-most-once." },
+        "wrong": { "body": "Once acked, the message is gone. A crash after the ack loses the work." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Another consumer sends the receipt, then crashes before acking. Result?",
+      "options": [
+        "The message comes back and the receipt is sent twice",
+        "The receipt is never sent",
+        "The queue detects the email was sent"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "No ack, so it's redelivered and the work repeats. That's at-least-once." },
+        "wrong": { "body": "The queue only knows there was no ack. It redelivers, and the email goes out again." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Most queues default to at-least-once, so consumers must be ready for duplicates.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Losing messages is usually worse than repeating them, so systems redeliver. Handling repeats is the consumer's job." },
+        "wrong": { "title": "It is true", "body": "At-least-once is the common default. Your consumer must cope with seeing a message twice." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "In practice, “exactly-once” means at-least-once delivery plus processing that notices and skips repeats.",
+      "visual": {
+        "template": "steps",
+        "title": "Effectively once",
+        "in": { "icon": "queue", "label": "message (maybe repeated)" },
+        "out": { "icon": "check", "label": "effect once" },
+        "steps": ["Seen this ID?", "Yes: skip, ack", "No: process, record ID, ack"]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "Which help get effectively-once processing?",
+      "options": [
+        { "text": "Skip messages whose ID was already processed", "correct": true },
+        { "text": "Make operations idempotent, like “set status = paid”", "correct": true },
+        { "text": "Record the message ID in the same transaction as the work", "correct": true },
+        { "text": "Retry less often", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Dedup, idempotent writes, and atomically recording what you processed." },
+        "wrong": { "body": "Fewer retries just trade duplicates for losses. Dedup and idempotent, atomic processing are what work." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "A trap on the producer side: saving an order and publishing its event are two separate writes. One can fail.",
+      "visual": {
+        "template": "log",
+        "title": "checkout",
+        "lines": [
+          { "time": "19:04:02", "level": "info", "text": "INSERT order 77402 → committed" },
+          { "time": "19:04:02", "level": "error", "text": "publish OrderPlaced → broker unreachable" },
+          { "time": "19:04:02", "level": "info", "text": "200 OK to customer" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "What's the result of that log?",
+      "options": [
+        "The order exists, but the kitchen never hears of it",
+        "The order is rolled back",
+        "The broker stores it once it recovers"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "That's it", "body": "The database and the event stream now disagree. Customers wait for food that nobody is cooking." },
+        "wrong": { "body": "The commit already happened and the publish was lost. The order is real but no one downstream knows." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "The transactional outbox: write the event to an outbox table in the same transaction as the order. A relay publishes it afterwards.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.06, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "orders + outbox", "x": 0.4, "y": 0.5 },
+          { "id": "r", "icon": "worker", "label": "relay", "x": 0.7, "y": 0.5 },
+          { "id": "t", "icon": "topic", "label": "topic", "x": 0.95, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "c", "to": "db", "label": "1 tx" },
+          { "from": "r", "to": "db", "tint": "muted", "label": "read" },
+          { "from": "r", "to": "t", "label": "publish" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put the outbox flow in order.",
+      "items": [
+        "Begin a database transaction",
+        "Insert the order and an outbox row",
+        "Commit",
+        "Relay reads unsent outbox rows",
+        "Relay publishes and marks them sent"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Order and event commit together or not at all. The relay may publish twice, which consumers already handle." },
+        "wrong": { "body": "Both rows go into one transaction and commit together. Then a relay publishes pending rows and marks them sent." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Brokers have added their own tools for this.",
+      "visual": {
+        "template": "fact",
+        "company": "Apache Kafka",
+        "icon": "topic",
+        "text": "Version 0.11, released in 2017, added idempotent producers and transactions, so a producer's retries no longer create duplicates within Kafka itself."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "At-most-once can lose; at-least-once can repeat.",
+        "Ack after the work for at-least-once; then handle duplicates.",
+        "“Exactly-once” is at-least-once plus dedup or idempotent processing.",
+        "Use a transactional outbox so a saved row and its event never disagree."
+      ]
+    }
+  ]
+}

@@ -128,14 +128,44 @@ export function DiagramBox({
   )
 }
 
+/**
+ * The authored aspect ratio, made taller when needed so that nodes stacked in the same column
+ * (including their captions) never overlap on narrow screens.
+ */
+function diagramHeight(
+  visual: VisualOf<'diagram'>,
+  width: number,
+  size: number,
+  pad: number,
+  padX: number,
+) {
+  let height = width / visual.aspect
+  const nodes = visual.nodes
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i]
+      const b = nodes[j]
+      if (!a || !b) continue
+      const dx = Math.abs(a.x - b.x) * (width - padX * 2)
+      const dy = Math.abs(a.y - b.y)
+      const wide = (boxWidth(size, a.label) + boxWidth(size, b.label)) / 2 + 8
+      if (dx >= wide || dy === 0) continue
+      const upper = a.y < b.y ? a : b
+      const gap = size + 10 + (upper.caption ? 16 : 0)
+      height = Math.max(height, gap / dy + pad * 2)
+    }
+  }
+  return height
+}
+
 export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
   const ref = useRef<HTMLDivElement>(null)
   const width = useWidth(ref)
   const id = useId().replace(/:/g, '')
-  const height = width / visual.aspect
   const size = nodeSize(width)
   const pad = size / 2 + 4
   const padX = Math.max(...visual.nodes.map((n) => boxWidth(size, n.label))) / 2 + 4
+  const height = diagramHeight(visual, width, size, pad, padX)
   const pos = (n: { x: number; y: number }): Point => ({
     x: padX + n.x * (width - padX * 2),
     y: pad + n.y * (height - pad * 2),

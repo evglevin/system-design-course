@@ -1,0 +1,239 @@
+{
+  "description": "Handle growing queue backlogs: measure lag by age, scale consumers within their limits, apply backpressure, drop stale work, and separate priorities.",
+  "overview": [
+    "Queues are great at absorbing short spikes, but when messages arrive faster than consumers can process them for long enough, the backlog keeps growing. At Dashbite that might mean “your courier is 2 minutes away” notifications arriving forty minutes late, or password reset emails stuck behind a two-million-message marketing blast.",
+    "This lesson is about noticing and handling that situation. You will learn why the age of the oldest message is a better alarm than the number of messages, how to scale consumers and where that stops helping, including the partition limit in Kafka-style systems, and what backpressure means when the honest answer is to slow producers down.",
+    "You will also make judgement calls that are easy to get wrong under pressure. Some work becomes worthless once it is late and should be dropped rather than delivered. Some work must never be dropped. And urgent and bulk work should not share a single line. A checklist at the end puts these steps in the order you would use them when a backlog alert fires."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "When messages arrive faster than consumers finish them for long enough, the backlog keeps climbing.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "incoming / min", "tint": "warn", "values": [4000, 5000, 5000, 5000, 5000, 5000] },
+          { "label": "processed / min", "tint": "accent", "values": [4000, 4000, 4000, 4000, 4000, 4000] }
+        ],
+        "x_labels": ["19:00", "19:10", "19:20", "19:30", "19:40", "19:50"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "5,000 messages arrive per minute and 4,000 are processed. How big is the backlog after an hour?",
+      "options": ["60,000", "1,000", "300,000"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "It grows by 1,000 a minute: 60 × 1,000 = 60,000." },
+        "wrong": { "body": "The gap is 1,000 a minute. Over 60 minutes that's 60,000 waiting." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Message count alone can mislead. The age of the oldest message tells you how late the work is.",
+      "visual": {
+        "template": "table",
+        "columns": ["Queue", "Messages", "Oldest"],
+        "rows": [
+          { "cells": ["analytics", "900,000", "40 s"] },
+          { "cells": ["push", "3,000", "22 min"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Looking at that table, which queue needs attention?",
+      "options": ["push", "analytics", "Neither"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Analytics is big but fast-moving. Push messages are 22 minutes late, and customers can feel that." },
+        "wrong": { "body": "Size isn't delay. Analytics drains in seconds; push notifications are 22 minutes stale." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The first lever: add consumers. Many teams autoscale workers on queue depth or age.",
+      "visual": {
+        "template": "bars",
+        "unit": "processed / min",
+        "values": [
+          { "label": "4 workers", "value": 4000, "tint": "ink" },
+          { "label": "6 workers", "value": 6000, "tint": "accent" },
+          { "label": "8 workers", "value": 8000, "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "multi",
+      "prompt": "Why might adding consumers stop helping?",
+      "options": [
+        { "text": "The database they write to becomes the bottleneck", "correct": true },
+        { "text": "Partitions cap how many consumers work in parallel", "correct": true },
+        { "text": "Strict ordering forces one consumer per group", "correct": true },
+        { "text": "Queues only allow one consumer", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Scaling out moves the bottleneck downstream, or hits partition and ordering limits." },
+        "wrong": { "body": "Queues allow many consumers. The limits are downstream capacity, partition counts and ordering." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "In Kafka-style logs, each partition is read by one consumer in a group. Extra consumers beyond the partition count sit idle.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "p1", "icon": "log", "label": "partition 1", "x": 0.1, "y": 0.1 },
+          { "id": "p2", "icon": "log", "label": "partition 2", "x": 0.1, "y": 0.9 },
+          { "id": "c1", "icon": "worker", "label": "consumer 1", "x": 0.9, "y": 0 },
+          { "id": "c2", "icon": "worker", "label": "consumer 2", "x": 0.9, "y": 0.5 },
+          { "id": "c3", "icon": "worker", "label": "consumer 3", "x": 0.9, "y": 1, "muted": true }
+        ],
+        "edges": [
+          { "from": "p1", "to": "c1" },
+          { "from": "p2", "to": "c2" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A topic has 6 partitions. The consumer group is scaled to 10. How many consumers do work?",
+      "options": ["6", "10", "16"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One consumer per partition at most. Four sit idle; to go further, add partitions." },
+        "wrong": { "body": "Each partition goes to one consumer in the group, so only 6 can be busy." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "When consumers truly can't keep up, push back on producers: slow them down or reject new work. That's backpressure.",
+      "visual": {
+        "template": "steps",
+        "title": "Backpressure",
+        "in": { "icon": "cart", "label": "producer" },
+        "out": { "icon": "queue", "label": "bounded queue" },
+        "steps": ["Queue near its limit", "Reject or delay sends", "Producer slows or retries later"]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "An unbounded queue is always safe, because no message is ever rejected.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It can exhaust disk or memory, and by the time old messages are processed they may be worthless." },
+        "wrong": { "title": "It's false", "body": "Unbounded queues hide the problem until storage runs out, and delay work until it no longer matters." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Some work spoils. A “courier is 2 minutes away” push that arrives 40 minutes late is worse than none at all.",
+      "visual": {
+        "template": "code",
+        "title": "push consumer",
+        "language": "python",
+        "code": "def handle(msg):\n    if now() - msg.created_at > timedelta(minutes=3):\n        metrics.incr(\"push.dropped_stale\")\n        return  # ack and skip\n    send_push(msg)"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "If it's late, drop it or still process it?",
+      "bins": [
+        { "icon": "trash", "label": "drop if late" },
+        { "icon": "shield-check", "label": "always process" }
+      ],
+      "items": [
+        { "text": "“Courier 2 min away” push", "bin": 0 },
+        { "text": "Refund request", "bin": 1 },
+        { "text": "Live ETA update", "bin": 0 },
+        { "text": "Monthly invoice", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Time-sensitive updates lose their value; money and records never do." },
+        "wrong": { "body": "Live pushes and ETAs are useless when late. Refunds and invoices must happen whenever they're processed." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A 2-million-message marketing email blast shares a queue with password reset emails. What goes wrong, and what's the fix?",
+      "options": [
+        "Resets wait behind the blast; give them their own queue",
+        "Nothing; email is email",
+        "The blast is lost; make the queue bigger"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A user waiting for a reset code can't wait hours. Separate queues, with their own workers, keep urgent work moving." },
+        "wrong": { "body": "One line means resets wait behind millions of promos. Split urgent and bulk work into separate queues." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Watching consumer lag is a job of its own.",
+      "visual": {
+        "template": "fact",
+        "company": "LinkedIn",
+        "icon": "metrics",
+        "text": "It open-sourced Burrow, a service that monitors Kafka consumer lag by looking at how committed offsets move over a time window, instead of using fixed thresholds."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "A backlog alert fires. Put the response in order.",
+      "items": [
+        "Check the oldest message's age",
+        "Check consumers are healthy, not erroring",
+        "Scale consumers if downstream has room",
+        "Drop stale work, deprioritize bulk",
+        "Fix the root cause"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Measure, check for failures, add capacity, triage, then fix what caused it." },
+        "wrong": { "body": "First size the delay, then rule out broken consumers, scale, triage what's left, and finally fix the cause." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Consumers show errors on every message since a deploy. Should you scale them up?",
+      "options": [
+        "No: more failing consumers won't help; roll back or fix",
+        "Yes: more consumers means more throughput",
+        "Yes, and raise the retry count"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If every message fails, throughput is zero at any scale. Fix the bug first." },
+        "wrong": { "body": "Scaling a broken consumer just fails faster. Roll back or fix the bug." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Alert on the oldest message's age, not just the count.",
+        "Scaling consumers helps until downstream, partitions or ordering limit it.",
+        "Backpressure slows producers instead of letting a queue grow forever.",
+        "Drop work that spoils; keep urgent and bulk work in separate queues."
+      ]
+    }
+  ]
+}
