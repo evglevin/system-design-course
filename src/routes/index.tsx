@@ -51,7 +51,7 @@ function TrackPage() {
     <div className="bg-dots min-h-dvh">
       <CourseMenu />
       <main className="mx-auto w-full max-w-[592px] px-4 pt-6 pb-16 sm:pt-9">
-        <h1 className="mb-12 text-[34px] leading-[1.1] font-bold tracking-[-0.8px] text-balance sm:text-[44px] sm:mb-16 sm:tracking-[-1.2px]">
+        <h1 className="mb-16 text-[34px] leading-[1.1] font-bold tracking-[-0.8px] text-balance sm:text-[44px] sm:mb-24 sm:tracking-[-1.2px]">
           Learn system design in short, hands-on lessons
         </h1>
         <TrackMap />
