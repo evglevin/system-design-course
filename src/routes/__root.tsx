@@ -1,9 +1,9 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { NotFound } from '~/components/NotFound'
-import { THEME_COLOR, themeBootScript } from '~/lib/theme'
+import { THEME_COLOR, themeBootScript, watchSystemTheme } from '~/lib/theme'
 import appCss from '~/styles/app.css?url'
 
 const base = import.meta.env.BASE_URL
@@ -39,6 +39,7 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => watchSystemTheme(), [])
   return (
     <html lang="en" suppressHydrationWarning>
       <head>

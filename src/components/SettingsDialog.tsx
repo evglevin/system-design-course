@@ -1,17 +1,9 @@
-import { Monitor, Moon, Sun, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { resetProgress } from '~/lib/progress'
-import { setThemePreference, type ThemePreference, useThemePreference } from '~/lib/theme'
-
-const themes: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: 'system', label: 'System', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-]
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const theme = useThemePreference()
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
@@ -49,30 +41,6 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         </button>
       </div>
       <div className="space-y-6 px-5 py-5">
-        <fieldset>
-          <legend className="mono-label mb-2.5 text-blue">Theme</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {themes.map((t) => {
-              const selected = theme === t.value
-              return (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setThemePreference(t.value)}
-                  className={`flex h-16 flex-col items-center justify-center gap-1.5 rounded-xl border text-sm font-medium transition-colors ${
-                    selected
-                      ? 'border-blue bg-blue-soft text-blue'
-                      : 'border-border text-text2 hover:border-border-strong hover:text-text'
-                  }`}
-                >
-                  <t.icon size={18} strokeWidth={1.75} aria-hidden="true" />
-                  {t.label}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
         <section>
           <h3 className="mono-label mb-2.5 text-blue">Progress</h3>
           <p className="mb-3 text-[15px] text-text2">
