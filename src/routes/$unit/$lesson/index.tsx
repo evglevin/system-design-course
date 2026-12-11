@@ -213,7 +213,7 @@ function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'nex
           aria-hidden="true"
         />
       )}
-      <span className="min-w-0 flex-1">
+      <span className={`min-w-0 flex-1 ${dir === 'prev' ? 'text-right' : ''}`}>
         <span className="block font-mono text-[11px] font-semibold tracking-[0.06em] text-text3 uppercase">
           {dir === 'prev' ? 'Previous' : 'Next'} · {kindLabel(lesson)}
         </span>
