@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ListChecks } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock } from 'lucide-react'
 import { CourseMenu } from '~/components/CourseMenu'
 import { Icon } from '~/components/icons'
 import { plainText, RichText } from '~/components/RichText'
@@ -107,9 +107,6 @@ function LessonOverview() {
           <ul className="mt-5 flex flex-wrap gap-2 text-[14px] text-text2">
             <li className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1">
               <Clock size={15} aria-hidden="true" /> ~{meta.minutes} min
-            </li>
-            <li className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1">
-              <ListChecks size={15} aria-hidden="true" /> {data.questions} questions
             </li>
             {done && (
               <li className="flex items-center gap-1.5 rounded-lg border border-green bg-green-light px-2.5 py-1 font-medium text-green">

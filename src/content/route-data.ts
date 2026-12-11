@@ -18,7 +18,6 @@ export async function loadOverview(unit: string, lesson: string) {
     description: file.description,
     overview: file.overview,
     learn: recap?.type === 'recap' ? recap.points : [],
-    questions: file.screens.filter((s) => s.type !== 'concept' && s.type !== 'recap').length,
   }
 }
 
