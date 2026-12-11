@@ -1,0 +1,249 @@
+{
+  "description": "Protect an API with rate limits: choosing who to limit, fixed windows vs token buckets, shared counters across servers, and helpful 429 responses.",
+  "overview": [
+    "Dashbite's public API serves the mobile apps, restaurant tablets and a growing list of partner integrations. One day a partner ships a bug that calls the menu endpoint in a tight loop, and within minutes it is sending more traffic than every customer combined. Without limits, one client's mistake becomes everyone's outage.",
+    "A rate limit caps how many requests a client may make in a period of time and answers anything beyond that with `429 Too Many Requests`. In this lesson you will decide what “a client” means for different endpoints, compare the fixed window algorithm with the token bucket, and see the burst that a fixed window lets through at the boundary between two windows.",
+    "You will also make limits work in a real deployment, where dozens of API servers must share one count, usually in a store like Redis. Finally, you will design responses that help well-behaved clients slow down on their own, using `Retry-After` and rate-limit headers, and set different limits for cheap and expensive endpoints."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A partner ships a bug that calls Dashbite's menu API in a loop. One client is suddenly louder than all customers together.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "partner req/s", "tint": "wrong", "values": [40, 45, 1800, 5200, 5400, 5300] },
+          { "label": "all customers req/s", "tint": "accent", "values": [3100, 3200, 3300, 3200, 3100, 3000] }
+        ],
+        "x_labels": ["14:00", "14:05", "14:10", "14:15", "14:20", "14:25"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A rate limit caps requests per client per time window. Extra requests get a quick `429 Too Many Requests`.",
+      "visual": {
+        "template": "code",
+        "title": "response",
+        "language": "http",
+        "code": "HTTP/1.1 429 Too Many Requests\nRetry-After: 12\n\n{ \"error\": \"rate_limited\" }"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A client is over its limit. Which response fits best?",
+      "options": [
+        "`429 Too Many Requests`",
+        "`500 Internal Server Error`",
+        "`404 Not Found`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "429 says exactly what happened, so clients and their libraries know to slow down." },
+        "wrong": { "body": "500 blames the server and 404 lies. 429 tells the client it's sending too much." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "First decide who “a client” is. The key you count by depends on the endpoint.",
+      "visual": {
+        "template": "table",
+        "columns": ["Traffic", "Limit by"],
+        "rows": [
+          { "cells": ["Partner integration", "API key"] },
+          { "cells": ["Signed-in customer", "user ID"] },
+          { "cells": ["Login form", "IP and account"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Limit by identity (user or API key), or by IP?",
+      "bins": [
+        { "icon": "key-round", "label": "identity" },
+        { "icon": "globe", "label": "IP" }
+      ],
+      "items": [
+        { "text": "Partner menu sync", "bin": 0 },
+        { "text": "Signed-in customer browsing", "bin": 0 },
+        { "text": "Sign-up form spam", "bin": 1 },
+        { "text": "Password reset requests before login", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Once you know who's calling, limit them. Before sign-in, the IP is often all you have." },
+        "wrong": { "body": "Authenticated traffic is limited by key or user. Anonymous endpoints fall back to IP." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The simplest algorithm is a fixed window: count requests per client per calendar minute and reset at the minute's start.",
+      "visual": {
+        "template": "code",
+        "title": "fixed window",
+        "language": "python",
+        "code": "key = f\"rl:{api_key}:{now.minute}\"\ncount = redis.incr(key)\nredis.expire(key, 60)\nif count > 100:\n    return 429"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "The limit is 100 per minute with a fixed window. A client sends 100 requests at 12:00:59 and 100 at 12:01:00. What happens?",
+      "options": [
+        "All 200 pass, in two seconds",
+        "The second 100 are rejected",
+        "Only 50 of each pass"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Each burst lands in a different window. Fixed windows allow up to twice the limit around a boundary." },
+        "wrong": { "body": "12:00:59 and 12:01:00 are in different windows, each with its own count of 100. All 200 get through." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A token bucket smooths this. Each client's bucket holds up to N tokens and refills at a steady rate. Each request spends one.",
+      "visual": {
+        "template": "steps",
+        "title": "Token bucket",
+        "in": { "icon": "send", "label": "request" },
+        "out": { "icon": "check", "label": "allowed or 429" },
+        "steps": ["Refill by time passed", "Token left? spend it", "None? reject"]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A bucket holds up to 10 tokens and refills 1 per second. It's empty. The client waits 5 seconds, then sends 8 requests at once. How many succeed?",
+      "options": ["5", "8", "10"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "5 seconds refilled 5 tokens. Five requests pass, three get 429." },
+        "wrong": { "body": "Five seconds at 1 per second is 5 tokens. Only 5 of the 8 can pass." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "match",
+      "prompt": "Match each algorithm to its character.",
+      "pairs": [
+        { "left": "Fixed window", "right": "Simple; bursts at the edges" },
+        { "left": "Sliding window", "right": "Smoother; more to track" },
+        { "left": "Token bucket", "right": "Allows short bursts, steady average" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Token buckets are popular because they're cheap and forgive short bursts." },
+        "wrong": { "body": "Fixed windows are simple but burst at boundaries; sliding windows smooth that; token buckets allow bursts up to capacity." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Dashbite runs many API servers. To enforce one limit, they share counters in a fast store like Redis.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a", "icon": "server", "label": "api-1", "x": 0.1, "y": 0.1 },
+          { "id": "b", "icon": "server", "label": "api-2", "x": 0.1, "y": 0.5 },
+          { "id": "c", "icon": "server", "label": "api-3", "x": 0.1, "y": 0.9 },
+          { "id": "r", "icon": "memory", "label": "Redis", "x": 0.85, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "r", "both": true },
+          { "from": "b", "to": "r", "both": true },
+          { "from": "c", "to": "r", "both": true }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Instead, each of 10 servers keeps its own local count with a limit of 100 a minute. Traffic is spread evenly. What's the real limit per client?",
+      "options": ["About 1,000 a minute", "100 a minute", "10 a minute"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each server lets through 100, so the client gets up to 10 × 100. Shared counters fix that." },
+        "wrong": { "body": "Every server counts separately, so a client spread across 10 servers gets up to 1,000." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Good limits explain themselves. Headers tell clients their budget and when to come back.",
+      "visual": {
+        "template": "code",
+        "title": "headers",
+        "language": "http",
+        "code": "RateLimit-Limit: 100\nRateLimit-Remaining: 0\nRateLimit-Reset: 12\nRetry-After: 12"
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "A helpful 429 response tells the client when it can try again.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "`Retry-After` lets well-behaved clients wait exactly as long as needed instead of guessing." },
+        "wrong": { "title": "It is true", "body": "Telling clients when to retry, with `Retry-After`, prevents blind hammering." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "`/search` costs about 50 times more server work than `/menu`. How should limits differ?",
+      "options": [
+        "Lower limit, or more tokens per call, for /search",
+        "The same limit for every endpoint",
+        "No limit on /search"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Limits should track cost. Expensive endpoints get tighter limits or charge more tokens." },
+        "wrong": { "body": "One limit for all lets clients spend it on the costliest calls. Price expensive endpoints higher." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "multi",
+      "prompt": "Why rate limit?",
+      "options": [
+        { "text": "Protect services from overload", "correct": true },
+        { "text": "Keep one client from crowding out others", "correct": true },
+        { "text": "Slow down abuse like password guessing", "correct": true },
+        { "text": "Guarantee every request succeeds", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Protection, fairness and abuse control. Some requests will be refused; that's the point." },
+        "wrong": { "body": "Limits protect, share fairly and slow abuse. They refuse some requests by design." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Public APIs publish their limits.",
+      "visual": {
+        "template": "fact",
+        "company": "GitHub",
+        "icon": "gauge",
+        "text": "Its REST API documents a primary limit of 60 requests per hour for unauthenticated clients and 5,000 per hour for most authenticated users, keyed by IP and by user respectively."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Rate limits cap requests per client and answer the excess with 429.",
+        "Limit by API key or user when known; by IP before sign-in.",
+        "Fixed windows burst at the edges; token buckets allow short bursts safely.",
+        "Share counters across servers and tell clients when to retry."
+      ]
+    }
+  ]
+}

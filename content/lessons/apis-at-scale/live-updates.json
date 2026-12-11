@@ -1,0 +1,270 @@
+{
+  "description": "Push live order updates to clients: polling, long polling, server-sent events, WebSockets and push notifications, plus fan-out and reconnect storms.",
+  "overview": [
+    "Order tracking is the part of Dashbite that customers watch most closely. They want to see the moment the kitchen starts cooking, when a courier picks the food up, and the courier's dot moving across the map. Plain request and response cannot do that by itself: the server knows something changed, but it has to wait for the client to ask.",
+    "This lesson compares the ways to get updates to clients. Short polling is simple but wasteful at scale. Long polling holds a request open until there is news. Server-sent events stream updates one way over ordinary HTTP, WebSockets open a two-way channel, and push notifications reach a phone even when the app is closed. You will match each technique to the job it does best.",
+    "Then you will tackle what happens at scale. Long-lived connections are spread across many servers, so an update produced on one server has to find the server holding the customer's connection, usually via a pub/sub channel. And when a deploy drops a hundred thousand connections at once, clients must reconnect with jitter and resume from the last event they saw."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Customers watch their order move through stages. The server knows each change first; the question is how to tell the app.",
+      "visual": {
+        "template": "states",
+        "current": "pickup",
+        "states": [
+          { "id": "cooking", "label": "cooking", "tint": "right" },
+          { "id": "pickup", "label": "picked up", "tint": "accent" },
+          { "id": "near", "label": "arriving", "tint": "muted" },
+          { "id": "done", "label": "delivered", "tint": "muted" }
+        ],
+        "transitions": [
+          { "from": "cooking", "to": "pickup", "label": "courier" },
+          { "from": "pickup", "to": "near", "label": "2 min" },
+          { "from": "near", "to": "done", "label": "handoff" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "There are several ways to get updates to a client.",
+      "visual": {
+        "template": "table",
+        "columns": ["Technique", "How it works"],
+        "rows": [
+          { "cells": ["Short polling", "ask every few seconds"] },
+          { "cells": ["Long polling", "server holds the request until news"] },
+          { "cells": ["Server-sent events", "one-way stream over HTTP"] },
+          { "cells": ["WebSocket", "two-way connection"] },
+          { "cells": ["Push notification", "via Apple / Google, app closed"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "100,000 customers poll their order status every 2 seconds. Roughly how many requests per second is that?",
+      "options": ["50,000", "2,000", "200,000"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "100,000 ÷ 2 = 50,000 requests a second, and almost all of them answer “no change”." },
+        "wrong": { "body": "Each customer sends one request every 2 s: 100,000 ÷ 2 = 50,000 per second." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Long polling holds each request open until there's news or a timeout, then the client asks again. Fewer empty answers.",
+      "visual": {
+        "template": "steps",
+        "title": "Long polling",
+        "in": { "icon": "phone", "label": "GET /status" },
+        "out": { "icon": "phone", "label": "update" },
+        "steps": ["Server waits", "News, or 30 s pass", "Reply; client asks again"]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Server-sent events keep one HTTP response open and stream messages down it. WebSockets go both ways.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "SSE", "tint": "accent", "items": [{ "icon": "server" }, { "icon": "phone" }], "text": "server → client, plain HTTP" },
+          { "label": "WebSocket", "tint": "accent", "items": [{ "icon": "socket" }], "text": "both directions" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "match",
+      "prompt": "Match each need to the best technique.",
+      "pairs": [
+        { "left": "Chat with the courier", "right": "WebSocket" },
+        { "left": "Order status on the web", "right": "Server-sent events" },
+        { "left": "App closed, food arriving", "right": "Push notification" },
+        { "left": "Admin page, refresh each minute", "right": "Short polling" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pick the simplest tool that fits: two-way, one-way, offline, or occasional." },
+        "wrong": { "body": "Chat is two-way: WebSocket. Status is one-way: SSE. A closed app needs push. Rare refreshes can poll." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Browsers reconnect server-sent events automatically and can send the last event ID to resume.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "The `Last-Event-ID` header lets the server replay what the client missed." },
+        "wrong": { "title": "It is true", "body": "EventSource reconnects on its own and sends `Last-Event-ID`, so the server can resume." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Live connections are long-lived. Each server holds many open at once, so memory per connection matters more than requests per second.",
+      "visual": {
+        "template": "bars",
+        "unit": "open connections per server",
+        "values": [
+          { "label": "typical", "value": 50000, "tint": "accent" },
+          { "label": "tuned", "value": 500000, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Updates and connections live on different servers. A pub/sub channel carries each update to whichever server holds the customer's connection.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "o", "icon": "order", "label": "order-service", "x": 0.06, "y": 0.5 },
+          { "id": "ps", "icon": "topic", "label": "pub/sub", "x": 0.37, "y": 0.5 },
+          { "id": "c7", "icon": "socket", "label": "conn-7", "x": 0.67, "y": 0.5 },
+          { "id": "ph", "icon": "phone", "label": "customer", "x": 0.94, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "o", "to": "ps", "label": "order:90211" },
+          { "from": "ps", "to": "c7" },
+          { "from": "c7", "to": "ph", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A customer's connection is on server 7. The update is produced on server 2. How does it get there?",
+      "options": [
+        "Server 2 publishes to a channel that server 7 subscribes to",
+        "Server 2 opens a new connection to the phone",
+        "The phone polls server 2"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Connection servers subscribe to the channels of the customers they hold, so updates find them wherever they're produced." },
+        "wrong": { "body": "Servers can't reach phones directly. Publish to a channel; the server holding the connection forwards it." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "wire",
+      "prompt": "Wire the update path: order-service publishes, the connection server receives it and pushes it to the phone.",
+      "nodes": [
+        { "id": "orders", "icon": "order", "label": "orders", "x": 0.08, "y": 0.5 },
+        { "id": "pubsub", "icon": "topic", "label": "pub/sub", "x": 0.37, "y": 0.5 },
+        { "id": "conn", "icon": "socket", "label": "conn server", "x": 0.65, "y": 0.5 },
+        { "id": "phone", "icon": "phone", "label": "phone", "x": 0.92, "y": 0.5 }
+      ],
+      "answer": [
+        { "from": "orders", "to": "pubsub" },
+        { "from": "pubsub", "to": "conn" },
+        { "from": "conn", "to": "phone" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Producers never need to know which server holds which customer." },
+        "wrong": { "body": "orders → pub/sub → connection server → phone." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "A deploy closes every connection at once. If all clients reconnect immediately, the new servers face a stampede.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "reconnects/s, no jitter", "tint": "wrong", "values": [0, 180000, 5000, 0, 0, 0] },
+          { "label": "with jitter", "tint": "right", "values": [0, 18000, 19000, 18000, 17000, 0] }
+        ],
+        "x_labels": ["0", "1", "2", "5", "10", "15 s"]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "How do you avoid that reconnect stampede?",
+      "options": [
+        "Clients wait a random delay; servers drain connections gradually",
+        "Clients reconnect as fast as possible",
+        "Deploy less often"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Jitter on the client and gradual draining on the server turn a spike into a gentle slope." },
+        "wrong": { "body": "Spread reconnects with random delays, and close connections gradually during deploys." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Put a resilient reconnect in order.",
+      "items": [
+        "Connection drops",
+        "Wait a random backoff",
+        "Reconnect with the last event ID",
+        "Server replays missed events",
+        "Live updates resume"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "The customer never misses a step, and servers aren't flooded." },
+        "wrong": { "body": "Drop, wait with jitter, reconnect with the last ID, get the missed events, carry on." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which are good practices for live updates?",
+      "options": [
+        { "text": "Send current state on reconnect, not only new events", "correct": true },
+        { "text": "Heartbeats to detect dead connections", "correct": true },
+        { "text": "Jittered reconnects", "correct": true },
+        { "text": "A separate socket for every element on the screen", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Resync on reconnect, detect dead links, and spread reconnects. One connection per app is plenty." },
+        "wrong": { "body": "Resync, heartbeats and jitter help. Many sockets per screen waste server memory." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "The customer locks their phone and the app is suspended. How do they learn the food has arrived?",
+      "options": [
+        "A push notification through Apple or Google",
+        "The WebSocket stays open in the background",
+        "Long polling continues"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Mobile operating systems close background connections. Push services reach the device anyway." },
+        "wrong": { "body": "Suspended apps lose their connections. Push notifications are the way to reach them." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "One server can hold an enormous number of connections.",
+      "visual": {
+        "template": "fact",
+        "company": "WhatsApp",
+        "icon": "socket",
+        "text": "In early 2012 its engineering blog reported more than 2 million simultaneous TCP connections on a single server, running Erlang on FreeBSD."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Short polling is simple but wasteful; long polling, SSE and WebSockets push.",
+        "SSE is one-way over HTTP; WebSockets are two-way; push reaches closed apps.",
+        "Pub/sub routes updates to whichever server holds the connection.",
+        "Reconnect with jitter and resume from the last event ID."
+      ]
+    }
+  ]
+}

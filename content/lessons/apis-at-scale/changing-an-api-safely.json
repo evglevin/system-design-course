@@ -1,0 +1,246 @@
+{
+  "description": "Evolve an API without breaking clients: breaking vs additive changes, expand-and-contract, versioning styles, deprecation and contract checks.",
+  "overview": [
+    "Once an API has clients you do not control, every change is a negotiation with the past. Dashbite's mobile apps stay installed for months without updating, partners integrate once and forget, and a field you rename today will still be read by some old app next spring. Changing an API safely means changing it without breaking any of them.",
+    "This lesson starts by sorting changes into additive ones, like a new optional field or a new endpoint, and breaking ones, like renaming a field, changing a type or tightening validation. You will learn the tolerant reader principle that makes additive changes safe, and the expand-and-contract sequence that turns a breaking rename into a series of safe steps.",
+    "When a truly incompatible change is unavoidable, you need versions. You will compare path, header and date-based versioning, plan a deprecation that announces, measures and only then removes, and see how automated contract checks in CI catch breaking changes before they ship. The lesson closes with how Stripe keeps old integrations working through years of change."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Old app versions stay installed for months. Whatever the API returns, all of these must keep working.",
+      "visual": {
+        "template": "bars",
+        "unit": "% of active installs",
+        "values": [
+          { "label": "v5.4 (now)", "value": 61, "tint": "accent" },
+          { "label": "v5.3", "value": 22, "tint": "ink" },
+          { "label": "v5.0–5.2", "value": 12, "tint": "ink" },
+          { "label": "v4.x", "value": 5, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Breaking change, or safe?",
+      "bins": [
+        { "icon": "check", "label": "safe" },
+        { "icon": "triangle-alert", "label": "breaking" }
+      ],
+      "items": [
+        { "text": "Add an optional field to a response", "bin": 0 },
+        { "text": "Rename `eta` to `eta_minutes`", "bin": 1 },
+        { "text": "Add a new endpoint", "bin": 0 },
+        { "text": "Remove an endpoint", "bin": 1 },
+        { "text": "Make an optional request field required", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Adding is usually safe. Renaming, removing and tightening break someone." },
+        "wrong": { "body": "New optional fields and endpoints are additive. Renames, removals and new requirements break existing clients." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Additive changes are safe only if clients are tolerant readers: they ignore fields they don't know.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Tolerant", "tint": "right", "items": [{ "icon": "check" }], "text": "unknown fields ignored" },
+          { "label": "Strict", "tint": "wrong", "items": [{ "icon": "x" }], "text": "crashes on a new field" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Dashbite changes `price` from a number (`12.5`) to a string (`\"12.50\"`). Is that safe?",
+      "options": [
+        "No, it's breaking: old clients expect a number",
+        "Yes, it's the same value",
+        "Yes, if the field name stays the same"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Changing a type breaks parsing and arithmetic in clients. Add a new field instead." },
+        "wrong": { "body": "Same name, different type is still breaking: clients doing maths on a number will fail." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "multi",
+      "prompt": "Which are breaking in practice, even though they look small?",
+      "options": [
+        { "text": "Changing the default sort order", "correct": true },
+        { "text": "Rejecting input that used to be accepted", "correct": true },
+        { "text": "Renaming an enum value", "correct": true },
+        { "text": "Adding an optional query parameter", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Clients depend on behaviour, not just field names. Optional new inputs are safe." },
+        "wrong": { "body": "Sort order, validation and enum values are all things clients rely on. A new optional parameter breaks no one." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "To make a breaking change safely, expand then contract: add the new alongside the old, move clients over, then remove the old.",
+      "visual": {
+        "template": "steps",
+        "title": "Expand and contract",
+        "in": { "icon": "file", "label": "eta" },
+        "out": { "icon": "file", "label": "eta_minutes" },
+        "steps": ["Send both fields", "Clients switch", "Old usage ~0", "Remove `eta`"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Rename `eta` to `eta_minutes` without breaking anyone.",
+      "items": [
+        "Start returning both fields",
+        "Ship app versions that read `eta_minutes`",
+        "Track which clients still read `eta`",
+        "Stop sending `eta` once its usage is near zero"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Every step is safe on its own, and you can pause or roll back at any point." },
+        "wrong": { "body": "Expand first, move clients, measure, and only then contract." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "When an incompatible change can't be done additively, introduce a version. There are a few common styles.",
+      "visual": {
+        "template": "table",
+        "columns": ["Style", "Example"],
+        "rows": [
+          { "cells": ["Path", "/v2/orders"] },
+          { "cells": ["Header", "Accept: application/vnd.dashbite.v2+json"] },
+          { "cells": ["Date", "Api-Version: 2026-05-01"] }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "You should start a new API version for every change, even additive ones.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Each version is something to maintain. Additive changes ship in place; versions are for real breaks." },
+        "wrong": { "title": "It's false", "body": "Versions cost upkeep. Use them only when a change can't be made compatible." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Deprecate out loud. Announce it, mark responses, and watch usage per client before removing anything.",
+      "visual": {
+        "template": "code",
+        "title": "response headers",
+        "language": "http",
+        "code": "Deprecation: true\nSunset: Wed, 30 Sep 2026 00:00:00 GMT\nLink: <https://docs.dashbite.example/migrate-eta>; rel=\"deprecation\""
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "How do you know it's safe to remove the old `eta` field?",
+      "options": [
+        "Metrics show almost no clients still read it",
+        "It's been deprecated for a week",
+        "The team stopped using it internally"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Data, not dates. Measure usage per client and app version before removing." },
+        "wrong": { "body": "Calendar time and internal use say nothing about old apps and partners. Measure actual reads." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Match each practice to its purpose.",
+      "pairs": [
+        { "left": "Tolerant reader", "right": "New fields don't break clients" },
+        { "left": "Expand and contract", "right": "Breaking change in safe steps" },
+        { "left": "Sunset header", "right": "Says when removal happens" },
+        { "left": "Usage metrics", "right": "Proves nobody depends on it" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Together these let an API move forward without stranding anyone." },
+        "wrong": { "body": "Tolerant readers absorb additions, expand-and-contract stages breaks, Sunset announces dates, metrics confirm it's safe." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Catch breaking changes before they ship. A CI check compares the new API schema with the published one.",
+      "visual": {
+        "template": "log",
+        "title": "ci: api-contract",
+        "lines": [
+          { "level": "info", "text": "comparing openapi.yaml with main" },
+          { "level": "info", "text": "added: GET /restaurants/{id}/hours" },
+          { "level": "error", "text": "BREAKING: Order.eta removed (still in v1)" },
+          { "level": "error", "text": "check failed" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Dashbite supports app versions for 12 months. A v4 app is 14 months old. What's the fair option?",
+      "options": [
+        "Show a “please update” screen for versions below the minimum",
+        "Let it break silently",
+        "Keep every old field forever"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "A minimum supported version, enforced with a clear prompt, lets you retire old contracts honestly." },
+        "wrong": { "body": "Silent breakage is the worst outcome, and supporting everything forever isn't sustainable. Set a minimum version and prompt to update." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "What makes a deprecation go smoothly?",
+      "options": [
+        { "text": "A published date and migration guide", "correct": true },
+        { "text": "Deprecation headers on affected responses", "correct": true },
+        { "text": "Contacting heavy users directly", "correct": true },
+        { "text": "Removing the field first, then announcing", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Clear dates, in-band warnings and direct outreach. Removing first breaks trust." },
+        "wrong": { "body": "Announce, warn in responses and reach out before removing anything." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Some APIs keep old behaviour alive for years.",
+      "visual": {
+        "template": "fact",
+        "company": "Stripe",
+        "icon": "git-branch",
+        "text": "Its API uses date-based versions. Each account is pinned to the version it started with, and the server applies compatibility transforms so old integrations keep working while new ones get the latest behaviour."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Adding is usually safe; renaming, removing, retyping and tightening break clients.",
+        "Expand and contract turns a breaking change into safe steps.",
+        "Version only for unavoidable breaks; deprecate with dates, headers and metrics.",
+        "Check API contracts in CI and enforce a minimum app version."
+      ]
+    }
+  ]
+}

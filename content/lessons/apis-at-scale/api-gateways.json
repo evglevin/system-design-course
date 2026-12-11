@@ -1,0 +1,278 @@
+{
+  "description": "What an API gateway does: routing, authentication, rate limits and observability at the edge, backends for frontends, and what to keep out of it.",
+  "overview": [
+    "As Dashbite split its backend into services for menus, orders, couriers and payments, every client had to know where each one lived, and every service had to check tokens, enforce limits and log requests by itself. An API gateway puts a single front door in front of all of them, so those shared concerns are handled once, at the edge.",
+    "In this lesson you will list what belongs at the gateway, from TLS and authentication to routing, rate limiting and request logging, and trace a request through each step. You will also meet the backend-for-frontend pattern, where a gateway shapes and combines responses for a particular client, turning six round trips from a phone on a slow network into one.",
+    "Gateways have their own risks. A single front door is a single point of failure, adds a network hop, and tends to attract business logic that does not belong there. You will learn to keep the gateway thin, run it redundantly, roll out its configuration carefully, and make sure services cannot be reached around it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "An API gateway is one front door for many services. Clients talk to it; it forwards each request to the right service.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "ph", "icon": "phone", "label": "apps", "x": 0.05, "y": 0.5 },
+          { "id": "gw", "icon": "gateway", "label": "gateway", "x": 0.4, "y": 0.5 },
+          { "id": "m", "icon": "restaurant", "label": "menus", "x": 0.92, "y": 0 },
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.92, "y": 0.33 },
+          { "id": "c", "icon": "courier", "label": "couriers", "x": 0.92, "y": 0.67 },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.92, "y": 1 }
+        ],
+        "edges": [
+          { "from": "ph", "to": "gw" },
+          { "from": "gw", "to": "m", "tint": "muted" },
+          { "from": "gw", "to": "o", "tint": "muted" },
+          { "from": "gw", "to": "c", "tint": "muted" },
+          { "from": "gw", "to": "p", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The gateway handles concerns every service shares, so each service doesn't have to.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "lock", "label": "TLS" },
+          { "icon": "shield-check", "label": "auth" },
+          { "icon": "route", "label": "routing" },
+          { "icon": "gauge", "label": "rate limits" },
+          { "icon": "log", "label": "logging" },
+          { "icon": "activity", "label": "tracing" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each gateway job to an example.",
+      "pairs": [
+        { "left": "Authentication", "right": "Verify the access token" },
+        { "left": "Routing", "right": "/orders/* → order-service" },
+        { "left": "Rate limiting", "right": "429 after 100 req/min" },
+        { "left": "Tracing", "right": "Attach a request ID" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cross-cutting concerns, done once at the edge." },
+        "wrong": { "body": "Auth checks tokens, routing picks the service, limits return 429s, tracing tags each request." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why verify tokens at the gateway instead of in every service?",
+      "options": [
+        "One consistent check before any service sees the request",
+        "Services can't read tokens",
+        "It makes tokens last longer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One implementation, one place to fix bugs, and bad requests never reach the services." },
+        "wrong": { "body": "Services could check tokens, but doing it once at the edge is consistent and stops bad traffic early." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Services behind the gateway should reject traffic that didn't come through it.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "If services can be reached directly, someone can skip auth and limits by going around the door." },
+        "wrong": { "title": "It is true", "body": "A front door only helps if there's no side door. Lock services to gateway traffic." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Routing is configuration: match a path, send it to a service.",
+      "visual": {
+        "template": "code",
+        "title": "gateway routes",
+        "language": "yaml",
+        "code": "routes:\n  - match: /v2/restaurants/*\n    service: menu-service\n  - match: /v2/orders/*\n    service: order-service\n    rate_limit: 30/min\n  - match: /v2/couriers/*\n    service: courier-service"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Using those routes, where does `GET /v2/orders/90211` go?",
+      "options": ["order-service", "menu-service", "courier-service"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "It matches `/v2/orders/*`, with that route's 30/min limit applied." },
+        "wrong": { "body": "The path starts with `/v2/orders/`, which routes to order-service." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "On mobile, every round trip is slow. A backend for frontend (BFF) combines several service calls into one response shaped for that screen.",
+      "visual": {
+        "template": "bars",
+        "unit": "home screen load on 4G, ms",
+        "values": [
+          { "label": "6 calls from phone", "value": 900, "tint": "wrong" },
+          { "label": "1 call to BFF", "value": 220, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "The home screen needs promos, nearby restaurants, recent orders and the cart. What does a mobile BFF do?",
+      "options": [
+        "Calls each service server-side and returns one combined response",
+        "Stores a copy of every service's database",
+        "Moves all the services onto the phone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Fan-out happens in the data center, where calls are fast. The phone makes one trip." },
+        "wrong": { "body": "The BFF calls the services on the phone's behalf and returns a single response for that screen." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Gateway, or the service itself?",
+      "bins": [
+        { "icon": "gateway", "label": "gateway" },
+        { "icon": "service", "label": "service" }
+      ],
+      "items": [
+        { "text": "Verify access tokens", "bin": 0 },
+        { "text": "Rate limits per API key", "bin": 0 },
+        { "text": "Refund eligibility rules", "bin": 1 },
+        { "text": "Delivery fee calculation", "bin": 1 },
+        { "text": "Request logging", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Generic plumbing at the edge; business rules in the service that owns them." },
+        "wrong": { "body": "Tokens, limits and logs are shared plumbing. Refunds and fees are business rules that belong to their service." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "It's fine to put business rules, like refund eligibility, in the gateway.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Gateways that collect business logic become a tangled bottleneck every team must change." },
+        "wrong": { "title": "It's false", "body": "Keep the gateway thin. Business rules belong in the services that own the data." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Every request passes through the gateway, so it must never be a single box. Run several instances behind a load balancer.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "lb", "icon": "lb", "label": "LB", "x": 0.08, "y": 0.5 },
+          { "id": "g1", "icon": "gateway", "label": "gw-1", "x": 0.5, "y": 0.1 },
+          { "id": "g2", "icon": "gateway", "label": "gw-2", "x": 0.5, "y": 0.5 },
+          { "id": "g3", "icon": "gateway", "label": "gw-3", "x": 0.5, "y": 0.9 },
+          { "id": "s", "icon": "service", "label": "services", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "lb", "to": "g1" },
+          { "from": "lb", "to": "g2" },
+          { "from": "lb", "to": "g3" },
+          { "from": "g1", "to": "s", "tint": "muted" },
+          { "from": "g2", "to": "s", "tint": "muted" },
+          { "from": "g3", "to": "s", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "What are real risks of an API gateway?",
+      "options": [
+        { "text": "It's a single point of failure if not redundant", "correct": true },
+        { "text": "It adds a network hop of latency", "correct": true },
+        { "text": "One bad config change can break every route", "correct": true },
+        { "text": "It makes TLS impossible", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Redundancy, a small latency cost and careful config rollout are the price of one front door." },
+        "wrong": { "body": "Gateways usually terminate TLS. The risks are availability, latency and config blast radius." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Put a request's path through the gateway in order.",
+      "items": [
+        "Terminate TLS",
+        "Authenticate the token",
+        "Apply the rate limit",
+        "Route to the service",
+        "Log the response"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Decrypt, identify, limit, forward, record." },
+        "wrong": { "body": "TLS first, then who it is, whether they're within limits, where it goes, and finally log the result." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A gateway config deploy breaks every route at once. How should config changes ship?",
+      "options": [
+        "Validate, roll out gradually, and keep instant rollback",
+        "All instances at once, to stay consistent",
+        "Only on Fridays"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Treat config as code: test it, canary it on a few instances, and keep the previous version one click away." },
+        "wrong": { "body": "The gateway touches everything, so changes need validation, a gradual rollout and fast rollback." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Gateways at large scale.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "gateway",
+        "text": "It built Zuul as the front door for its streaming API, handling routing, filtering and resilience at the edge, and open-sourced it in 2013."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "Which change belongs in the gateway?",
+      "options": [
+        "Add a per-partner rate limit",
+        "Change how refunds are calculated",
+        "Add a column to the orders table"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Limits are edge plumbing. Refunds and schemas belong to the services that own them." },
+        "wrong": { "body": "Rate limits are a gateway concern. Refunds and tables belong to their service." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A gateway is one front door doing TLS, auth, routing, limits and logging.",
+        "A backend for frontend combines calls to save mobile round trips.",
+        "Keep business logic in services; keep the gateway thin.",
+        "Run it redundantly, block side doors, and roll out config carefully."
+      ]
+    }
+  ]
+}

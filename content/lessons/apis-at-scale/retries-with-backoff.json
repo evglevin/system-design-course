@@ -1,0 +1,258 @@
+{
+  "description": "Retry failed calls without making outages worse: which errors to retry, exponential backoff with jitter, retry budgets, amplification and deadlines.",
+  "overview": [
+    "Calls between services fail all the time for reasons that fix themselves: a dropped connection, a server restarting, a brief overload. Retrying is the obvious answer, and done well it hides most of these blips from Dashbite's customers. Done badly, it turns a small problem into an outage by hitting a struggling service even harder.",
+    "In this lesson you will sort errors into the ones worth retrying and the ones that will fail every time. You will build exponential backoff, where each wait doubles, and add jitter, a random spread, so that thousands of clients that failed together do not all retry at the same instant. You will also see why every retry loop needs a cap.",
+    "Then you will look at retries across a whole system. When the app, the gateway and the service all retry independently, one tap can become dozens of calls to the database. Retry budgets, retrying at a single layer, honouring `Retry-After` and passing deadlines down the call chain keep retries helpful instead of harmful."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Many failures are transient: a dropped connection, a restarting server, a brief overload. Trying again a moment later often works.",
+      "visual": {
+        "template": "log",
+        "title": "menu-client",
+        "lines": [
+          { "time": "19:02:11.010", "level": "warn", "text": "GET /menu/42 → connection reset" },
+          { "time": "19:02:11.130", "level": "info", "text": "retry 1 → 200 OK" },
+          { "time": "19:02:14.400", "level": "warn", "text": "GET /menu/7 → 503 Service Unavailable" },
+          { "time": "19:02:14.650", "level": "info", "text": "retry 1 → 200 OK" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Worth retrying?",
+      "bins": [
+        { "icon": "retry", "label": "retry" },
+        { "icon": "stop", "label": "don't" }
+      ],
+      "items": [
+        { "text": "503 Service Unavailable", "bin": 0 },
+        { "text": "Connection reset", "bin": 0 },
+        { "text": "400 Bad Request", "bin": 1 },
+        { "text": "401 Unauthorized", "bin": 1 },
+        { "text": "429 with Retry-After", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Temporary conditions may clear. A malformed or unauthorised request will fail the same way every time." },
+        "wrong": { "body": "Retry 503s, resets and 429s (after waiting). A 400 or 401 won't change on its own." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A service is overloaded and returning 503s. Every client retries instantly in a loop. What happens?",
+      "options": [
+        "Load rises further and the service stays down",
+        "The service recovers faster",
+        "Nothing changes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Instant retries add more load to an already overloaded service. They keep it down." },
+        "wrong": { "body": "An overloaded service needs less traffic. Instant retries pile on more." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Exponential backoff waits longer after each failure: 100 ms, then 200, 400, 800, up to a cap.",
+      "visual": {
+        "template": "bars",
+        "unit": "wait before retry, ms",
+        "values": [
+          { "label": "1st", "value": 100, "tint": "accent" },
+          { "label": "2nd", "value": 200, "tint": "accent" },
+          { "label": "3rd", "value": 400, "tint": "accent" },
+          { "label": "4th", "value": 800, "tint": "accent" },
+          { "label": "5th", "value": 1600, "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Base delay 250 ms, doubling each time. How long before the 3rd retry?",
+      "options": ["1,000 ms", "750 ms", "500 ms"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "250, 500, 1,000. Each wait doubles the one before." },
+        "wrong": { "body": "1st: 250 ms, 2nd: 500 ms, 3rd: 1,000 ms." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Clients that failed together back off together, so their retries arrive in waves. Adding randomness, called jitter, spreads them out.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "no jitter", "tint": "wrong", "values": [0, 900, 0, 0, 880, 0, 0, 0, 860] },
+          { "label": "with jitter", "tint": "right", "values": [0, 120, 140, 110, 130, 120, 100, 110, 90] }
+        ],
+        "x_labels": ["0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4 s"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "“Full jitter” picks a random wait between zero and the backoff limit.",
+      "visual": {
+        "template": "code",
+        "title": "retry loop",
+        "language": "python",
+        "code": "for attempt in range(MAX_ATTEMPTS):\n    try:\n        return call()\n    except Transient:\n        limit = min(CAP, BASE * 2 ** attempt)\n        sleep(random.uniform(0, limit))\nraise GaveUp()"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "Every retry loop needs a maximum number of attempts and a maximum delay.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Without limits, a long outage means requests that never finish and a backlog of waiting retries." },
+        "wrong": { "title": "It is true", "body": "Unbounded retries tie up resources forever. Cap attempts and delay, then fail clearly." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Retries multiply across layers. If the app, the gateway and the service each try 3 times, one tap can reach the database 27 times.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 3.2,
+        "nodes": [
+          { "id": "app", "icon": "phone", "label": "app ×3", "x": 0.06, "y": 0.5 },
+          { "id": "gw", "icon": "gateway", "label": "gateway ×3", "x": 0.37, "y": 0.5 },
+          { "id": "svc", "icon": "service", "label": "service ×3", "x": 0.67, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "27 calls", "x": 0.94, "y": 0.5, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "app", "to": "gw", "tint": "warn" },
+          { "from": "gw", "to": "svc", "tint": "warn" },
+          { "from": "svc", "to": "db", "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The app makes up to 2 attempts, the gateway up to 4, the service up to 3. Worst case, how many database calls per tap?",
+      "options": ["24", "9", "3"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "2 × 4 × 3 = 24. Attempts multiply, they don't add." },
+        "wrong": { "body": "Each layer repeats everything beneath it: 2 × 4 × 3 = 24." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "A retry budget caps retries as a share of traffic, say 10%. When things go badly, retries stop instead of multiplying load.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Normal day", "tint": "right", "items": [{ "icon": "retry" }], "text": "1% retried, well under budget" },
+          { "label": "Outage", "tint": "warn", "items": [{ "icon": "stop" }], "text": "budget spent: fail fast" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which are safe retry practices?",
+      "options": [
+        { "text": "Only retry idempotent or keyed requests", "correct": true },
+        { "text": "Exponential backoff with jitter", "correct": true },
+        { "text": "Retry at one layer, not every layer", "correct": true },
+        { "text": "Retry forever until it works", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Safe to repeat, spread out, and not multiplied. Plus honouring Retry-After." },
+        "wrong": { "body": "Idempotency, backoff with jitter and a single retry layer are safe. Retrying forever is not." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Retries need timeouts, and timeouts need a deadline. Pass the remaining time down so nobody works on an answer that's already too late.",
+      "visual": {
+        "template": "steps",
+        "title": "Deadline propagation",
+        "in": { "icon": "phone", "label": "2 s budget" },
+        "out": { "icon": "database", "label": "1.4 s left" },
+        "steps": ["Gateway: 1.9 s left", "Service: 1.6 s left", "DB call: 1.4 s left"]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A request has 300 ms left before its deadline. A retry would need to wait 400 ms first. What should happen?",
+      "options": [
+        "Give up now; the answer would arrive too late",
+        "Wait and retry anyway",
+        "Retry immediately, skipping backoff"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The caller will have given up by then. Retrying only adds load for an answer nobody reads." },
+        "wrong": { "body": "The caller's deadline passes before the retry even starts. Fail fast instead." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put one turn of a good retry loop in order.",
+      "items": [
+        "Call with a timeout",
+        "On a transient error, check attempts and deadline",
+        "Wait a jittered, growing delay",
+        "Try again with the same idempotency key"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Bounded, spread out and safe to repeat." },
+        "wrong": { "body": "Call with a timeout, check you may retry, wait with jitter, then retry with the same key." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "match",
+      "prompt": "Match each term to its purpose.",
+      "pairs": [
+        { "left": "Backoff", "right": "Wait longer each time" },
+        { "left": "Jitter", "right": "Spread retries apart" },
+        { "left": "Retry budget", "right": "Cap retries as a share" },
+        { "left": "Deadline", "right": "Stop when it's too late" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Four tools that keep retries from turning blips into outages." },
+        "wrong": { "body": "Backoff grows waits, jitter randomises them, budgets cap retries, deadlines stop useless work." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "This advice is well documented.",
+      "visual": {
+        "template": "fact",
+        "company": "AWS",
+        "icon": "retry",
+        "text": "Its 2015 Architecture Blog post “Exponential Backoff and Jitter” simulated competing clients and showed that adding jitter greatly reduces total calls and completion time. AWS SDKs retry with backoff and jitter."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Retry transient errors (503, resets, 429 after waiting), not 400s or 401s.",
+        "Back off exponentially, add jitter, and cap attempts.",
+        "Retries multiply across layers; retry at one layer, within a budget.",
+        "Propagate deadlines and stop when an answer would come too late."
+      ]
+    }
+  ]
+}

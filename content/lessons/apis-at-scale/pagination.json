@@ -1,0 +1,243 @@
+{
+  "description": "Return big lists safely: why offset pagination slows down and skips rows, how cursor pagination works, and what makes a good pagination API.",
+  "overview": [
+    "Some of Dashbite's lists are enormous. A busy restaurant has tens of thousands of past orders, and partners export the entire catalogue of menus. Returning everything in one response would be slow, memory-hungry and fragile, so APIs return lists in pages. The question is how the client asks for the next page.",
+    "The familiar approach, `LIMIT 20 OFFSET 40`, is easy to build and supports page numbers, but it has two hidden problems. The database must read and throw away every skipped row, so deep pages get slower and slower, and when new items arrive while someone is paging, they see duplicates or miss rows entirely. You will see both effects with real numbers.",
+    "Cursor pagination, also called keyset pagination, fixes both by asking for “the next 20 after this item” instead of “skip this many”. In this lesson you will build a cursor query with a tie-breaker, design a response with an opaque `next_cursor`, and collect the rules of a good pagination API: enforced page sizes, a stable sort order and no expensive total counts."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A busy restaurant has 80,000 past orders. Returning them all in one response is slow and huge, so APIs return pages.",
+      "visual": {
+        "template": "bars",
+        "unit": "response size, MB",
+        "values": [
+          { "label": "all 80,000", "value": 96, "tint": "wrong" },
+          { "label": "page of 50", "value": 0.06, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The familiar way is offset pagination: skip N rows, return the next page.",
+      "visual": {
+        "template": "code",
+        "title": "page 3, 20 per page",
+        "language": "sql",
+        "code": "SELECT * FROM orders\nWHERE restaurant_id = 42\nORDER BY created_at DESC\nLIMIT 20 OFFSET 40;"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Page 4,000 uses `OFFSET 79980`. Why is it slow?",
+      "options": [
+        "The database reads and discards 79,980 rows first",
+        "Large numbers are slow to parse",
+        "Old orders are stored on slower disks"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "OFFSET can't jump. It walks past every skipped row, so cost grows with page depth." },
+        "wrong": { "body": "The database still has to step over all the skipped rows before returning 20." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "So offset queries get slower the deeper you page.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "query ms", "tint": "wrong", "values": [2, 8, 40, 160, 640] }],
+        "x_labels": ["page 1", "100", "500", "2,000", "4,000"]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Offsets also break when items arrive mid-browse. New rows push everything down, so the next page repeats items.",
+      "visual": {
+        "template": "log",
+        "title": "customer paging order history",
+        "lines": [
+          { "time": "19:00", "level": "info", "text": "page 1 (OFFSET 0): orders 100 … 81" },
+          { "time": "19:01", "level": "info", "text": "3 new orders arrive: 103, 102, 101" },
+          { "time": "19:01", "level": "warn", "text": "page 2 (OFFSET 20): orders 83 … 64 (83–81 again)" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "With offset pagination, deleting rows while someone pages can make them miss items.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Deletions shift rows up past the offset, so some are never shown. Inserts cause repeats; deletes cause gaps." },
+        "wrong": { "title": "It is true", "body": "Removing rows shifts later rows into positions already skipped. They're silently missed." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Cursor pagination asks for “the next 20 after this one”, using the last item's sort values instead of a count.",
+      "visual": {
+        "template": "code",
+        "title": "next page after (19:02:11, 90211)",
+        "language": "sql",
+        "code": "SELECT * FROM orders\nWHERE restaurant_id = 42\n  AND (created_at, id) < ('19:02:11', 90211)\nORDER BY created_at DESC, id DESC\nLIMIT 20;"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why does the cursor include `id`, not just `created_at`?",
+      "options": [
+        "Orders can share a timestamp; the ID breaks ties",
+        "IDs are faster to compare",
+        "To hide the timestamp"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Without a unique tie-breaker, orders with the same timestamp could be skipped or repeated across pages." },
+        "wrong": { "body": "Timestamps aren't unique. Adding the ID gives every row a unique position in the order." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "With an index on the sort columns, the database jumps straight to the cursor. Every page costs the same.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Offset", "tint": "warn", "items": [{ "icon": "list-ordered" }], "text": "page numbers; slows when deep" },
+          { "label": "Cursor", "tint": "right", "items": [{ "icon": "map-pin" }], "text": "fast at any depth; stable" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Offset is fine, or use a cursor?",
+      "bins": [
+        { "icon": "list-ordered", "label": "offset ok" },
+        { "icon": "map-pin", "label": "cursor" }
+      ],
+      "items": [
+        { "text": "Admin table of 60 cities with page numbers", "bin": 0 },
+        { "text": "Infinite-scroll order history", "bin": 1 },
+        { "text": "Partner export of millions of menus", "bin": 1 },
+        { "text": "First few pages of search results", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Small or shallow lists can use offsets. Deep, growing or exported lists want cursors." },
+        "wrong": { "body": "Offsets are fine for small, shallow lists. Feeds and big exports need cursors." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "The API returns a `next_cursor` with each page. Clients send it back unchanged to get the next one.",
+      "visual": {
+        "template": "code",
+        "title": "GET /restaurants/42/orders?limit=20",
+        "language": "json",
+        "code": "{\n  \"data\": [ … 20 orders … ],\n  \"next_cursor\": \"eyJ0IjoiMTk6MDI6MTEiLCJpZCI6OTAyMTF9\"\n}"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "Cursors should be opaque, so clients pass them back instead of building them by hand.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Opaque cursors let you change what's inside later without breaking clients." },
+        "wrong": { "title": "It is true", "body": "If clients build cursors themselves, you can never change the format. Keep them opaque." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put a client reading every page in order.",
+      "items": [
+        "Request the first page",
+        "Process the items",
+        "Request again with next_cursor",
+        "Stop when next_cursor is null"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A null cursor is the only reliable end signal." },
+        "wrong": { "body": "First page, process, follow next_cursor, and stop when it's null." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which make a good pagination API?",
+      "options": [
+        { "text": "A maximum page size the server enforces", "correct": true },
+        { "text": "A stable sort with a unique tie-breaker", "correct": true },
+        { "text": "Opaque cursors", "correct": true },
+        { "text": "An exact total count on every page of millions", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Counting millions of rows on every request is often slower than the page itself." },
+        "wrong": { "body": "Enforced limits, stable order and opaque cursors help. Exact totals on huge lists are expensive." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A client requests `limit=100000`. What should the server do?",
+      "options": [
+        "Cap it at the maximum, say 100",
+        "Return 100,000 items",
+        "Crash"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Clamp to the documented maximum, or return a clear 400. Never let one call bypass pagination." },
+        "wrong": { "body": "The server must enforce a ceiling, or pagination protects nothing." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "Offset", "right": "Rows to skip" },
+        { "left": "Cursor", "right": "Where the last page ended" },
+        { "left": "Page size", "right": "Items per response" },
+        { "left": "Tie-breaker", "right": "Unique column in the sort" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "That's the vocabulary of every pagination design." },
+        "wrong": { "body": "Offset skips rows, a cursor marks position, page size counts items, a tie-breaker makes the order unique." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Large APIs have made the switch.",
+      "visual": {
+        "template": "fact",
+        "company": "Slack",
+        "icon": "book-open",
+        "text": "Its engineering blog describes moving its Web API from offset pagination to cursor-based pagination in 2017, because offsets got slow and inconsistent on very large collections."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Offsets read every skipped row, so deep pages get slow.",
+        "Inserts and deletes make offset pages repeat or skip items.",
+        "Cursors continue after the last item; add a unique tie-breaker.",
+        "Enforce a max page size and keep cursors opaque."
+      ]
+    }
+  ]
+}

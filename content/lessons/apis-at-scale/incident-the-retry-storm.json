@@ -1,0 +1,235 @@
+{
+  "description": "Incident review: a 30-second database failover becomes an hour-long outage as app and gateway retries multiply traffic and keep the service overloaded.",
+  "overview": [
+    "This incident begins with something routine. At 19:00 on a Friday, the database behind Dashbite's restaurant service fails over to a replica, which takes about thirty seconds. Requests fail during that window, as expected. What is not expected is that the service is still failing an hour later, long after the database came back healthy.",
+    "You will follow the traffic graph as it climbs to fifteen times its normal level and work out where the extra load comes from. The mobile app retries immediately up to five times, and the gateway retries each of those up to three times, so a single tap can become fifteen requests. Once the service is overloaded, that retry traffic keeps it overloaded, a pattern known as a metastable failure.",
+    "In the response you will shed load at the gateway to give the service room to recover, turn off the gateway's retries, and ramp traffic back gradually. In the postmortem you will replace the retry policies with capped, jittered backoff at a single layer with a retry budget, using everything from the retries lesson."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Friday, 19:06. Error rates are still high, six minutes after a routine database failover finished.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev1",
+        "title": "API error rate 64%",
+        "service": "api-gateway · restaurant-service",
+        "time": "Fri 19:06",
+        "detail": "database failover completed at 19:00:35"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The database is healthy again, but the service is still overwhelmed.",
+      "visual": {
+        "template": "log",
+        "title": "restaurant-service",
+        "lines": [
+          { "time": "19:00:05", "level": "warn", "text": "db primary lost, failover started" },
+          { "time": "19:00:35", "level": "info", "text": "db failover complete, new primary healthy" },
+          { "time": "19:04:10", "level": "error", "text": "request queue full (5,000), rejecting" },
+          { "time": "19:06:00", "level": "error", "text": "p99 latency 29 s, timeouts 61%" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Traffic to the service has jumped to 15 times normal, though the number of customers hasn't changed.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "requests / s (thousands)", "tint": "wrong", "values": [8, 8, 34, 77, 112, 120, 118] }],
+        "x_labels": ["18:58", "19:00", "19:01", "19:02", "19:04", "19:06", "19:08"]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "The database recovered at 19:00:35, but errors continue. Why?",
+      "options": [
+        "Retry traffic keeps the service overloaded",
+        "The database is still failing over",
+        "Customers are ordering 15× more"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The original cause is gone. The retries it triggered now sustain the overload by themselves." },
+        "wrong": { "body": "The database is fine and customer counts are normal. Retries are generating the extra load." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Two retry policies were set independently, and nobody multiplied them.",
+      "visual": {
+        "template": "table",
+        "columns": ["Layer", "Attempts", "Backoff"],
+        "rows": [
+          { "cells": ["mobile app", "up to 5", "none"] },
+          { "cells": ["api-gateway", "up to 3", "none"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "wrong" },
+          { "row": 1, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Worst case, how many requests reach restaurant-service from one tap?",
+      "options": ["15", "8", "5"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each of the app's 5 attempts becomes up to 3 at the gateway: 5 × 3 = 15." },
+        "wrong": { "body": "Attempts multiply through layers: 5 × 3 = 15." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "This is a metastable failure: a short trigger pushes the system into overload, and retries keep it there after the trigger is gone.",
+      "visual": {
+        "template": "states",
+        "current": "stuck",
+        "states": [
+          { "id": "ok", "label": "healthy", "tint": "right" },
+          { "id": "over", "label": "overloaded", "tint": "warn" },
+          { "id": "stuck", "label": "stuck: retries", "tint": "wrong" }
+        ],
+        "transitions": [
+          { "from": "ok", "to": "over", "label": "failover" },
+          { "from": "over", "to": "stuck", "label": "retries ×15" },
+          { "from": "stuck", "to": "ok", "label": "shed load" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "Doubling the number of restaurant-service instances is guaranteed to end the outage.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "New instances start cold, the database may become the next bottleneck, and retry traffic grows to fill the space." },
+        "wrong": { "title": "It's false", "body": "Retries can absorb new capacity, and the database might not cope with twice the connections. Reduce load first." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "What should on-call do right now?",
+      "options": [
+        { "text": "Shed load at the gateway with 503 and Retry-After", "correct": true },
+        { "text": "Turn off gateway retries", "correct": true },
+        { "text": "Restart every instance at once", "correct": false },
+        { "text": "Raise all timeouts to 120 s", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cut the incoming load so the service can drain its queue, and stop multiplying requests." },
+        "wrong": { "body": "Restarting everything empties caches and drops in-flight work; longer timeouts tie up more resources. Shed load and stop the gateway retries." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Recovery means letting the service breathe, then bringing traffic back gradually.",
+      "visual": {
+        "template": "steps",
+        "title": "Recovery",
+        "in": { "icon": "fire", "label": "overloaded" },
+        "out": { "icon": "check", "label": "healthy" },
+        "steps": ["Shed 70% at gateway", "Queues drain, latency drops", "Admit 10% more each minute"]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Put the response in order.",
+      "items": [
+        "Spot traffic at 15× with normal customer count",
+        "Disable gateway retries",
+        "Shed load at the gateway",
+        "Ramp traffic back as latency recovers",
+        "Ship fixed retry policies"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Find the multiplier, remove it, make room, return gradually, then fix the policies." },
+        "wrong": { "body": "Diagnose the amplification, stop gateway retries, shed load, ramp back, and fix the policies after." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Going forward, where should retries for this call happen?",
+      "options": [
+        "At one layer, with backoff, jitter and a budget",
+        "At every layer, to maximise the chance of success",
+        "Nowhere; never retry"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One layer prevents multiplication; backoff, jitter and a budget keep it gentle when things go wrong." },
+        "wrong": { "body": "Retries everywhere multiply; no retries at all fail on harmless blips. Retry carefully at one layer." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "The new client policy.",
+      "visual": {
+        "template": "code",
+        "title": "retry policy (app)",
+        "language": "yaml",
+        "code": "max_attempts: 3\nbackoff: exponential\nbase: 200ms\ncap: 5s\njitter: full\nretry_budget: 10%   # of requests\nhonour_retry_after: true\n# gateway: retries disabled"
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Mitigation tonight, or lasting fix?",
+      "bins": [
+        { "icon": "fire", "label": "mitigation" },
+        { "icon": "shield-check", "label": "lasting fix" }
+      ],
+      "items": [
+        { "text": "Shed load at the gateway", "bin": 0 },
+        { "text": "Disable gateway retries", "bin": 0 },
+        { "text": "Jittered backoff in the app", "bin": 1 },
+        { "text": "Retry budget per client", "bin": 1 },
+        { "text": "Review retry settings across layers", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Tonight: make room. Later: make sure retries can't multiply into a storm again." },
+        "wrong": { "body": "Shedding and disabling retries are tonight's moves. Backoff, budgets and a cross-layer review prevent a repeat." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "restaurant pages failing for 52 min"] },
+          { "cells": ["Trigger", "30 s database failover"] },
+          { "cells": ["Cause", "app ×5 and gateway ×3 retries, no backoff"] },
+          { "cells": ["Fixes", "one retry layer, jitter, budget, load shedding"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Postmortem",
+      "points": [
+        "Retries at several layers multiply: 5 × 3 = 15 requests per tap.",
+        "Retry traffic can keep a service down after the trigger is gone.",
+        "Recover by shedding load and stopping amplification, then ramping back.",
+        "Retry at one layer with backoff, jitter and a budget."
+      ]
+    }
+  ]
+}

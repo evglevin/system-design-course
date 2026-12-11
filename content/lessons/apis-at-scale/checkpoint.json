@@ -1,0 +1,306 @@
+{
+  "description": "Checkpoint for the APIs at scale unit: rate limiting, pagination, retries and backoff, safe API changes, gateways and live updates.",
+  "overview": [
+    "This checkpoint covers the APIs at scale unit in twenty questions. It begins with rate limiting, from choosing what to count by to the arithmetic of token buckets and limits spread across many servers, and moves on to pagination, where you will spot the problems with deep offsets and design cursors that stay stable.",
+    "The middle section is about retries: which errors deserve another try, how backoff and jitter change the shape of retry traffic, and how attempts multiply across layers. After that come questions on evolving an API without breaking old clients and on what belongs inside an API gateway.",
+    "The final questions cover live updates: choosing between polling, server-sent events, WebSockets and push notifications, and routing an update to the server that holds a customer's connection. Missed questions return once before the end, and nothing is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "A client exceeds its rate limit. What should the API return?",
+      "options": ["429 with Retry-After", "500", "200 with an empty body"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "429 explains the problem; Retry-After says when to come back." },
+        "wrong": { "body": "Use 429 Too Many Requests, ideally with Retry-After." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Limit by identity, or by IP?",
+      "bins": [
+        { "icon": "key-round", "label": "identity" },
+        { "icon": "globe", "label": "IP" }
+      ],
+      "items": [
+        { "text": "Partner API calls", "bin": 0 },
+        { "text": "Anonymous sign-up form", "bin": 1 },
+        { "text": "Signed-in customer search", "bin": 0 },
+        { "text": "Login attempts", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Known callers by key or user; anonymous endpoints by IP." },
+        "wrong": { "body": "When you know who's calling, limit them. Before sign-in, use the IP." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Token bucket: capacity 20, refills 2 per second, currently empty. After 4 seconds, a burst of 10 arrives. How many pass?",
+      "options": ["8", "10", "2"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "4 s × 2 = 8 tokens. Eight pass, two get 429." },
+        "wrong": { "body": "Four seconds at 2 per second refills 8 tokens." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Each of 8 API servers enforces a local limit of 50 a minute. What can one client actually get?",
+      "options": ["Up to 400 a minute", "50 a minute", "Up to 8 a minute"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "8 × 50. Shared counters make it one real limit." },
+        "wrong": { "body": "Each server counts separately: 8 × 50 = 400." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why does `OFFSET 50000` get slow?",
+      "options": [
+        "The database reads and skips 50,000 rows first",
+        "Offsets over 10,000 are not indexed",
+        "The response is larger"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Offsets can't jump; cost grows with depth." },
+        "wrong": { "body": "The database walks past every skipped row." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "With cursor pagination, new orders arriving mid-browse don't cause repeated items.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "The cursor says “after this item”, which doesn't shift when new rows arrive." },
+        "wrong": { "title": "It is true", "body": "Cursors anchor to an item, not a position, so inserts don't shift pages." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "multi",
+      "prompt": "What makes a good cursor-paginated API?",
+      "options": [
+        { "text": "A unique tie-breaker in the sort", "correct": true },
+        { "text": "Opaque cursors", "correct": true },
+        { "text": "An enforced maximum page size", "correct": true },
+        { "text": "Clients building cursors themselves", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stable order, opaque cursors, enforced limits." },
+        "wrong": { "body": "Tie-breakers, opacity and limits help. Client-built cursors lock your format forever." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Retry or not?",
+      "bins": [
+        { "icon": "retry", "label": "retry" },
+        { "icon": "stop", "label": "don't" }
+      ],
+      "items": [
+        { "text": "503 Service Unavailable", "bin": 0 },
+        { "text": "422 validation error", "bin": 1 },
+        { "text": "Connection timeout on an idempotent GET", "bin": 0 },
+        { "text": "403 Forbidden", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Transient problems may clear; client errors won't." },
+        "wrong": { "body": "503s and timeouts are transient. 422 and 403 fail the same way every time." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why add jitter to backoff?",
+      "options": [
+        "So clients that failed together don't retry together",
+        "To make each retry faster",
+        "To reduce the number of attempts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Randomness breaks up synchronized waves of retries." },
+        "wrong": { "body": "Jitter spreads retries in time so they don't arrive as one wave." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "App: 3 attempts. Gateway: 2 attempts. Service to DB: 3 attempts. Worst case DB calls per tap?",
+      "options": ["18", "8", "3"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "3 × 2 × 3 = 18. Attempts multiply across layers." },
+        "wrong": { "body": "Multiply, don't add: 3 × 2 × 3 = 18." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A request has 200 ms left before its deadline; the next retry would wait 500 ms. What now?",
+      "options": ["Give up now", "Wait and retry", "Retry without waiting"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Nobody will be waiting for the answer. Fail fast." },
+        "wrong": { "body": "The deadline passes before the retry starts. Stop and fail fast." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Breaking or safe?",
+      "bins": [
+        { "icon": "check", "label": "safe" },
+        { "icon": "triangle-alert", "label": "breaking" }
+      ],
+      "items": [
+        { "text": "Add an optional response field", "bin": 0 },
+        { "text": "Change `total` from number to string", "bin": 1 },
+        { "text": "Add a new endpoint", "bin": 0 },
+        { "text": "Reject input that used to be accepted", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Adding is safe for tolerant readers; changing types or tightening rules is not." },
+        "wrong": { "body": "New optional fields and endpoints are safe. Type changes and stricter validation break clients." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Rename `fee` to `delivery_fee` safely.",
+      "items": [
+        "Return both fields",
+        "Update clients to read `delivery_fee`",
+        "Measure who still reads `fee`",
+        "Remove `fee` when usage is near zero"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Expand, migrate, measure, contract." },
+        "wrong": { "body": "Add the new field, move clients, measure, then remove the old one." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Gateway or service?",
+      "bins": [
+        { "icon": "gateway", "label": "gateway" },
+        { "icon": "service", "label": "service" }
+      ],
+      "items": [
+        { "text": "Token verification", "bin": 0 },
+        { "text": "Per-partner rate limits", "bin": 0 },
+        { "text": "Courier pay rules", "bin": 1 },
+        { "text": "Promo code validation", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Shared plumbing at the edge, business rules in services." },
+        "wrong": { "body": "Tokens and limits are edge concerns. Pay rules and promos are business logic." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "Services should accept requests that bypass the gateway.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A side door skips auth and limits. Lock services to gateway traffic." },
+        "wrong": { "title": "It's false", "body": "Bypassing the gateway skips its checks. Services should refuse such traffic." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Why use a backend for frontend for the mobile home screen?",
+      "options": [
+        "One round trip instead of many on a slow network",
+        "To store data on the phone",
+        "To skip authentication"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Fan-out happens server-side where calls are fast." },
+        "wrong": { "body": "The BFF combines calls so the phone makes one round trip." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "match",
+      "prompt": "Match each need to a live-update technique.",
+      "pairs": [
+        { "left": "Two-way courier chat", "right": "WebSocket" },
+        { "left": "Order status in a browser", "right": "Server-sent events" },
+        { "left": "Phone locked, food arriving", "right": "Push notification" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Two-way, one-way, or offline." },
+        "wrong": { "body": "Chat: WebSocket. Status stream: SSE. Closed app: push." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "A customer's connection is on server 4; the update is produced on server 9. How does it reach them?",
+      "options": [
+        "Server 9 publishes to a channel server 4 subscribes to",
+        "Server 9 opens a socket to the phone",
+        "The update waits until the customer reconnects to server 9"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Pub/sub carries updates to whichever server holds the connection." },
+        "wrong": { "body": "Publish to a shared channel; the server holding the connection forwards it." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "A deploy will drop 200,000 live connections. What keeps reconnects safe?",
+      "options": [
+        { "text": "Random delay before each client reconnects", "correct": true },
+        { "text": "Draining connections gradually", "correct": true },
+        { "text": "Resuming from the last event ID", "correct": true },
+        { "text": "Everyone reconnecting immediately", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Spread reconnects out and resume where each client left off." },
+        "wrong": { "body": "Jitter, gradual draining and resuming help. Instant reconnects cause a stampede." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "choice",
+      "prompt": "After a 30 s failover, a service stays overloaded for an hour while traffic is 12× normal. First move?",
+      "options": [
+        "Shed load and stop retry amplification",
+        "Double the instances and wait",
+        "Raise every timeout"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Retries are sustaining the overload. Remove them and make room to recover." },
+        "wrong": { "body": "This is a retry storm. Cut load and stop multiplying retries first." }
+      }
+    },
+    {
+      "id": "s21",
+      "type": "recap",
+      "title": "APIs at scale, covered",
+      "points": [
+        "Rate limit per client with shared counters and helpful 429s.",
+        "Paginate deep or changing lists with opaque cursors.",
+        "Retry transient errors at one layer, with backoff, jitter and deadlines.",
+        "Change APIs additively; keep gateways thin; push updates via pub/sub."
+      ]
+    }
+  ]
+}
