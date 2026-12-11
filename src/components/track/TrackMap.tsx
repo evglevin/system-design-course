@@ -73,7 +73,7 @@ function UnitSection({
 
   return (
     <section aria-labelledby={`unit-${unit.slug}`}>
-      <div className="relative rounded-[14px] border border-border bg-surface py-5 pr-4 pl-6 shadow-[var(--shadow-card)] before:absolute before:top-[-1px] before:bottom-[-1px] before:left-[-1px] before:w-1 before:rounded-l-[14px] before:bg-blue">
+      <div className="rounded-[14px] border border-border border-l-blue bg-surface py-5 pr-4 pl-6 shadow-[inset_4px_0_0_var(--blue),var(--shadow-card)]">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[12px] font-semibold tracking-[0.06em] text-blue uppercase">
