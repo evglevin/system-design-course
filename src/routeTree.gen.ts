@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as R404RouteImport } from './routes/404'
 import { Route as UnitLessonIndexRouteImport } from './routes/$unit/$lesson/index'
 import { Route as UnitLessonPlayRouteImport } from './routes/$unit/$lesson/play'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const R404Route = R404RouteImport.update({
+  id: '/404',
+  path: '/404',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnitLessonIndexRoute = UnitLessonIndexRouteImport.update({
@@ -31,30 +37,34 @@ const UnitLessonPlayRoute = UnitLessonPlayRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/404': typeof R404Route
   '/$unit/$lesson/play': typeof UnitLessonPlayRoute
   '/$unit/$lesson/': typeof UnitLessonIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/404': typeof R404Route
   '/$unit/$lesson/play': typeof UnitLessonPlayRoute
   '/$unit/$lesson': typeof UnitLessonIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/404': typeof R404Route
   '/$unit/$lesson/play': typeof UnitLessonPlayRoute
   '/$unit/$lesson/': typeof UnitLessonIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$unit/$lesson/play' | '/$unit/$lesson/'
+  fullPaths: '/' | '/404' | '/$unit/$lesson/play' | '/$unit/$lesson/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$unit/$lesson/play' | '/$unit/$lesson'
-  id: '__root__' | '/' | '/$unit/$lesson/play' | '/$unit/$lesson/'
+  to: '/' | '/404' | '/$unit/$lesson/play' | '/$unit/$lesson'
+  id: '__root__' | '/' | '/404' | '/$unit/$lesson/play' | '/$unit/$lesson/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  R404Route: typeof R404Route
   UnitLessonPlayRoute: typeof UnitLessonPlayRoute
   UnitLessonIndexRoute: typeof UnitLessonIndexRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/404': {
+      id: '/404'
+      path: '/404'
+      fullPath: '/404'
+      preLoaderRoute: typeof R404RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$unit/$lesson/': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  R404Route: R404Route,
   UnitLessonPlayRoute: UnitLessonPlayRoute,
   UnitLessonIndexRoute: UnitLessonIndexRoute,
 }

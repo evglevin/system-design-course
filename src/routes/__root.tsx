@@ -3,7 +3,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import type { ReactNode } from 'react'
 import { NotFound } from '~/components/NotFound'
-import { themeBootScript } from '~/lib/theme'
+import { THEME_COLOR, themeBootScript } from '~/lib/theme'
 import appCss from '~/styles/app.css?url'
 
 const base = import.meta.env.BASE_URL
@@ -13,7 +13,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      { name: 'theme-color', content: '#f6f6f8' },
+      { name: 'theme-color', content: THEME_COLOR.light },
       { name: 'color-scheme', content: 'light dark' },
       { name: 'format-detection', content: 'telephone=no' },
     ],

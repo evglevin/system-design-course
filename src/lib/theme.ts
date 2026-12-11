@@ -2,12 +2,14 @@ import { useSyncExternalStore } from 'react'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export const THEME_KEY = 'sdc:theme'
+/** Browser UI colour per theme; matches --bg in app.css. */
+export const THEME_COLOR = { light: '#f6f6f8', dark: '#0e0f1a' } as const
 
 /**
  * Runs inline in <head> before first paint so the page never flashes the wrong theme.
  * Keep it tiny and dependency-free.
  */
-export const themeBootScript = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||((!p||p==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light'}catch(e){}})()`
+export const themeBootScript = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||((!p||p==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';var m=document.querySelector('meta[name="theme-color"]:not([media])');if(m)m.setAttribute('content',d?'${THEME_COLOR.dark}':'${THEME_COLOR.light}')}catch(e){}})()`
 
 function readPreference(): ThemePreference {
   try {
@@ -26,7 +28,7 @@ function apply(pref: ThemePreference) {
   root.style.colorScheme = dark ? 'dark' : 'light'
   document
     .querySelector('meta[name="theme-color"]:not([media])')
-    ?.setAttribute('content', dark ? '#0e0f1a' : '#f6f6f8')
+    ?.setAttribute('content', dark ? THEME_COLOR.dark : THEME_COLOR.light)
 }
 
 const listeners = new Set<() => void>()

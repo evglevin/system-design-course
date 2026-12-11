@@ -7,6 +7,7 @@ import track from './content/track.json' with { type: 'json' }
 /** Every page is prerendered to static HTML. Listing them explicitly means none can be missed. */
 const pages = [
   { path: '/' },
+  { path: '/404' },
   ...track.units.flatMap((unit) =>
     unit.lessons.flatMap((lesson) => [
       { path: `/${unit.slug}/${lesson.slug}` },
