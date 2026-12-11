@@ -144,7 +144,7 @@
         "template": "code",
         "title": "GET /restaurants/42/orders?limit=20",
         "language": "json",
-        "code": "{\n  \"data\": [ … 20 orders … ],\n  \"next_cursor\": \"eyJ0IjoiMTk6MDI6MTEiLCJpZCI6OTAyMTF9\"\n}"
+        "code": "{\n  \"data\": [ … 20 orders … ],\n  \"next_cursor\": \"eyJ0IjoiMTk6MDIiLCJpZCI6OTB9\"\n}"
       }
     },
     {

@@ -5,14 +5,23 @@ import type { VisualOf } from '~/content/schema'
 import { DiagramBox } from './Diagram'
 import { color, soft } from './tint'
 
+/** Monospace glyphs are 0.6em wide; pad slightly so the last character never clips. */
+const MONO_ADVANCE = 0.61
+
 export function CodeVisual({ visual }: { visual: VisualOf<'code'> }) {
+  const longest = Math.max(...visual.code.split('\n').map((l) => l.length), 1)
+  // Shrink (down to 11px) so the longest line fits the card width; past that it scrolls.
+  const fontSize = `clamp(11px, calc((100cqw - 26px) / ${(longest * MONO_ADVANCE).toFixed(2)}), 13px)`
   return (
-    <figure className="mx-auto w-full max-w-[400px] overflow-hidden rounded-lg border-[1.5px] border-border-strong bg-surface text-left">
+    <figure className="@container mx-auto w-full max-w-[400px] overflow-hidden rounded-lg border-[1.5px] border-border-strong bg-surface text-left">
       <figcaption className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5 font-mono text-[11px] font-bold text-text3">
         <span className="truncate">{visual.title}</span>
         <span className="uppercase">{visual.language}</span>
       </figcaption>
-      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[13px] leading-[1.55] text-text">
+      <pre
+        className="overflow-x-auto px-3 py-2.5 font-mono leading-[1.55] text-text"
+        style={{ fontSize }}
+      >
         <code>{visual.code}</code>
       </pre>
     </figure>
@@ -34,7 +43,8 @@ export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {
               {p.label}
             </span>
             {p.items.map((item, i) => (
-              <div key={`${item.icon}-${item.label ?? ''}`} className="flex flex-col items-center">
+              // biome-ignore lint/suspicious/noArrayIndexKey: static content; the same icon may repeat
+              <div key={`${i}-${item.icon}`} className="flex flex-col items-center">
                 {i > 0 && (
                   <ArrowDown
                     size={16}
@@ -44,7 +54,7 @@ export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {
                     aria-hidden="true"
                   />
                 )}
-                <DiagramBox icon={item.icon} label={item.label ?? item.icon} size={50} />
+                <DiagramBox icon={item.icon} label={item.label} size={50} />
               </div>
             ))}
             {p.text && (

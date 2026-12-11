@@ -122,7 +122,7 @@
         "template": "code",
         "title": "orders.py",
         "language": "python",
-        "code": "def place_order(order):\n    primary.execute(INSERT_ORDER, order)\n\ndef menu(restaurant_id):\n    return replica.query(MENU_SQL, restaurant_id)"
+        "code": "def place_order(order):\n    primary.execute(INSERT_ORDER, order)\n\ndef menu(restaurant_id):\n    return replica.query(MENU_SQL,\n                         restaurant_id)"
       }
     },
     {
@@ -147,7 +147,7 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Scale", "tint": "accent", "items": [{ "icon": "replica" }, { "icon": "replica" }], "text": "more reads per second" },
+          { "label": "Scale", "tint": "accent", "items": [{ "icon": "replica", "label": "replica" }, { "icon": "replica", "label": "replica" }], "text": "more reads per second" },
           { "label": "Spare", "tint": "right", "items": [{ "icon": "life-buoy" }], "text": "a copy to promote" }
         ]
       }

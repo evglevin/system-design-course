@@ -120,8 +120,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Active-passive", "tint": "accent", "items": [{ "icon": "region" }, { "icon": "region", "label": "standby" }], "text": "one serves, one waits" },
-          { "label": "Active-active", "tint": "accent", "items": [{ "icon": "region" }, { "icon": "region" }], "text": "both serve traffic" }
+          { "label": "Active-passive", "tint": "accent", "items": [{ "icon": "region", "label": "region" }, { "icon": "region", "label": "standby" }], "text": "one serves, one waits" },
+          { "label": "Active-active", "tint": "accent", "items": [{ "icon": "region", "label": "region" }, { "icon": "region", "label": "region" }], "text": "both serve traffic" }
         ]
       }
     },

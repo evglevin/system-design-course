@@ -13,8 +13,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Database", "tint": "accent", "items": [{ "icon": "database" }], "text": "small rows, rich queries" },
-          { "label": "Object storage", "tint": "accent", "items": [{ "icon": "bucket" }, { "icon": "image" }], "text": "big files, by key" }
+          { "label": "Database", "tint": "accent", "items": [{ "icon": "database", "label": "database" }], "text": "small rows, rich queries" },
+          { "label": "Object storage", "tint": "accent", "items": [{ "icon": "bucket", "label": "bucket" }, { "icon": "image", "label": "image" }], "text": "big files, by key" }
         ]
       }
     },

@@ -14,7 +14,7 @@
         "template": "split",
         "panels": [
           { "label": "Brittle", "tint": "wrong", "items": [{ "icon": "x" }], "text": "recs down → checkout error" },
-          { "label": "Graceful", "tint": "right", "items": [{ "icon": "cart" }], "text": "recs down → row hidden" }
+          { "label": "Graceful", "tint": "right", "items": [{ "icon": "cart", "label": "cart" }], "text": "recs down → row hidden" }
         ]
       }
     },

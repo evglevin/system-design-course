@@ -105,8 +105,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Broken", "tint": "wrong", "items": [{ "icon": "user" }], "text": "save address → old address shown" },
-          { "label": "Read-your-writes", "tint": "right", "items": [{ "icon": "user" }], "text": "save address → new address shown" }
+          { "label": "Broken", "tint": "wrong", "items": [{ "icon": "user", "label": "user" }], "text": "save address → old address shown" },
+          { "label": "Read-your-writes", "tint": "right", "items": [{ "icon": "user", "label": "user" }], "text": "save address → new address shown" }
         ]
       }
     },
@@ -143,8 +143,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Replica A", "tint": "right", "items": [{ "icon": "doc" }, { "icon": "mail" }], "text": "review, then reply" },
-          { "label": "Replica B", "tint": "wrong", "items": [{ "icon": "mail" }], "text": "reply to… nothing yet" }
+          { "label": "Replica A", "tint": "right", "items": [{ "icon": "doc", "label": "doc" }, { "icon": "mail", "label": "mail" }], "text": "review, then reply" },
+          { "label": "Replica B", "tint": "wrong", "items": [{ "icon": "mail", "label": "mail" }], "text": "reply to… nothing yet" }
         ]
       }
     },

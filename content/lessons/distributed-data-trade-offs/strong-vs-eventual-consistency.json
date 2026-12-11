@@ -13,8 +13,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Strong", "tint": "accent", "items": [{ "icon": "database" }], "text": "acts like one copy: reads see the latest write" },
-          { "label": "Eventual", "tint": "accent", "items": [{ "icon": "replica" }, { "icon": "replica" }], "text": "copies agree once writes stop" }
+          { "label": "Strong", "tint": "accent", "items": [{ "icon": "database", "label": "database" }], "text": "acts like one copy: reads see the latest write" },
+          { "label": "Eventual", "tint": "accent", "items": [{ "icon": "replica", "label": "replica" }, { "icon": "replica", "label": "replica" }], "text": "copies agree once writes stop" }
         ]
       }
     },

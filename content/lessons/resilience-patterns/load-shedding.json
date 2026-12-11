@@ -41,7 +41,7 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Accept everything", "tint": "wrong", "items": [{ "icon": "inbox" }], "text": "everyone waits, most time out" },
+          { "label": "Accept everything", "tint": "wrong", "items": [{ "icon": "inbox", "label": "inbox" }], "text": "everyone waits, most time out" },
           { "label": "Shed early", "tint": "right", "items": [{ "icon": "filter" }], "text": "some refused, rest fast" }
         ]
       }
@@ -99,7 +99,7 @@
         "template": "code",
         "title": "admission",
         "language": "python",
-        "code": "def handle(req):\n    waited = now() - req.enqueued_at\n    if waited > req.deadline_remaining:\n        return reject(503)   # caller already gone\n    return process(req)"
+        "code": "def handle(req):\n    waited = now() - req.enqueued_at\n    if waited > req.deadline_remaining:\n        return reject(503)  # caller gone\n    return process(req)"
       }
     },
     {

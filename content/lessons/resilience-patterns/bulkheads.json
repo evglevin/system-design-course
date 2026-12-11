@@ -13,7 +13,7 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "One big hull", "tint": "wrong", "items": [{ "icon": "box" }], "text": "one leak sinks it" },
+          { "label": "One big hull", "tint": "wrong", "items": [{ "icon": "box", "label": "box" }], "text": "one leak sinks it" },
           { "label": "Compartments", "tint": "right", "items": [{ "icon": "columns-3" }], "text": "one leak stays put" }
         ]
       }
@@ -179,7 +179,7 @@
         "template": "code",
         "title": "recs bulkhead",
         "language": "python",
-        "code": "recs_slots = Semaphore(20)\n\ndef recommendations(cart):\n    if not recs_slots.acquire(blocking=False):\n        return POPULAR_DISHES       # full: fall back now\n    try:\n        return recs.get(cart, timeout=0.3)\n    finally:\n        recs_slots.release()"
+        "code": "recs_slots = Semaphore(20)\n\ndef recommendations(cart):\n    if not recs_slots.acquire(blocking=False):\n        return POPULAR_DISHES  # full\n    try:\n        return recs.get(cart, timeout=0.3)\n    finally:\n        recs_slots.release()"
       }
     },
     {

@@ -91,8 +91,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "One copy", "tint": "warn", "items": [{ "icon": "server" }], "text": "99%: 3.65 days down a year" },
-          { "label": "Two copies", "tint": "right", "items": [{ "icon": "server" }, { "icon": "server" }], "text": "99.99%: 53 min a year" }
+          { "label": "One copy", "tint": "warn", "items": [{ "icon": "server", "label": "server" }], "text": "99%: 3.65 days down a year" },
+          { "label": "Two copies", "tint": "right", "items": [{ "icon": "server", "label": "server" }, { "icon": "server", "label": "server" }], "text": "99.99%: 53 min a year" }
         ]
       }
     },

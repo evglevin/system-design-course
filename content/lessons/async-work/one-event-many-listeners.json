@@ -35,8 +35,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Queue", "tint": "accent", "items": [{ "icon": "queue" }, { "icon": "worker", "label": "one" }], "text": "share the work" },
-          { "label": "Topic", "tint": "accent", "items": [{ "icon": "topic" }, { "icon": "users", "label": "all" }], "text": "share the news" }
+          { "label": "Queue", "tint": "accent", "items": [{ "icon": "queue", "label": "queue" }, { "icon": "worker", "label": "one" }], "text": "share the work" },
+          { "label": "Topic", "tint": "accent", "items": [{ "icon": "topic", "label": "topic" }, { "icon": "users", "label": "all" }], "text": "share the news" }
         ]
       }
     },
@@ -223,7 +223,7 @@
         "template": "split",
         "panels": [
           { "label": "Classic queue", "tint": "ink", "items": [{ "icon": "trash" }], "text": "deleted once acked" },
-          { "label": "Event log", "tint": "accent", "items": [{ "icon": "log" }], "text": "kept for days; replayable" }
+          { "label": "Event log", "tint": "accent", "items": [{ "icon": "log", "label": "log" }], "text": "kept for days; replayable" }
         ]
       }
     },

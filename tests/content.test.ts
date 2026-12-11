@@ -73,6 +73,14 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
     for (const s of file.screens) {
       for (const icon of icons(s))
         expect(isIconKey(icon), `${s.id}: unknown icon ${icon}`).toBe(true)
+      if (s.type === 'concept' && s.visual?.template === 'code') {
+        // 48 monospace characters fit a 375px-wide phone at the 11px minimum size.
+        for (const line of s.visual.code.split('\n'))
+          expect(
+            line.length,
+            `${s.id}: code line too long for phones: ${line}`,
+          ).toBeLessThanOrEqual(48)
+      }
     }
     const words = file.overview.join(' ').split(/\s+/).length
     expect(words, 'overview should be ~200-300 words').toBeGreaterThanOrEqual(150)

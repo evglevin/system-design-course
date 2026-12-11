@@ -105,7 +105,7 @@
         "template": "split",
         "panels": [
           { "label": "Scale up", "tint": "accent", "items": [{ "icon": "server", "label": "bigger" }], "text": "more CPU and RAM, same design" },
-          { "label": "Scale out", "tint": "accent", "items": [{ "icon": "server" }, { "icon": "server" }, { "icon": "server" }], "text": "more servers, new design" }
+          { "label": "Scale out", "tint": "accent", "items": [{ "icon": "server", "label": "server" }, { "icon": "server", "label": "server" }, { "icon": "server", "label": "server" }], "text": "more servers, new design" }
         ]
       }
     },

@@ -132,7 +132,7 @@
         "template": "split",
         "panels": [
           { "label": "Purge", "tint": "warn", "items": [{ "icon": "trash" }], "text": "ask every edge to drop app.js" },
-          { "label": "Versioned name", "tint": "right", "items": [{ "icon": "file" }], "text": "app.3f9c2a.js is a new URL" }
+          { "label": "Versioned name", "tint": "right", "items": [{ "icon": "file", "label": "file" }], "text": "app.3f9c2a.js is a new URL" }
         ]
       }
     },

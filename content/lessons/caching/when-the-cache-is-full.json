@@ -67,8 +67,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "LRU asks", "tint": "accent", "items": [{ "icon": "clock" }], "text": "when was it last read?" },
-          { "label": "LFU asks", "tint": "accent", "items": [{ "icon": "metrics" }], "text": "how often is it read?" }
+          { "label": "LRU asks", "tint": "accent", "items": [{ "icon": "clock", "label": "clock" }], "text": "when was it last read?" },
+          { "label": "LFU asks", "tint": "accent", "items": [{ "icon": "metrics", "label": "metrics" }], "text": "how often is it read?" }
         ]
       }
     },
@@ -114,7 +114,7 @@
       "visual": {
         "template": "code",
         "title": "redis.conf",
-        "code": "maxmemory 4gb\nmaxmemory-policy allkeys-lru   # default is noeviction\n\n# other options include:\n# allkeys-lfu, volatile-lru, volatile-ttl"
+        "code": "maxmemory 4gb\nmaxmemory-policy allkeys-lru\n# default: noeviction\n\n# other options include:\n# allkeys-lfu, volatile-lru, volatile-ttl"
       }
     },
     {
@@ -147,8 +147,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Expiry", "tint": "warn", "items": [{ "icon": "expired" }], "text": "the item's TTL ran out" },
-          { "label": "Eviction", "tint": "wrong", "items": [{ "icon": "evicted" }], "text": "memory needed the space" }
+          { "label": "Expiry", "tint": "warn", "items": [{ "icon": "expired", "label": "expired" }], "text": "the item's TTL ran out" },
+          { "label": "Eviction", "tint": "wrong", "items": [{ "icon": "evicted", "label": "evicted" }], "text": "memory needed the space" }
         ]
       }
     },

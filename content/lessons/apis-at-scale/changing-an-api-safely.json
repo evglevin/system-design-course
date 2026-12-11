@@ -142,7 +142,7 @@
         "template": "code",
         "title": "response headers",
         "language": "http",
-        "code": "Deprecation: true\nSunset: Wed, 30 Sep 2026 00:00:00 GMT\nLink: <https://docs.dashbite.example/migrate-eta>; rel=\"deprecation\""
+        "code": "Deprecation: true\nSunset: Wed, 30 Sep 2026 00:00:00 GMT\nLink: <https://docs.dashbite.example/eta>;\n      rel=\"deprecation\""
       }
     },
     {

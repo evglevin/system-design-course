@@ -128,8 +128,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Copy A", "tint": "accent", "items": [{ "icon": "cart" }], "text": "pizza, cola (removed fries)" },
-          { "label": "Copy B", "tint": "accent", "items": [{ "icon": "cart" }], "text": "pizza, fries, cola" }
+          { "label": "Copy A", "tint": "accent", "items": [{ "icon": "cart", "label": "cart" }], "text": "pizza, cola (removed fries)" },
+          { "label": "Copy B", "tint": "accent", "items": [{ "icon": "cart", "label": "cart" }], "text": "pizza, fries, cola" }
         ]
       }
     },

@@ -72,8 +72,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "SSE", "tint": "accent", "items": [{ "icon": "server" }, { "icon": "phone" }], "text": "server → client, plain HTTP" },
-          { "label": "WebSocket", "tint": "accent", "items": [{ "icon": "socket" }], "text": "both directions" }
+          { "label": "SSE", "tint": "accent", "items": [{ "icon": "server", "label": "server" }, { "icon": "phone", "label": "phone" }], "text": "server → client, plain HTTP" },
+          { "label": "WebSocket", "tint": "accent", "items": [{ "icon": "socket", "label": "socket" }], "text": "both directions" }
         ]
       }
     },

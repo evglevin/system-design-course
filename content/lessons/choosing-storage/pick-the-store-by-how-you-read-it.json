@@ -132,7 +132,7 @@
         "template": "split",
         "panels": [
           { "label": "Document", "tint": "accent", "items": [{ "icon": "doc", "label": "menu" }], "text": "sections, items, options in one" },
-          { "label": "Relational", "tint": "accent", "items": [{ "icon": "database" }, { "icon": "database" }, { "icon": "database" }], "text": "3 tables, joined on read" }
+          { "label": "Relational", "tint": "accent", "items": [{ "icon": "database", "label": "database" }, { "icon": "database", "label": "database" }, { "icon": "database", "label": "database" }], "text": "3 tables, joined on read" }
         ]
       }
     },

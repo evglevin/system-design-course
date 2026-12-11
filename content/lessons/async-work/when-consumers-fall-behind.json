@@ -145,7 +145,7 @@
         "template": "code",
         "title": "push consumer",
         "language": "python",
-        "code": "def handle(msg):\n    if now() - msg.created_at > timedelta(minutes=3):\n        metrics.incr(\"push.dropped_stale\")\n        return  # ack and skip\n    send_push(msg)"
+        "code": "def handle(msg):\n    age = now() - msg.created_at\n    if age > timedelta(minutes=3):\n        metrics.incr(\"push.dropped_stale\")\n        return  # ack and skip\n    send_push(msg)"
       }
     },
     {

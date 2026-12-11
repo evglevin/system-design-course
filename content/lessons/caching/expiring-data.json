@@ -146,7 +146,7 @@
         "template": "code",
         "title": "TTL with jitter",
         "language": "python",
-        "code": "base = 600                        # 10 minutes\nttl = base + random.randint(0, 120)  # up to +2 min\ncache.set(key, menu, ttl=ttl)"
+        "code": "base = 600  # 10 minutes\njitter = random.randint(0, 120)  # +2 min\ncache.set(key, menu, ttl=base + jitter)"
       }
     },
     {

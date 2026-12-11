@@ -51,7 +51,7 @@
         "template": "code",
         "title": "place order",
         "language": "http",
-        "code": "POST /orders\nIdempotency-Key: 5d1c9e2a-0b7f-4c1e-9a55-3f8e2c71d0aa\n\n{ \"restaurant_id\": 42, \"items\": [...] }"
+        "code": "POST /orders\nIdempotency-Key: 5d1c9e2a-0b7f-4c1e-9a55\n\n{ \"restaurant_id\": 42, \"items\": [...] }"
       }
     },
     {
@@ -147,7 +147,7 @@
         "template": "code",
         "title": "consumer",
         "language": "sql",
-        "code": "BEGIN;\nINSERT INTO processed (message_id) VALUES ('m-881')\n  ON CONFLICT DO NOTHING;  -- 0 rows? already done: skip\nUPDATE loyalty SET points = points + 50 WHERE ...;\nCOMMIT;"
+        "code": "BEGIN;\nINSERT INTO processed (message_id)\n  VALUES ('m-881')\n  ON CONFLICT DO NOTHING; -- 0 rows: skip\nUPDATE loyalty\n  SET points = points + 50 WHERE ...;\nCOMMIT;"
       }
     },
     {

@@ -90,8 +90,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Ack, then work", "tint": "warn", "items": [{ "icon": "check" }, { "icon": "worker" }], "text": "crash = lost: at-most-once" },
-          { "label": "Work, then ack", "tint": "accent", "items": [{ "icon": "worker" }, { "icon": "check" }], "text": "crash = redo: at-least-once" }
+          { "label": "Ack, then work", "tint": "warn", "items": [{ "icon": "check" }, { "icon": "worker", "label": "worker" }], "text": "crash = lost: at-most-once" },
+          { "label": "Work, then ack", "tint": "accent", "items": [{ "icon": "worker", "label": "worker" }, { "icon": "check" }], "text": "crash = redo: at-least-once" }
         ]
       }
     },

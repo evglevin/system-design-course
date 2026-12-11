@@ -162,7 +162,7 @@
         "template": "code",
         "title": "checkout.py",
         "language": "python",
-        "code": "recs_breaker = Breaker(fail_rate=0.5, min_calls=20,\n                       open_for=30, trials=5)\n\ndef recommendations(cart):\n    try:\n        return recs_breaker.call(recs.get, cart, timeout=0.3)\n    except (BreakerOpen, Timeout, Unavailable):\n        return POPULAR_DISHES   # fallback"
+        "code": "breaker = Breaker(fail_rate=0.5, min_calls=20,\n                  open_for=30, trials=5)\n\ndef recommendations(cart):\n    try:\n        return breaker.call(recs.get, cart,\n                            timeout=0.3)\n    except (BreakerOpen, Timeout, Unavailable):\n        return POPULAR_DISHES  # fallback"
       }
     },
     {
