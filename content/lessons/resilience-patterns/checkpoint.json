@@ -1,0 +1,294 @@
+{
+  "description": "Checkpoint for the Resilience patterns unit: availability, timeouts, circuit breakers, bulkheads, fallbacks, load shedding, and zones and regions.",
+  "overview": [
+    "This checkpoint covers the Resilience patterns unit in twenty questions. It starts with the basics of failure: what each extra nine of availability allows, how chained dependencies multiply downtime, and why a slow dependency is often worse than one that is plainly down. From there it moves to circuit breakers, their three states and which errors should count against them.",
+    "The middle section is about containing damage. You will size bulkheads with Little’s law, decide what happens when a pool is full, and choose fallbacks that keep Dashbite’s core ordering flow working when optional features fail, while making sure a fallback does not depend on the same broken part and that its use is measured.",
+    "The final questions cover overload and geography: shedding low-priority work early, dropping requests whose callers have given up, spreading capacity across zones so losing one is survivable, and the meaning of RPO and RTO in a regional failover. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "Roughly how much downtime does 99.9% availability allow in a 30-day month?",
+      "options": ["About 43 minutes", "About 4 minutes", "About 7 hours"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.1% of 43,200 minutes is about 43 minutes." },
+        "wrong": { "body": "0.1% of a month's 43,200 minutes is about 43 minutes." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Checkout needs three services in a chain, each 99.9% available. About how available is checkout?",
+      "options": ["About 99.7%", "99.9%", "99.99%"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.999³ ≈ 0.997. Every link in a chain adds its downtime." },
+        "wrong": { "body": "Multiply the chain: 0.999 × 0.999 × 0.999 ≈ 99.7%." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "A dependency that hangs for 30 seconds can hurt more than one that fails instantly.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Fast failures free resources at once; hangs tie up threads and connections." },
+        "wrong": { "title": "It is true", "body": "Slow calls hold resources while they wait. Fast failures release them immediately." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each circuit breaker state to its behaviour.",
+      "pairs": [
+        { "left": "Closed", "right": "Calls pass, failures counted" },
+        { "left": "Open", "right": "Calls fail fast" },
+        { "left": "Half-open", "right": "A few trial calls allowed" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Closed is normal, open protects, half-open tests recovery." },
+        "wrong": { "body": "Closed lets calls through, open fails fast, half-open lets a few trial calls test recovery." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Should it count as a failure for the breaker?",
+      "bins": [
+        { "icon": "breaker", "label": "counts" },
+        { "icon": "check", "label": "doesn't count" }
+      ],
+      "items": [
+        { "text": "Timeout", "bin": 0 },
+        { "text": "503 Service Unavailable", "bin": 0 },
+        { "text": "Connection refused", "bin": 0 },
+        { "text": "404 Not Found", "bin": 1 },
+        { "text": "400 Bad Request", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Count signs that the dependency is unhealthy, not the caller's own mistakes." },
+        "wrong": { "body": "Timeouts, 503s and refused connections show ill health. 404 and 400 are about the request." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "A breaker opened 30 seconds ago and its wait time is up. What happens next?",
+      "options": [
+        "It goes half-open and lets a few trial calls through",
+        "It closes and sends all traffic",
+        "It stays open until someone resets it"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Trial calls check recovery without flooding a service that may still be weak." },
+        "wrong": { "body": "After the wait, it goes half-open and tests with a few calls before closing." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Calls to the loyalty service arrive at 40 per second and take 0.5 s. About how many workers should its bulkhead have?",
+      "options": ["About 20, plus some headroom", "2", "400"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Little's law: 40 × 0.5 = 20 in flight. Add a little headroom." },
+        "wrong": { "body": "In flight = rate × latency = 40 × 0.5 = 20." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The recommendations bulkhead is full. What should a new recommendations call do?",
+      "options": [
+        "Fail at once and use the fallback",
+        "Borrow a worker from the payments pool",
+        "Wait in an unbounded queue"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Rejecting right away keeps the damage inside the bulkhead." },
+        "wrong": { "body": "Borrowing or queueing forever breaks the isolation. Reject fast and fall back." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "sort",
+      "prompt": "Must it work, or can it degrade?",
+      "bins": [
+        { "icon": "shield-check", "label": "must work" },
+        { "icon": "life-buoy", "label": "can degrade" }
+      ],
+      "items": [
+        { "text": "Charging the card", "bin": 0 },
+        { "text": "Saving the order", "bin": 0 },
+        { "text": "Dish photos", "bin": 1 },
+        { "text": "Personalized rows", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Money and orders must work; extras can shrink." },
+        "wrong": { "body": "Payment and saving the order are core. Photos and personalization can fall back." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Search is down. Its fallback queries the same search cluster with simpler filters. Will it help?",
+      "options": [
+        "No: it depends on the same failing cluster",
+        "Yes: simpler queries always work",
+        "Yes, if it retries more"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A fallback has to avoid the broken dependency, for example a cached list of nearby restaurants." },
+        "wrong": { "body": "Same cluster, same outage. Fall back to something independent." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Because fallbacks keep things working, there's no need to alert on how often they fire.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Fallbacks hide failures. Without alerts, a degraded feature can stay broken for days." },
+        "wrong": { "title": "It's false", "body": "Alert on fallback rates, or hidden failures go unnoticed." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Load is past capacity, and useful throughput is dropping. Why?",
+      "options": [
+        "Requests time out after the server already did the work",
+        "Servers slow down on purpose",
+        "The load balancer drops requests randomly"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Long queues push latency past client timeouts, so finished work is wasted." },
+        "wrong": { "body": "The server keeps working on requests whose callers have already given up." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Order these from first-to-shed to most protected.",
+      "items": [
+        "Analytics beacons",
+        "Recommendations",
+        "Menu browsing",
+        "Checkout"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Drop the least valuable traffic first; protect orders last." },
+        "wrong": { "body": "Analytics first, then recommendations, then browsing; checkout is protected longest." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A request has waited 8 s in the queue. Its caller times out at 3 s. What should the server do?",
+      "options": ["Drop it without processing", "Process it", "Retry it"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Nobody is waiting for that answer; spend the capacity on live requests." },
+        "wrong": { "body": "The caller gave up 5 s ago. Drop it." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "How should a service answer a request it sheds?",
+      "options": [
+        "Quickly, with 503 and Retry-After",
+        "Slowly, so clients back off",
+        "With 200 and empty data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Fast and honest, with a hint for when to retry." },
+        "wrong": { "body": "Reject fast with 503 and Retry-After. Slow or fake answers waste resources or mislead." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "true_false",
+      "statement": "Autoscaling makes load shedding unnecessary.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Scaling takes minutes and has limits; shedding covers the gap." },
+        "wrong": { "title": "It's false", "body": "New capacity arrives too slowly for a spike. Shedding protects you meanwhile." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "Peak needs 90 servers across 3 zones. How many per zone to survive losing one zone?",
+      "options": ["45", "30", "90"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Two remaining zones must carry 90 between them: 45 each." },
+        "wrong": { "body": "With a zone gone, two zones hold all 90, so 45 each." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "RPO", "right": "How much data you may lose" },
+        { "left": "RTO", "right": "How long you may be down" },
+        { "left": "Availability zone", "right": "Separate building in a region" },
+        { "left": "Active-active", "right": "Several regions serve traffic" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "These terms frame every disaster recovery plan." },
+        "wrong": { "body": "RPO is data loss, RTO is downtime, a zone is a separate building, active-active means several regions serve." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which make checkout resilient to a slow optional service?",
+      "options": [
+        { "text": "A short timeout with a fallback", "correct": true },
+        { "text": "A separate bulkhead for that service", "correct": true },
+        { "text": "A circuit breaker", "correct": true },
+        { "text": "More retries with a longer timeout", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Bound the wait, isolate the pool, fail fast when it's sick." },
+        "wrong": { "body": "Timeouts, bulkheads and breakers help. More retries and longer waits make it worse." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "choice",
+      "prompt": "Dashbite's regional failover has never been tested. What should the team assume?",
+      "options": [
+        "That it probably won't work until practised",
+        "That it works, because it's configured",
+        "That failover isn't needed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Run game days to find the gaps before a real outage does." },
+        "wrong": { "body": "Untested failover usually hides surprises. Practise it with game days." }
+      }
+    },
+    {
+      "id": "s21",
+      "type": "recap",
+      "title": "Resilience patterns, covered",
+      "points": [
+        "Expect failure: set timeouts, and count how dependencies multiply downtime.",
+        "Breakers fail fast; bulkheads keep one slow part from starving the rest.",
+        "Degrade gracefully with independent, monitored fallbacks.",
+        "Shed load early by priority; spread capacity across zones and practise failover."
+      ]
+    }
+  ]
+}

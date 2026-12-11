@@ -1,0 +1,293 @@
+{
+  "description": "Stop hammering a failing dependency with circuit breakers: closed, open and half-open states, thresholds, what counts as failure, and fallbacks.",
+  "overview": [
+    "When a dependency starts failing, the natural thing for callers to do is keep trying. Every call waits for a timeout, holds a thread, and adds load to a service that is already struggling. A circuit breaker, named after the electrical kind, notices the failures and stops sending calls for a while, so callers fail fast and the dependency gets room to recover.",
+    "In this lesson you will learn the three states of a breaker. Closed lets calls through and counts failures. Open rejects calls immediately. Half-open lets a few trial calls through to test whether the dependency has recovered. You will read a breaker's configuration, follow it through an outage on a timeline, and wrap a call with a breaker and a fallback.",
+    "You will also avoid the common mistakes. Not every error means a dependency is unhealthy: a 404 for a deleted restaurant is a perfectly good answer. One breaker shared between several dependencies lets a failing recommendations service block payments. And a breaker that quietly hides failures forever needs metrics and alerts on every state change."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The recommendations service is failing. Checkout keeps calling it, and every call waits for the full timeout.",
+      "visual": {
+        "template": "log",
+        "title": "checkout",
+        "lines": [
+          { "time": "19:30:01", "level": "warn", "text": "recs.get → timeout after 2.0 s" },
+          { "time": "19:30:01", "level": "warn", "text": "recs.get → timeout after 2.0 s" },
+          { "time": "19:30:02", "level": "warn", "text": "recs.get → timeout after 2.0 s" },
+          { "time": "19:30:02", "level": "error", "text": "4,812 calls to recs failed in the last minute" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A circuit breaker watches calls to a dependency. Too many failures, and it opens: calls fail instantly without being sent.",
+      "visual": {
+        "template": "states",
+        "current": "open",
+        "states": [
+          { "id": "closed", "label": "closed", "tint": "right" },
+          { "id": "open", "label": "open", "tint": "wrong" },
+          { "id": "half", "label": "half-open", "tint": "warn" }
+        ],
+        "transitions": [
+          { "from": "closed", "to": "open", "label": "too many failures" },
+          { "from": "open", "to": "half", "label": "after 30 s" },
+          { "from": "half", "to": "closed", "label": "trials succeed" },
+          { "from": "half", "to": "open", "label": "a trial fails" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each breaker state to its behaviour.",
+      "pairs": [
+        { "left": "Closed", "right": "Calls go through; failures counted" },
+        { "left": "Open", "right": "Calls fail instantly" },
+        { "left": "Half-open", "right": "A few trial calls allowed" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Closed is normal, open is protective, half-open is testing." },
+        "wrong": { "body": "Closed passes calls, open blocks them, half-open lets a few through to test." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "The breaker for recommendations is open. Checkout asks for recommendations. What happens?",
+      "options": [
+        "It fails immediately, and checkout uses a fallback",
+        "The call waits for the 2-second timeout",
+        "The call is queued until the breaker closes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "No network call is made. Checkout gets an instant error and shows something simpler." },
+        "wrong": { "body": "An open breaker short-circuits the call: instant failure, no waiting, no queue." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A breaker is tuned with a few numbers.",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Value"],
+        "rows": [
+          { "cells": ["Open when failure rate over", "50%"] },
+          { "cells": ["…measured over at least", "20 calls in 10 s"] },
+          { "cells": ["Stay open for", "30 s"] },
+          { "cells": ["Trial calls when half-open", "5"] }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "In the last 10 seconds there were only 6 calls, and 4 failed. With those settings, does the breaker open?",
+      "options": [
+        "No: fewer than 20 calls is too few to judge",
+        "Yes: 67% is over 50%",
+        "Yes: any failure opens it"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A minimum call count stops a couple of unlucky failures at quiet times from tripping the breaker." },
+        "wrong": { "body": "The rate only counts once there are at least 20 calls. Six calls is too small a sample." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put a breaker's journey through an outage in order.",
+      "items": [
+        "Closed: failures start climbing",
+        "Failure rate passes 50%: open",
+        "30 s pass: half-open",
+        "Trial calls succeed: closed again"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Detect, protect, test, recover." },
+        "wrong": { "body": "Closed until failures pass the threshold, open for the cool-down, half-open to test, then closed." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "While the breaker is open, the failing service gets no traffic from this caller, which gives it room to recover.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "That's half the point: callers fail fast, and the dependency isn't buried under retries." },
+        "wrong": { "title": "It is true", "body": "Open means no calls are sent. The struggling service gets a break." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "On a timeline: errors spike, the breaker opens, and checkout's latency drops back to normal while recommendations recover.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "recs error %", "tint": "wrong", "values": [1, 2, 60, 95, 90, 40, 2, 1] },
+          { "label": "checkout p99, ×100 ms", "tint": "accent", "values": [4, 4, 21, 5, 4, 4, 4, 4] }
+        ],
+        "x_labels": ["19:28", "19:29", "19:30", "19:31", "19:32", "19:33", "19:34", "19:35"],
+        "caption": "Breaker opened at 19:30:40, closed at 19:34."
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "Why is failing fast better than waiting for each timeout?",
+      "options": [
+        { "text": "Threads and connections are freed at once", "correct": true },
+        { "text": "Customers get the fallback quickly", "correct": true },
+        { "text": "The sick service gets less load", "correct": true },
+        { "text": "The failing service fixes itself faster than it otherwise would", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Fast failure protects the caller, the customer and the dependency. The fix itself still needs whoever owns it." },
+        "wrong": { "body": "Fast failure frees resources, speeds the fallback and reduces load. It doesn't repair the service by itself." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "In code, the breaker wraps the call, and the caller decides what to do when it's open.",
+      "visual": {
+        "template": "code",
+        "title": "checkout.py",
+        "language": "python",
+        "code": "recs_breaker = Breaker(fail_rate=0.5, min_calls=20,\n                       open_for=30, trials=5)\n\ndef recommendations(cart):\n    try:\n        return recs_breaker.call(recs.get, cart, timeout=0.3)\n    except (BreakerOpen, Timeout, Unavailable):\n        return POPULAR_DISHES   # fallback"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Should this count as a failure for the breaker?",
+      "bins": [
+        { "icon": "zap-off", "label": "count it" },
+        { "icon": "check", "label": "don't count" }
+      ],
+      "items": [
+        { "text": "Timeout", "bin": 0 },
+        { "text": "503 Service Unavailable", "bin": 0 },
+        { "text": "Connection refused", "bin": 0 },
+        { "text": "404: restaurant was deleted", "bin": 1 },
+        { "text": "400: invalid promo code", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Count signs that the dependency is unhealthy. A 404 or 400 is a healthy service giving a valid answer." },
+        "wrong": { "body": "Timeouts, 503s and refused connections mean trouble. 404s and 400s are normal answers from a healthy service." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A breaker keeps opening on the menu service during a promo, though menu-service is healthy. Logs show lots of 404s for expired promo links. What's wrong?",
+      "options": [
+        "The breaker counts 404s as failures",
+        "The menu service is secretly down",
+        "The threshold is too high"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Count only failures that signal ill health: timeouts, 5xx, connection errors." },
+        "wrong": { "body": "404s for expired links are valid answers. The breaker shouldn't count them." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Use one breaker per dependency, so trouble in one never blocks calls to another.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.08, "y": 0.5 },
+          { "id": "b1", "icon": "breaker", "label": "breaker", "x": 0.48, "y": 0.12, "tint": "wrong" },
+          { "id": "b2", "icon": "breaker", "label": "breaker", "x": 0.48, "y": 0.88, "tint": "right" },
+          { "id": "r", "icon": "trophy", "label": "recs", "x": 0.9, "y": 0.12, "muted": true },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.9, "y": 0.88 }
+        ],
+        "edges": [
+          { "from": "c", "to": "b1", "tint": "muted" },
+          { "from": "c", "to": "b2" },
+          { "from": "b1", "to": "r", "tint": "wrong", "style": "dashed" },
+          { "from": "b2", "to": "p", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Checkout uses one shared breaker for both recommendations and payments. Recommendations fail. What happens?",
+      "options": [
+        "The shared breaker opens and blocks payments too",
+        "Only recommendations are blocked",
+        "Nothing; breakers ignore optional services"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "An optional feature just took down payments. Give each dependency its own breaker." },
+        "wrong": { "body": "One breaker means one switch for both. Recommendations' failures would block payments." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Why does half-open allow only a few trial calls instead of all traffic?",
+      "options": [
+        "A barely recovered service could be knocked over again",
+        "Trial calls are free",
+        "To keep the breaker simple"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A small test is safe either way. If it passes, traffic resumes; if not, only a few calls were spent." },
+        "wrong": { "body": "Sending everything at once could overwhelm a fragile, just-recovered service. A few trials test it safely." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "multi",
+      "prompt": "Which are good circuit breaker practices?",
+      "options": [
+        { "text": "One breaker per dependency", "correct": true },
+        { "text": "Combine with timeouts and a fallback", "correct": true },
+        { "text": "Alert when a breaker opens", "correct": true },
+        { "text": "Let breakers hide failures without anyone noticing", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Isolated, paired with timeouts and fallbacks, and visible." },
+        "wrong": { "body": "Breakers should be per dependency, paired with timeouts and fallbacks, and loud when they open." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "concept",
+      "text": "The pattern went mainstream through open source.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "breaker",
+        "text": "Its Hystrix library, open-sourced in 2012, brought circuit breakers to many Java services. Hystrix entered maintenance mode in 2018 and its README points to Resilience4j."
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A breaker opens after too many failures, so calls fail fast.",
+        "Half-open sends a few trial calls before closing again.",
+        "Count only real health failures, not 404s or 400s.",
+        "Use one breaker per dependency, with a timeout, fallback and alerts."
+      ]
+    }
+  ]
+}

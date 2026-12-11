@@ -1,0 +1,246 @@
+{
+  "description": "Incident: a slow recommendations service exhausts checkout's shared thread pool. Diagnose it, stop it, and redesign so it can't happen again.",
+  "overview": [
+    "Friday at 19:12, Dashbite's checkout starts failing for most customers. Payments are healthy, the database is fine, and nothing was deployed to checkout. The only change anyone can find is that the recommendations service, which shows a small “add a drink?” row on the checkout page, has become very slow.",
+    "In this incident you will follow the trail from the alert through the logs and metrics to the cause: checkout calls recommendations synchronously, from the same thread pool it uses for everything else, with a 30-second timeout. You will use Little’s law to work out how many threads those slow calls tie up, and see why adding more threads would only delay the collapse rather than prevent it.",
+    "Then you will act as the on-call engineer. You will pick the fastest safe mitigation, separate what needs doing now from what can wait until Monday, and design the lasting fix: a separate bulkhead for recommendations, a circuit breaker, a short timeout with a fallback, and moving the optional row out of the checkout path altogether. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Friday, 19:12. Checkout is failing for most customers, and nothing has been deployed to it today.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev1",
+        "title": "Checkout error rate 78%",
+        "service": "checkout-service",
+        "time": "Fri 19:12",
+        "detail": "payments, menu and database all healthy"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The checkout logs tell a story.",
+      "visual": {
+        "template": "log",
+        "title": "checkout-service",
+        "lines": [
+          { "time": "19:05:10", "level": "warn", "text": "recommendations p99 latency 12 s" },
+          { "time": "19:08:40", "level": "warn", "text": "recommendations p99 latency 30 s (timeout)" },
+          { "time": "19:10:02", "level": "error", "text": "worker pool exhausted: 200/200 busy" },
+          { "time": "19:10:03", "level": "error", "text": "POST /checkout rejected: no free worker" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Recommendations are optional on the checkout page. Why is checkout itself failing?",
+      "options": [
+        "Slow recommendation calls hold every worker thread",
+        "Recommendations returned errors to customers",
+        "The payment provider is down"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Each slow call keeps a worker busy for up to 30 s. Soon no worker is free for anything, including payments." },
+        "wrong": { "body": "Payments are healthy. The workers are all stuck waiting on recommendations." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Every call checkout makes shares one pool of 200 workers. Recommendations has a 30-second timeout.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "caption": "200 workers", "x": 0.1, "y": 0.5, "tint": "wrong" },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.85, "y": 0.05 },
+          { "id": "m", "icon": "restaurant", "label": "menu", "x": 0.85, "y": 0.5 },
+          { "id": "r", "icon": "users", "label": "recommendations", "caption": "30 s", "x": 0.85, "y": 0.95, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "c", "to": "p" },
+          { "from": "c", "to": "m" },
+          { "from": "c", "to": "r", "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Busy workers climbed with recommendations latency until the pool was full.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "busy workers", "tint": "wrong", "values": [22, 25, 60, 140, 200, 200, 200] },
+          { "label": "pool size", "tint": "muted", "values": [200, 200, 200, 200, 200, 200, 200] }
+        ],
+        "x_labels": ["19:02", "19:04", "19:06", "19:08", "19:10", "19:12", "19:14"]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Checkout gets 50 requests a second, each waiting 30 s for recommendations. How many workers would those calls need?",
+      "options": ["1,500", "200", "80"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Little's law: 50 per second × 30 seconds = 1,500 calls in flight. The pool has 200." },
+        "wrong": { "body": "In flight = arrival rate × time each waits: 50 × 30 = 1,500." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Raising the pool from 200 to 400 workers would fix this.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "1,500 are needed, so 400 fills up too, just a few seconds later, while using more memory." },
+        "wrong": { "title": "It's false", "body": "The slow calls need 1,500 workers. A bigger shared pool only delays the moment it's full." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "You're on call. What's the fastest safe way to restore checkout?",
+      "options": [
+        "Turn off recommendations on checkout with its kill switch",
+        "Debug the recommendations service first",
+        "Restart the database"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Removing the optional call frees the workers in seconds. Debugging can happen after customers can pay." },
+        "wrong": { "body": "Restore checkout first. The kill switch stops the slow calls immediately; the database is healthy." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "With the switch off, workers free up as the stuck calls time out.",
+      "visual": {
+        "template": "log",
+        "title": "checkout-service",
+        "lines": [
+          { "time": "19:15:20", "level": "info", "text": "flag checkout.recommendations = off" },
+          { "time": "19:15:50", "level": "info", "text": "worker pool 96/200 busy" },
+          { "time": "19:16:10", "level": "info", "text": "worker pool 24/200 busy" },
+          { "time": "19:16:30", "level": "info", "text": "checkout error rate 0.2%" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Recommendations got slow after its 19:03 deploy. What should its team do now?",
+      "options": [
+        "Roll back the deploy, then investigate",
+        "Fix forward under pressure",
+        "Leave it until Monday with the switch off"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Rolling back restores a known-good version quickly. Find the bug calmly afterwards." },
+        "wrong": { "body": "A rollback is quick and safe. Fixing forward mid-incident is risky; waiting leaves the feature off." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Flip the kill switch", "bin": 0 },
+        { "text": "Roll back recommendations", "bin": 0 },
+        { "text": "Add a bulkhead for recommendations", "bin": 1 },
+        { "text": "Add a circuit breaker", "bin": 1 },
+        { "text": "Load the row asynchronously", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stop the bleeding with quick, reversible steps; make design changes carefully later." },
+        "wrong": { "body": "Switches and rollbacks are tonight's tools. Bulkheads, breakers and async loading are code changes for next week." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "build",
+      "prompt": "Protect checkout from a slow recommendations call.",
+      "slots": ["isolate it", "stop when failing", "bound each call"],
+      "tray": [
+        { "text": "Own pool of 20 workers" },
+        { "text": "Circuit breaker" },
+        { "text": "300 ms timeout + fallback" },
+        { "text": "Retry 3 times" },
+        { "text": "Raise timeout to 60 s" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "A bulkhead caps the damage, the breaker fails fast, and a short timeout with a fallback keeps checkout quick." },
+        "wrong": { "body": "Use a separate small pool, a circuit breaker and a short timeout. Retries and longer timeouts make it worse." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Recommendations don't need to block the checkout page at all. Where should they load?",
+      "options": [
+        "Separately, after the page renders, from the client",
+        "Inside the checkout request, before responding",
+        "Inside the payment call"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Taking the optional call out of the checkout path means its slowness can never block paying." },
+        "wrong": { "body": "Keep optional content out of the critical request. Load it separately so it can be slow or missing." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this incident?",
+      "options": [
+        { "text": "Optional calls shouldn't sit in the critical path", "correct": true },
+        { "text": "Timeouts should match how long the result is worth waiting for", "correct": true },
+        { "text": "Each dependency needs its own limits", "correct": true },
+        { "text": "Bigger shared pools prevent this", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Isolate, bound and move optional work aside. Bigger pools only delay the failure." },
+        "wrong": { "body": "Keep optional calls out of the critical path, use short timeouts and per-dependency limits. Bigger pools don't fix it." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "checkout failing for 11 min"] },
+          { "cells": ["Trigger", "slow recommendations deploy"] },
+          { "cells": ["Cause", "shared pool, 30 s timeout, sync call"] },
+          { "cells": ["Fixes", "bulkhead, breaker, 300 ms, async row"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "A slow optional call filled checkout's shared worker pool.",
+        "Little's law: 50/s × 30 s = 1,500 workers needed; bigger pools only delay it.",
+        "Mitigate with the kill switch and rollback; fix later.",
+        "Add a bulkhead, breaker and short timeout, and load optional rows separately."
+      ]
+    }
+  ]
+}

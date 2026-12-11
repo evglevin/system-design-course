@@ -1,0 +1,260 @@
+{
+  "description": "Design for failure: what “nines” of availability mean, how dependencies multiply downtime, when redundancy helps, timeouts, health checks and blast radius.",
+  "overview": [
+    "At Dashbite's scale something is always broken. A disk dies somewhere every week, deploys occasionally ship bugs, networks drop packets, and dependencies get slow at the worst possible moment. Resilience is not about preventing every failure; it is about making sure failures stay small and the app keeps doing its most important job while they happen.",
+    "This lesson builds the foundations for the unit. You will translate availability targets like 99.9% into minutes of downtime, see why a request that depends on five services in a row is less available than any one of them, and learn when a second copy really doubles your safety and when a shared cause takes both copies down together.",
+    "You will also meet the most dangerous failure mode, the dependency that is slow rather than down, and the first defence against it: a timeout on every call. Finally, you will separate liveness from readiness checks and practise limiting the blast radius of changes with staged rollouts, ideas the rest of the unit develops into circuit breakers, bulkheads, fallbacks and load shedding."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "At scale, something is always failing. The goal is to keep failures small, not to prevent all of them.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "disk", "label": "disk dies", "tint": "wrong" },
+          { "icon": "server-crash", "label": "server crash", "tint": "wrong" },
+          { "icon": "network", "label": "network blip", "tint": "warn" },
+          { "icon": "git-branch", "label": "bad deploy", "tint": "warn" },
+          { "icon": "hourglass", "label": "slow dependency", "tint": "warn" },
+          { "icon": "cloud", "label": "zone outage", "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Availability is often stated in “nines”. Each extra nine cuts allowed downtime by ten.",
+      "visual": {
+        "template": "table",
+        "columns": ["Availability", "Downtime per year"],
+        "rows": [
+          { "cells": ["99%", "3.65 days"] },
+          { "cells": ["99.9%", "8.8 hours"] },
+          { "cells": ["99.99%", "53 minutes"] },
+          { "cells": ["99.999%", "5 minutes"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Dashbite promises 99.9% availability. Roughly how much downtime does that allow in a 30-day month?",
+      "options": ["About 43 minutes", "About 4 minutes", "About 7 hours"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.1% of 43,200 minutes is 43.2 minutes." },
+        "wrong": { "body": "A 30-day month has 43,200 minutes. 0.1% of that is about 43 minutes." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Dependencies in a chain multiply. If checkout needs five services that are each 99.9% available, checkout is only about 99.5%.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 3.4,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.05, "y": 0.5 },
+          { "id": "a", "icon": "user", "label": "99.9%", "x": 0.25, "y": 0.5 },
+          { "id": "b", "icon": "restaurant", "label": "99.9%", "x": 0.43, "y": 0.5 },
+          { "id": "d", "icon": "order", "label": "99.9%", "x": 0.61, "y": 0.5 },
+          { "id": "e", "icon": "payment", "label": "99.9%", "x": 0.79, "y": 0.5 },
+          { "id": "f", "icon": "courier", "label": "99.9%", "x": 0.97, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "c", "to": "a", "tint": "muted" },
+          { "from": "a", "to": "b", "tint": "muted" },
+          { "from": "b", "to": "d", "tint": "muted" },
+          { "from": "d", "to": "e", "tint": "muted" },
+          { "from": "e", "to": "f", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A request needs three services in a row, each 99% available. About how available is the request?",
+      "options": ["About 97%", "99%", "About 99.97%"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.99 × 0.99 × 0.99 ≈ 0.97. Every hard dependency adds its downtime." },
+        "wrong": { "body": "All three must be up at once: 0.99³ ≈ 97%." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Redundancy works the other way. With two independent copies at 99%, both are down only 0.01% of the time.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "One copy", "tint": "warn", "items": [{ "icon": "server" }], "text": "99%: 3.65 days down a year" },
+          { "label": "Two copies", "tint": "right", "items": [{ "icon": "server" }, { "icon": "server" }], "text": "99.99%: 53 min a year" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "A second copy only adds much safety if the two copies fail independently.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "If one cause, like a shared power supply or the same bad deploy, can hit both, the maths no longer holds." },
+        "wrong": { "title": "It is true", "body": "The 0.01% figure assumes independence. A shared cause takes both copies down together." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Would these two copies fail independently, or together?",
+      "bins": [
+        { "icon": "split", "label": "independent" },
+        { "icon": "link", "label": "together" }
+      ],
+      "items": [
+        { "text": "Two servers on one power supply", "bin": 1 },
+        { "text": "Two servers in different zones", "bin": 0 },
+        { "text": "Every server running the same buggy deploy", "bin": 1 },
+        { "text": "Replicas in different buildings", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Shared power, shared code and shared config are correlated failures. Separate places fail separately." },
+        "wrong": { "body": "Anything the copies share, like power or a deploy, can fail them together. Different zones and buildings fail apart." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Slow is often worse than down. A dead service fails fast; a hung one holds threads and connections while callers wait.",
+      "visual": {
+        "template": "bars",
+        "unit": "checkout threads tied up",
+        "values": [
+          { "label": "dependency down", "value": 4, "tint": "warn" },
+          { "label": "dependency hung", "value": 200, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Which hurts checkout more: a dependency that returns errors instantly, or one that hangs for 30 seconds?",
+      "options": ["The one that hangs", "The one that errors", "They hurt the same"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Instant errors free resources immediately. Hanging calls pile up until checkout itself runs out of threads." },
+        "wrong": { "body": "An instant error costs microseconds. A 30-second hang holds a thread the whole time, and they pile up." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "So every network call needs a timeout, set from how long the answer is still useful, not left at a library default.",
+      "visual": {
+        "template": "code",
+        "title": "checkout.py",
+        "language": "python",
+        "code": "promo = promos.get(cart, timeout=0.3)\nquote = delivery.quote(addr, timeout=0.5)\ncharge = payments.charge(order, timeout=5.0)"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "This unit's patterns: match each to what it does.",
+      "pairs": [
+        { "left": "Timeout", "right": "Stop waiting after a limit" },
+        { "left": "Circuit breaker", "right": "Stop calling a failing service" },
+        { "left": "Bulkhead", "right": "Isolate resources per dependency" },
+        { "left": "Fallback", "right": "Serve something simpler instead" },
+        { "left": "Load shedding", "right": "Reject work to protect the rest" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each lesson in this unit takes one of these in depth." },
+        "wrong": { "body": "Timeouts stop waiting, breakers stop calling, bulkheads isolate, fallbacks substitute, shedding rejects." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Health checks come in two kinds. Liveness asks “should I be restarted?” Readiness asks “should I get traffic right now?”",
+      "visual": {
+        "template": "table",
+        "columns": ["Check", "Fails means"],
+        "rows": [
+          { "cells": ["Liveness", "process is stuck: restart it"] },
+          { "cells": ["Readiness", "can't serve now: route around it"] }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A menu-service instance is running fine, but its database connection pool is broken. What should its checks report?",
+      "options": [
+        "Not ready, but alive",
+        "Not alive: restart it",
+        "Ready and alive"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Stop sending it traffic while it can't serve, but don't restart a healthy process in a loop." },
+        "wrong": { "body": "The process is healthy, so liveness passes. It can't serve right now, so readiness fails." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which limit the blast radius of a bad change?",
+      "options": [
+        { "text": "Staged rollouts, starting small", "correct": true },
+        { "text": "Feature flags to switch features off", "correct": true },
+        { "text": "Splitting customers into independent cells", "correct": true },
+        { "text": "Deploying to every server at once", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Start small, keep an off switch, and keep failures inside one slice." },
+        "wrong": { "body": "Rolling out gradually, flags and cells limit the damage. All-at-once spreads it everywhere." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "Put a staged rollout in order.",
+      "items": [
+        "Deploy to one canary server",
+        "Compare its errors with the rest",
+        "Expand to 10%, then 50%",
+        "Go to 100% if metrics stay healthy"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Each step exposes a few more customers only after the last step looked healthy." },
+        "wrong": { "body": "Canary first, compare, widen in steps, and finish only when metrics stay good." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Reliability targets can also guide how fast to ship.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "gauge",
+        "text": "Its Site Reliability Engineering book describes error budgets: a 99.9% target leaves 0.1% of requests that may fail, and teams spend that budget on releases. When it runs out, launches slow down."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Each extra nine cuts allowed downtime tenfold; 99.9% is ~43 min a month.",
+        "Chained dependencies multiply downtime; independent copies multiply safety.",
+        "Slow dependencies are worse than dead ones: always set timeouts.",
+        "Readiness routes around trouble; staged rollouts limit blast radius."
+      ]
+    }
+  ]
+}

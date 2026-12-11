@@ -1,0 +1,276 @@
+{
+  "description": "Survive data center failures: availability zones and regions, N+1 capacity, active-passive vs active-active, RPO and RTO, and regional failover.",
+  "overview": [
+    "Cloud providers group their data centers into regions, such as Frankfurt or Ireland, and divide each region into availability zones: separate buildings with their own power, cooling and networking, close enough for fast links between them. Where Dashbite places its servers and data across zones and regions decides which failures it can ride out.",
+    "In this lesson you will match failures, from a single server crash to a whole region going dark, to the kind of redundancy that survives them. You will compare latencies within a zone, across zones and across regions, and see why synchronous replication is practical across zones but expensive across continents. You will also do the capacity arithmetic that teams often get wrong: running three zones at 90% leaves nothing to absorb the loss of one.",
+    "Going multi-region raises bigger questions. You will compare active-passive and active-active setups, define recovery point and recovery time objectives (RPO and RTO), walk through a regional failover, and weigh the real costs of running in two regions against the risks Dashbite actually faces."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A cloud region holds several availability zones: separate buildings with their own power and network, linked by fast connections.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a", "icon": "building", "label": "zone a", "x": 0.15, "y": 0.5 },
+          { "id": "b", "icon": "building", "label": "zone b", "x": 0.5, "y": 0.5 },
+          { "id": "c", "icon": "building", "label": "zone c", "x": 0.85, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "b", "both": true, "tint": "muted", "label": "~1 ms" },
+          { "from": "b", "to": "c", "both": true, "tint": "muted", "label": "~1 ms" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "match",
+      "prompt": "Match each failure to what lets you survive it.",
+      "pairs": [
+        { "left": "One server crashes", "right": "Several instances" },
+        { "left": "A data center loses power", "right": "Spread across zones" },
+        { "left": "A whole region goes down", "right": "A second region" },
+        { "left": "A bad deploy", "right": "Staged rollout and rollback" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each level of redundancy covers a bigger, rarer failure, at a higher cost." },
+        "wrong": { "body": "Instances cover servers, zones cover buildings, regions cover regions, rollouts cover bad code." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Distance sets the latency floor.",
+      "visual": {
+        "template": "table",
+        "columns": ["Between", "Round trip"],
+        "rows": [
+          { "cells": ["same zone", "< 0.5 ms"] },
+          { "cells": ["zones in a region", "~1–2 ms"] },
+          { "cells": ["Frankfurt ↔ Ireland", "~25 ms"] },
+          { "cells": ["Frankfurt ↔ Virginia", "~90 ms"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Should every write wait for a synchronous copy in another continent?",
+      "options": [
+        "Usually not: each write would gain ~90 ms",
+        "Yes: it's free",
+        "Yes: it makes writes faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Synchronous copies across zones cost a millisecond or two. Across continents, every write pays a full ocean round trip." },
+        "wrong": { "body": "Waiting for a far-away copy adds the round trip to every write. Across zones it's cheap; across continents it isn't." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The standard setup: spread servers and database replicas across three zones. The load balancer routes around a failed zone.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "lb", "icon": "lb", "label": "LB", "x": 0.5, "y": 0 },
+          { "id": "a", "icon": "server", "label": "zone a", "x": 0.12, "y": 0.55 },
+          { "id": "b", "icon": "server", "label": "zone b", "x": 0.5, "y": 0.55, "muted": true },
+          { "id": "c", "icon": "server", "label": "zone c", "x": 0.88, "y": 0.55 },
+          { "id": "da", "icon": "primary", "label": "primary", "x": 0.12, "y": 1 },
+          { "id": "dc", "icon": "replica", "label": "replica", "x": 0.88, "y": 1 }
+        ],
+        "edges": [
+          { "from": "lb", "to": "a", "tint": "right" },
+          { "from": "lb", "to": "b", "tint": "muted", "style": "dashed" },
+          { "from": "lb", "to": "c", "tint": "right" },
+          { "from": "da", "to": "dc", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Running three zones at 90% capacity each lets you lose a zone without trouble.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The two survivors would need 135% each. Redundancy only works if there's spare capacity to absorb the loss." },
+        "wrong": { "title": "It's false", "body": "The lost zone's load moves to the other two, pushing them to 135%. They'd be overloaded." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Peak load needs 60 servers. Spread over 3 zones, how many per zone so losing any one zone is fine?",
+      "options": ["30", "20", "60"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If one zone fails, the other two must carry 60 between them: 30 each, so 90 in total." },
+        "wrong": { "body": "With one zone gone, two zones must hold the full 60, so each needs 30." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Multi-region comes in two main shapes.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Active-passive", "tint": "accent", "items": [{ "icon": "region" }, { "icon": "region", "label": "standby" }], "text": "one serves, one waits" },
+          { "label": "Active-active", "tint": "accent", "items": [{ "icon": "region" }, { "icon": "region" }], "text": "both serve traffic" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Match each setup to its trade-off.",
+      "pairs": [
+        { "left": "Active-passive", "right": "Simpler; failover takes time" },
+        { "left": "Active-active", "right": "Fast failover; write conflicts" },
+        { "left": "Backups only", "right": "Cheapest; slow restore" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "More readiness, more cost and complexity." },
+        "wrong": { "body": "Passive standbys are simpler but slower to take over; active-active is fast but must handle conflicts; backups are cheap but slow." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Two numbers define a recovery goal: how much data you may lose (RPO) and how long you may be down (RTO).",
+      "visual": {
+        "template": "table",
+        "columns": ["Term", "Question", "Example"],
+        "rows": [
+          { "cells": ["RPO", "how much data lost?", "≤ 5 s of writes"] },
+          { "cells": ["RTO", "how long down?", "≤ 15 min"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Orders replicate asynchronously to a second region, usually about 5 seconds behind. The main region vanishes. What's the RPO?",
+      "options": ["About 5 seconds of orders", "Zero", "The whole day"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Whatever hadn't replicated yet is lost: roughly the replication lag." },
+        "wrong": { "body": "With async replication, the loss is about the lag at the moment of failure: ~5 s." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Survivable with multiple zones, or does it need another region?",
+      "bins": [
+        { "icon": "zone", "label": "multi-zone" },
+        { "icon": "region", "label": "multi-region" }
+      ],
+      "items": [
+        { "text": "One data center loses power", "bin": 0 },
+        { "text": "Cooling fails in one building", "bin": 0 },
+        { "text": "The provider's regional network breaks", "bin": 1 },
+        { "text": "A storm floods the whole metro area", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Zones cover single buildings. Region-wide events need a second region." },
+        "wrong": { "body": "One building's power or cooling: zones handle it. Region-wide network or disasters: another region." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put a regional failover in order.",
+      "items": [
+        "Detect the region is failing",
+        "Decide to fail over",
+        "Promote the standby region's database",
+        "Shift traffic to the standby region",
+        "Verify orders flow end to end"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Regional failover is a big, deliberate step, so most teams keep a human decision in it." },
+        "wrong": { "body": "Detect, decide, promote the data, move traffic, then verify." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "What are real costs of going multi-region?",
+      "options": [
+        { "text": "Paying for extra capacity", "correct": true },
+        { "text": "Replicating data and handling conflicts", "correct": true },
+        { "text": "More complex deploys and testing", "correct": true },
+        { "text": "Slower reads for nearby customers", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Money, data complexity and operational effort. Nearby reads can even get faster." },
+        "wrong": { "body": "Extra capacity, data replication and complexity are the costs. Reads near a region aren't slower." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Failover you never practise rarely works. Teams run game days: planned drills that fail a zone or region on purpose.",
+      "visual": {
+        "template": "steps",
+        "title": "Game day",
+        "in": { "icon": "calendar", "label": "scheduled" },
+        "out": { "icon": "check", "label": "lessons" },
+        "steps": ["Pick a failure", "Inject it", "Watch and recover", "Fix the gaps"]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Dashbite operates only in Portugal and Spain. What's a sensible setup?",
+      "options": [
+        "Three zones in one nearby region, with backups in a second region",
+        "Active-active in four continents",
+        "A single server in one zone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Multi-zone covers the common failures cheaply; off-region backups cover the rare disaster." },
+        "wrong": { "body": "Four continents is overkill for two countries, and one server is fragile. Multi-zone plus off-region backups fits." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Whole regions do have bad days.",
+      "visual": {
+        "template": "fact",
+        "company": "AWS",
+        "icon": "cloud",
+        "text": "On December 7, 2021, problems with internal network devices in its us-east-1 region disrupted many services for roughly seven hours, affecting customers across the internet."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "true_false",
+      "statement": "A regional failover that has never been tested should be assumed to work.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Untested failover usually hides surprises: missing capacity, stale config, forgotten dependencies." },
+        "wrong": { "title": "It's false", "body": "Assume it doesn't work until you've practised it." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Zones are separate buildings in a region; regions are far apart.",
+        "Spread across three zones with spare capacity to lose one.",
+        "Active-passive is simpler; active-active fails over faster but must handle conflicts.",
+        "Set RPO and RTO, and practise failover with game days."
+      ]
+    }
+  ]
+}

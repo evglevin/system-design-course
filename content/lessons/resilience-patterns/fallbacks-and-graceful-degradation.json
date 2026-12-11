@@ -1,0 +1,262 @@
+{
+  "description": "Keep the core of the app working when parts fail: fallbacks, stale data, kill switches, honest UI, and making sure fallbacks are tested and monitored.",
+  "overview": [
+    "When the recommendations service is down, Dashbite has two choices: show customers an error page, or show the checkout without the “you might also like” row. The second option is graceful degradation. The app gives up a non-essential feature, or serves something simpler, so that its essential job, taking orders, keeps working.",
+    "In this lesson you will decide which Dashbite features are critical and which can degrade, then match common failures to good fallbacks: a cached or slightly stale value, a sensible default, a simpler version of the feature, or work queued for later. You will also learn the rule that catches many teams out: a fallback that depends on the same broken thing is not a fallback.",
+    "Degradation has to be planned and practised. Kill switches let on-call turn off optional features under load, and honest interface messages tell customers what is missing. Because fallbacks hide failures by design, you will also measure how often they fire and alert on it, and test them regularly so they work on the day they are needed."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "When a non-essential part fails, the page can drop it and keep working. That's graceful degradation.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Brittle", "tint": "wrong", "items": [{ "icon": "x" }], "text": "recs down → checkout error" },
+          { "label": "Graceful", "tint": "right", "items": [{ "icon": "cart" }], "text": "recs down → row hidden" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Must it work, or can it degrade?",
+      "bins": [
+        { "icon": "shield-check", "label": "must work" },
+        { "icon": "life-buoy", "label": "can degrade" }
+      ],
+      "items": [
+        { "text": "Place the order", "bin": 0 },
+        { "text": "Show the cart total", "bin": 0 },
+        { "text": "“People also ordered”", "bin": 1 },
+        { "text": "Dish photos", "bin": 1 },
+        { "text": "Live courier map", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Taking an order correctly is the core. Everything else can shrink or disappear for a while." },
+        "wrong": { "body": "Orders and totals must be right. Recommendations, photos and the live map can fall back." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Fallbacks come in a few flavours.",
+      "visual": {
+        "template": "table",
+        "columns": ["Fallback", "Example"],
+        "rows": [
+          { "cells": ["Stale data", "last cached menu"] },
+          { "cells": ["Default", "popular dishes list"] },
+          { "cells": ["Simpler feature", "status text, no live map"] },
+          { "cells": ["Hide it", "no recommendations row"] },
+          { "cells": ["Do it later", "queue loyalty points"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each failure to a good fallback.",
+      "pairs": [
+        { "left": "Recommendations down", "right": "Show popular dishes" },
+        { "left": "Image CDN slow", "right": "Show placeholders" },
+        { "left": "Loyalty service down", "right": "Award points later" },
+        { "left": "Courier GPS feed down", "right": "Show status text only" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each fallback keeps the customer moving with something simpler." },
+        "wrong": { "body": "Default lists for recs, placeholders for images, queued work for loyalty, plain status for tracking." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "The ETA service is down. What should the order page show?",
+      "options": [
+        "A range like “30–40 min” from recent averages, marked as an estimate",
+        "An error page",
+        "The last ETA it ever computed, as if it were live"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A rough, honest estimate keeps the customer informed without pretending to be precise." },
+        "wrong": { "body": "Errors block the customer, and stale numbers presented as live mislead them. An honest range is better." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "During a menu-service outage, serving a menu cached 10 minutes ago beats an error page.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Menus rarely change in 10 minutes, and checkout re-checks prices anyway. Stale beats nothing." },
+        "wrong": { "title": "It is true", "body": "A slightly old menu lets customers keep ordering; checkout validates the final price." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A fallback must not depend on the thing that failed. If the menu fallback reads the same database, it fails too.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "m", "icon": "restaurant", "label": "menu-service", "x": 0.1, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "menu DB", "x": 0.85, "y": 0.12, "tint": "wrong" },
+          { "id": "cdn", "icon": "cdn", "label": "cached copy", "x": 0.85, "y": 0.88, "tint": "right" }
+        ],
+        "edges": [
+          { "from": "m", "to": "db", "tint": "wrong", "style": "dashed", "label": "primary" },
+          { "from": "m", "to": "cdn", "tint": "right", "label": "fallback" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The menu fallback runs a simpler query against the same menu database. The database is down. What happens?",
+      "options": [
+        "The fallback fails too",
+        "The simpler query still works",
+        "The database recovers faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Same dependency, same outage. Fall back to something independent, like a cached copy." },
+        "wrong": { "body": "A simpler query against a dead database is still a query against a dead database." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Kill switches let on-call turn optional features off instantly, without a deploy.",
+      "visual": {
+        "template": "code",
+        "title": "flags",
+        "language": "yaml",
+        "code": "checkout.recommendations: on\norders.history_search: on\nhome.personalized_rows: on\ntracking.live_map: on"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Friday peak, the main database is at 95% CPU and climbing. What's a quick, safe move?",
+      "options": [
+        "Turn off order-history search and personalized rows",
+        "Turn off checkout",
+        "Restart the database"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Shedding heavy optional features buys headroom for the core flow in seconds." },
+        "wrong": { "body": "Turning off checkout defeats the purpose, and a restart drops everything. Switch off optional, expensive features." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Be honest in the interface. Tell customers what's missing instead of quietly showing something wrong.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Honest", "tint": "right", "items": [{ "icon": "map-pin" }], "text": "“Live tracking paused. Est. 30–40 min”" },
+          { "label": "Misleading", "tint": "wrong", "items": [{ "icon": "map-pin" }], "text": "frozen courier dot, no warning" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Fallbacks hide failures by design. Count how often they fire, so a hidden problem still gets noticed.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "recs fallbacks / min", "tint": "warn", "values": [3, 2, 4, 3, 950, 1100, 1040] }],
+        "x_labels": ["14:00", "14:10", "14:20", "14:30", "14:40", "14:50", "15:00"]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Recommendations have quietly returned the fallback for three days, and nobody noticed. What was missing?",
+      "options": [
+        "An alert on the fallback rate",
+        "A bigger fallback list",
+        "A longer timeout"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Graceful degradation shouldn't mean silent degradation. Alert when fallbacks stay high." },
+        "wrong": { "body": "The fallback worked; nobody knew it was in use. Measure and alert on fallback rate." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "What makes a fallback trustworthy?",
+      "options": [
+        { "text": "It's tested regularly", "correct": true },
+        { "text": "Its use is measured and alerted on", "correct": true },
+        { "text": "It doesn't depend on the failing part", "correct": true },
+        { "text": "Customers never find out anything is wrong", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Tested, visible and independent. Being honest with customers is part of it too." },
+        "wrong": { "body": "Test it, measure it, keep it independent, and be honest in the interface." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put graceful degradation during an incident in order.",
+      "items": [
+        "Spot the overloaded or failing part",
+        "Switch off optional features that use it",
+        "Serve cached or simpler versions",
+        "Watch core metrics recover",
+        "Turn features back on one at a time"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Shrink to the core, stabilise, then grow back carefully." },
+        "wrong": { "body": "Find it, switch off what depends on it, serve simpler versions, confirm recovery, then restore gradually." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "The payment provider is down. What's an acceptable fallback?",
+      "options": [
+        "Switch to a second provider, or show a clear error",
+        "Mark orders as paid and charge later",
+        "Show a success screen anyway"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Some steps can't be faked. Use a real alternative or fail clearly; never pretend money moved." },
+        "wrong": { "body": "Pretending a payment succeeded creates unpaid orders and angry customers. Use a backup provider or fail honestly." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Fallbacks have been part of large streaming services for a long time.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "life-buoy",
+        "text": "A 2011 post on its tech blog described API fallbacks such as returning non-personalised lists when personalisation is unavailable, so members still see something to watch."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Keep the core working; let optional features shrink or disappear.",
+        "Fallbacks: stale data, defaults, simpler features, or work queued for later.",
+        "A fallback must not depend on what failed; some steps can't be faked.",
+        "Use kill switches, honest UI, and alerts on fallback rates."
+      ]
+    }
+  ]
+}

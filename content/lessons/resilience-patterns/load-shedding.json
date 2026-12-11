@@ -1,0 +1,273 @@
+{
+  "description": "Protect a service from overload by rejecting work early: goodput collapse, priorities, queue-time limits, adaptive concurrency and client cooperation.",
+  "overview": [
+    "Every service has a capacity, and on a busy enough Friday evening, demand will exceed it. What happens next decides whether Dashbite has a slow evening or an outage. A service that tries to accept everything ends up with long queues, requests that time out after the server has already done the work, and useful throughput, called goodput, that falls far below capacity.",
+    "Load shedding is the decision to refuse some work early and cheaply so the rest succeeds. In this lesson you will see why rejecting requests can mean more successful requests overall, decide which work to drop first by giving each kind of request a priority, and drop requests that have waited so long their caller has already given up.",
+    "You will also compare the signals services use to decide when to shed, from queue length and queue time to CPU and adaptive concurrency limits, and design the rejection itself: fast, cheap, clearly marked with `503` and `Retry-After`, and paired with clients that back off. Finally, you will see why autoscaling does not remove the need for shedding."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Push a service past its capacity and useful throughput, called goodput, doesn't level off. It collapses.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "offered load", "tint": "muted", "values": [40, 60, 80, 100, 120, 140, 160] },
+          { "label": "goodput", "tint": "wrong", "values": [40, 60, 80, 96, 70, 35, 12] }
+        ],
+        "x_labels": ["40%", "60%", "80%", "100%", "120%", "140%", "160%"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Why does goodput fall instead of staying at the maximum?",
+      "options": [
+        "Requests time out after the server has done work on them",
+        "Servers turn off when busy",
+        "Clients stop sending requests"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Queues grow, latency passes client timeouts, and the server keeps finishing answers nobody is waiting for." },
+        "wrong": { "body": "The server keeps working, but on requests whose callers have already timed out. That work is wasted." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Load shedding refuses some work early and cheaply, so the work that's accepted finishes in time.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Accept everything", "tint": "wrong", "items": [{ "icon": "inbox" }], "text": "everyone waits, most time out" },
+          { "label": "Shed early", "tint": "right", "items": [{ "icon": "filter" }], "text": "some refused, rest fast" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "Rejecting some requests quickly can mean more requests succeed overall.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "A fast rejection costs almost nothing; an accepted request that times out wastes a full request's work." },
+        "wrong": { "title": "It is true", "body": "Turning some away keeps queues short, so the accepted requests finish before their callers give up." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Not all requests are equal. Give each a priority and shed the least important first.",
+      "visual": {
+        "template": "table",
+        "columns": ["Priority", "Examples"],
+        "rows": [
+          { "cells": ["Critical", "checkout, payment callbacks"] },
+          { "cells": ["Important", "menu browsing, order status"] },
+          { "cells": ["Sheddable", "recommendations, prefetch, analytics"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "sort",
+      "prompt": "Shed it first, or protect it?",
+      "bins": [
+        { "icon": "filter", "label": "shed first" },
+        { "icon": "shield-check", "label": "protect" }
+      ],
+      "items": [
+        { "text": "Analytics beacons", "bin": 0 },
+        { "text": "Prefetching the next page", "bin": 0 },
+        { "text": "Place order", "bin": 1 },
+        { "text": "Payment provider callback", "bin": 1 },
+        { "text": "Recommendations", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Drop what nobody will miss for a few minutes; keep money and orders flowing." },
+        "wrong": { "body": "Analytics, prefetch and recommendations can wait. Orders and payment callbacks must get through." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Another signal: how long a request has waited. If it's queued longer than the caller will wait, drop it.",
+      "visual": {
+        "template": "code",
+        "title": "admission",
+        "language": "python",
+        "code": "def handle(req):\n    waited = now() - req.enqueued_at\n    if waited > req.deadline_remaining:\n        return reject(503)   # caller already gone\n    return process(req)"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A request sat in the queue for 9 seconds. Its client times out after 5. What should the server do?",
+      "options": ["Drop it without processing", "Process it anyway", "Move it to the front"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The client stopped waiting 4 seconds ago. Processing it only steals time from requests that can still succeed." },
+        "wrong": { "body": "Nobody is waiting for that answer. Drop it and spend the capacity on live requests." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Match each shedding signal to what it watches.",
+      "pairs": [
+        { "left": "Queue length", "right": "How many requests are waiting" },
+        { "left": "Queue time", "right": "How long the oldest has waited" },
+        { "left": "CPU threshold", "right": "How busy the server is" },
+        { "left": "Adaptive limit", "right": "Latency, to set max concurrency" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Queue time and adaptive limits track what clients feel most directly." },
+        "wrong": { "body": "Length counts waiters, time measures delay, CPU measures busyness, adaptive limits react to latency." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Adaptive concurrency limits adjust themselves: when latency rises, allow fewer requests in flight; when it falls, allow more.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "latency ms", "tint": "warn", "values": [80, 85, 160, 240, 150, 90, 85] },
+          { "label": "allowed in flight", "tint": "accent", "values": [200, 210, 160, 110, 130, 180, 205] }
+        ],
+        "x_labels": ["0", "1", "2", "3", "4", "5", "6 min"]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "How should a shed request be answered?",
+      "options": [
+        "A fast `503` with `Retry-After`",
+        "Hold it open until capacity frees up",
+        "A `200` with empty data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Cheap to send, honest, and it tells good clients when to try again." },
+        "wrong": { "body": "Holding it wastes resources and an empty 200 lies. Reject quickly with 503 and Retry-After." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "What makes load shedding effective?",
+      "options": [
+        { "text": "Rejecting is much cheaper than serving", "correct": true },
+        { "text": "Low-priority work goes first", "correct": true },
+        { "text": "Clients back off when shed", "correct": true },
+        { "text": "Shedding after most of the work is done", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Decide early, by priority, and get clients to cooperate." },
+        "wrong": { "body": "Shed early and cheaply, by priority, with clients that back off. Shedding late saves nothing." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put request admission in order.",
+      "items": [
+        "Request arrives",
+        "Classify its priority",
+        "Check current load for that priority",
+        "Admit, or reject fast with 503",
+        "Process within its deadline"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Classify and decide before doing any real work." },
+        "wrong": { "body": "Arrive, classify, check load, admit or reject, then process within the deadline." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Shed as close to the edge as possible, where rejecting costs the least. Services keep their own last line of defence.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 3,
+        "nodes": [
+          { "id": "c", "icon": "phone", "label": "clients", "x": 0.06, "y": 0.5 },
+          { "id": "g", "icon": "gateway", "label": "gateway", "x": 0.38, "y": 0.5, "tint": "warn" },
+          { "id": "s", "icon": "service", "label": "service", "x": 0.68, "y": 0.5, "tint": "warn" },
+          { "id": "d", "icon": "database", "label": "DB", "x": 0.95, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "c", "to": "g", "label": "shed by priority" },
+          { "from": "g", "to": "s", "label": "shed by queue" },
+          { "from": "s", "to": "d" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Friday 19:45, load is at 140% of capacity. Which goes first?",
+      "options": [
+        "Recommendations and prefetching",
+        "Checkout",
+        "Payment callbacks"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Drop the optional traffic so orders and payments stay fast." },
+        "wrong": { "body": "Protect orders and payments. Shed optional work like recommendations and prefetch first." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "true_false",
+      "statement": "With autoscaling, you don't need load shedding.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "New capacity takes minutes to arrive, and it has limits. Shedding protects you in the meantime." },
+        "wrong": { "title": "It's false", "body": "Autoscaling is slow compared to a spike and has a ceiling. Shedding covers the gap." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Clients can help by throttling themselves when they see many rejections.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "filter",
+        "text": "Its SRE book describes adaptive client-side throttling: each client tracks requests and accepts, and starts rejecting locally once requests exceed about twice the accepts."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "Why is client-side throttling useful when the server is already shedding?",
+      "options": [
+        "Rejected requests still cost the server something; clients can skip sending them",
+        "It makes the server faster",
+        "It replaces server-side shedding"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Even a cheap rejection uses network and CPU. Clients that hold back remove that cost too." },
+        "wrong": { "body": "Rejections aren't free. Clients throttling themselves cut that last bit of load; servers still shed too." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Past capacity, goodput collapses as requests time out after work is done.",
+        "Shed early and cheaply, lowest priority first.",
+        "Drop requests that waited longer than their caller will.",
+        "Reject with 503 and Retry-After; autoscaling doesn't replace shedding."
+      ]
+    }
+  ]
+}
