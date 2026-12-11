@@ -1,0 +1,232 @@
+{
+  "description": "Incident review: search keeps showing restaurants that closed hours ago. Trace it to a stalled change-data-capture connector and add freshness checks.",
+  "overview": [
+    "On a Thursday night, Dashbite's order rejection rate jumps. Customers are finding restaurants in search, building a full basket, and being told at checkout that the restaurant closed hours ago. Checkout is doing its job by refusing the order, but the customer experience is terrible and support is overwhelmed.",
+    "You will trace the problem from the rejected orders to the search index, then compare what the index says with the database, which turns out to be correct the whole time. The change stream that keeps search in sync has delivered nothing since a schema change at 17:40, and no alert fired because the connector process itself was still running.",
+    "In the postmortem you will decide how to limit the damage while the index catches up, how the connector recovers by resuming from its last saved position, and how to monitor what actually matters to customers: how fresh the derived data is, not merely whether a process is alive. It is a direct application of the source-of-truth and change-data-capture ideas from this unit."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Thursday, 20:05. Rejected orders are climbing fast.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Order rejection rate at 9% (normal 0.4%)",
+        "service": "order-service",
+        "time": "Thu 20:05",
+        "detail": "reason: restaurant_closed"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Every rejection has the same reason, and the restaurants have been closed for hours.",
+      "visual": {
+        "template": "log",
+        "title": "order-service",
+        "lines": [
+          { "time": "20:01", "level": "warn", "text": "reject order: restaurant 311 closed since 17:55" },
+          { "time": "20:02", "level": "warn", "text": "reject order: restaurant 88 closed since 18:30" },
+          { "time": "20:02", "level": "warn", "text": "reject order: restaurant 1204 closed since 19:00" },
+          { "time": "20:03", "level": "info", "text": "session source: search results (94%)" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Customers reach closed restaurants through search, and checkout rejects them. Where is the wrong data?",
+      "options": ["In the search index", "In the orders database", "In checkout"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Checkout reads the database and correctly sees “closed”. Search is showing an outdated copy." },
+        "wrong": { "body": "Checkout is right to reject: it reads the source of truth. Search is showing stale data." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Comparing a few restaurants confirms it: the database has the truth; the index is stuck in the afternoon.",
+      "visual": {
+        "template": "table",
+        "columns": ["Restaurant", "Database", "Search index"],
+        "rows": [
+          { "cells": ["311", "closed 17:55", "open"] },
+          { "cells": ["88", "closed 18:30", "open"] },
+          { "cells": ["1204", "closed 19:00", "open"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "wrong" },
+          { "row": 1, "tint": "wrong" },
+          { "row": 2, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The indexer's throughput tells the story: changes stopped flowing at 17:40.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "changes indexed / min", "tint": "wrong", "values": [420, 450, 0, 0, 0, 0, 0] }],
+        "x_labels": ["17:20", "17:30", "17:40", "18:00", "18:30", "19:00", "20:00"]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The CDC connector's log shows why: a new column was added to `restaurants`, and it couldn't parse the changed rows.",
+      "visual": {
+        "template": "log",
+        "title": "cdc-connector",
+        "lines": [
+          { "time": "17:39", "level": "info", "text": "migration: ALTER TABLE restaurants ADD delivery_radius" },
+          { "time": "17:40", "level": "error", "text": "task restaurants-0: unknown field 'delivery_radius'" },
+          { "time": "17:40", "level": "error", "text": "task restaurants-0 FAILED; worker still RUNNING" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "The database had the correct opening status the whole time.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Owners closed their restaurants normally. Only the derived copy stopped updating." },
+        "wrong": { "title": "It is true", "body": "The source of truth was fine; the pipeline feeding search had stalled." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Monitoring checked that the connector process was running. Why didn't that catch the problem?",
+      "options": [
+        "The process was up, but its task had failed and no data moved",
+        "The monitoring server was down",
+        "The connector was too fast to measure"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "“Alive” isn't “working”. What matters is whether changes reach the index." },
+        "wrong": { "body": "The worker process was up, so the check passed. The task inside it had failed, and nothing measured data flow." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "What should on-call do right now?",
+      "options": [
+        { "text": "Fix the schema handling and restart the connector task", "correct": true },
+        { "text": "Check open status against the database for search results", "correct": true },
+        { "text": "Delete the search index during the dinner rush", "correct": false },
+        { "text": "Turn off checkout's closed-restaurant check", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Restart the flow, and meanwhile filter results using the source of truth." },
+        "wrong": { "body": "Deleting the index kills search entirely; disabling the check sends orders to closed kitchens. Restart the connector and filter against the database." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "On restart, the connector resumes from the last log position it saved, replaying every change since 17:40, in order.",
+      "visual": {
+        "template": "steps",
+        "title": "Catching up",
+        "in": { "icon": "log", "label": "position @ 17:40" },
+        "out": { "icon": "search", "label": "index current" },
+        "steps": ["Read saved position", "Replay changes since", "Lag drops to seconds"]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Put the response in order.",
+      "items": [
+        "Link rejections to stale search results",
+        "Find the failed connector task",
+        "Filter results by DB open status",
+        "Restart the connector with the schema fix",
+        "Watch lag return to seconds"
+      ],
+      "check": {
+        "right": { "title": "Good call", "body": "Diagnose, find the break, shield customers, repair, confirm." },
+        "wrong": { "body": "Trace the symptom, find the stalled task, protect customers, fix and restart, then verify." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "A freshness check measures what customers feel: update a canary row every minute and alert if search doesn't show it soon.",
+      "visual": {
+        "template": "code",
+        "title": "freshness probe",
+        "language": "python",
+        "code": "every(60s):\n    db.update(\"canary\", ts=now())\n    seen = search.get(\"canary\").ts\n    gauge(\"search.freshness_s\", now() - seen)\n# alert if freshness_s > 120 for 5 min"
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Mitigation tonight, or lasting fix?",
+      "bins": [
+        { "icon": "fire", "label": "mitigation" },
+        { "icon": "shield-check", "label": "lasting fix" }
+      ],
+      "items": [
+        { "text": "Restart the connector task", "bin": 0 },
+        { "text": "Filter results by DB open status", "bin": 0 },
+        { "text": "Freshness probe with alerting", "bin": 1 },
+        { "text": "Test migrations against the CDC pipeline", "bin": 1 },
+        { "text": "Alert on failed connector tasks", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Tonight: get data flowing and protect customers. Later: catch it in minutes, or before deploy." },
+        "wrong": { "body": "Restarting and filtering are tonight. Freshness probes, migration tests and task alerts prevent a repeat." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Which metric would have caught this within minutes?",
+      "options": [
+        "Search freshness: age of the newest indexed change",
+        "Connector process CPU",
+        "Number of search queries"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Freshness jumped from seconds to hours at 17:40. That's the signal that matters." },
+        "wrong": { "body": "CPU and query counts looked normal. Freshness would have shown no new changes since 17:40." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "~4,800 rejected orders, 2 h 40 min"] },
+          { "cells": ["Cause", "CDC task failed on a new column"] },
+          { "cells": ["Detection gap", "only process liveness was monitored"] },
+          { "cells": ["Fixes", "freshness probe, task alerts, migration tests"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Postmortem",
+      "points": [
+        "Derived stores go stale silently when their change stream stops.",
+        "The source of truth was right all along; filter against it in a pinch.",
+        "CDC connectors resume from their saved position and catch up in order.",
+        "Monitor freshness of derived data, not just whether processes are up."
+      ]
+    }
+  ]
+}

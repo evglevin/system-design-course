@@ -1,0 +1,255 @@
+{
+  "description": "Use key-value stores well: designing keys, Redis data structures, atomic operations, partition and sort keys, and how durable each option really is.",
+  "overview": [
+    "A key-value store does one thing extremely well: given a key, it returns the value, usually in well under a millisecond. Dashbite uses one for sessions, shopping carts, rate-limit counters and the live “top restaurants” list. The trade-off is that the store knows almost nothing about what is inside the value, so you cannot ask it which carts contain sushi.",
+    "In this lesson you will design readable, collision-free keys, and learn the data structures that make Redis more than a plain dictionary: hashes, lists, sets and sorted sets, each with operations that run inside the server. You will see how atomic commands like `INCR` avoid the lost updates that a read-then-write sequence causes when two servers race.",
+    "Finally, you will compare in-memory stores with durable, replicated ones like DynamoDB, and learn how a partition key plus a sort key lets you fetch a customer's orders for a date range in a single efficient query. You will also look at what Redis persistence does and does not protect against, so you know when it is safe to treat it as the only copy."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A key-value store maps keys to values. You give it a key; it gives you the value back, fast.",
+      "visual": {
+        "template": "code",
+        "title": "redis-cli",
+        "code": "> SET session:9f2c \"customer=8812\" EX 3600\nOK\n> GET session:9f2c\n\"customer=8812\""
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Because it does so little per request, it's very fast, often well under a millisecond.",
+      "visual": {
+        "template": "bars",
+        "unit": "typical latency, ms",
+        "values": [
+          { "label": "KV get", "value": 0.4, "tint": "right" },
+          { "label": "SQL by index", "value": 3, "tint": "ink" },
+          { "label": "SQL report", "value": 900, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Good fit for a key-value store?",
+      "bins": [
+        { "icon": "key", "label": "good fit" },
+        { "icon": "x", "label": "poor fit" }
+      ],
+      "items": [
+        { "text": "Session by token", "bin": 0 },
+        { "text": "Cart by customer ID", "bin": 0 },
+        { "text": "Rate-limit counter per API key", "bin": 0 },
+        { "text": "Customers in Lisbon who ordered sushi", "bin": 1 },
+        { "text": "Revenue by month", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Known key in, value out: perfect. Searching by what's inside the values is not." },
+        "wrong": { "body": "Sessions, carts and counters are read by a known key. Searching and totals across values need a query engine." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "A plain key-value store can efficiently answer “which keys have a value containing sushi?”",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Values are opaque. Finding by content means scanning every key." },
+        "wrong": { "title": "It's false", "body": "The store only indexes keys. Searching values means reading all of them." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Keys are your only index, so design them. A common pattern: type, then ID, then detail, joined by colons.",
+      "visual": {
+        "template": "code",
+        "title": "key patterns",
+        "code": "session:{token}\ncart:{customer_id}\nratelimit:{api_key}:{minute}\nrestaurant:{id}:menu"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Which key should hold customer 8812's cart?",
+      "options": ["`cart:8812`", "`8812`", "`cart`"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Typed and unique. A bare `8812` could clash with any other kind of data for ID 8812." },
+        "wrong": { "body": "`cart` is shared by everyone and `8812` is ambiguous. `cart:8812` is unique and readable." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Redis values can be structures, with operations that run inside the server.",
+      "visual": {
+        "template": "table",
+        "columns": ["Type", "Good for"],
+        "rows": [
+          { "cells": ["string", "counters, blobs"] },
+          { "cells": ["hash", "object fields"] },
+          { "cells": ["list", "recent items, queues"] },
+          { "cells": ["set", "unique members"] },
+          { "cells": ["sorted set", "rankings by score"] }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "match",
+      "prompt": "Match each need to a Redis structure.",
+      "pairs": [
+        { "left": "Top restaurants by rating", "right": "Sorted set" },
+        { "left": "Orders-today counter", "right": "String with INCR" },
+        { "left": "Last 50 orders feed", "right": "List" },
+        { "left": "Unique visitors today", "right": "Set" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Rankings, counts, recent items and uniqueness each have a natural structure." },
+        "wrong": { "body": "Rankings: sorted set. Counters: INCR. Recent items: list. Uniqueness: set." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Ratings change all evening. How do you serve the live top 10 restaurants?",
+      "visual": {
+        "template": "code",
+        "title": "redis-cli",
+        "code": "ZADD top:lisbon 4.8 r:42 4.6 r:7 4.9 r:311\nZREVRANGE top:lisbon 0 9"
+      },
+      "options": [
+        "A sorted set updated with ZADD, read with ZREVRANGE",
+        "Sort all restaurants in the app on each request",
+        "A list, re-sorted every minute"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The sorted set keeps order as scores change, and fetching the top 10 is cheap." },
+        "wrong": { "body": "A sorted set keeps members ordered by score inside Redis. Fetching the top 10 is one fast command." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Read-then-write from two servers loses updates. Atomic commands like INCR do the change inside the store.",
+      "visual": {
+        "template": "log",
+        "title": "orders_today",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "server A: GET → 41" },
+          { "time": "t1", "level": "info", "text": "server B: GET → 41" },
+          { "time": "t2", "level": "info", "text": "server A: SET 42" },
+          { "time": "t2", "level": "warn", "text": "server B: SET 42  (one order lost)" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "How do you count orders correctly from many servers?",
+      "options": ["`INCR orders_today`", "GET, add 1 in code, SET", "Each server keeps its own count forever"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "INCR reads and writes in one atomic step, so concurrent increments never collide." },
+        "wrong": { "body": "GET-then-SET races between servers. INCR does the whole update atomically inside Redis." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Key-value stores differ in durability. Some live in memory; others are replicated and durable by design.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "In-memory", "tint": "warn", "items": [{ "icon": "memory", "label": "Redis" }], "text": "fastest; persistence optional" },
+          { "label": "Durable", "tint": "right", "items": [{ "icon": "shield", "label": "DynamoDB" }], "text": "replicated; built to keep data" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which are true about Redis persistence?",
+      "options": [
+        { "text": "Snapshots (RDB) can lose writes since the last one", "correct": true },
+        { "text": "The append-only file (AOF) logs every write", "correct": true },
+        { "text": "AOF's fsync setting trades speed for safety", "correct": true },
+        { "text": "Redis can never lose data", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Persistence narrows the loss window but depends on settings. Decide what you can afford to lose." },
+        "wrong": { "body": "Snapshots and AOF reduce loss, with trade-offs set by config. No setup is “never lose anything”." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Durable KV stores like DynamoDB add a sort key. Items sharing a partition key are stored in sort order, so ranges are cheap.",
+      "visual": {
+        "template": "table",
+        "columns": ["Partition key", "Sort key", "Value"],
+        "rows": [
+          { "cells": ["customer#8812", "order#2026-04-30", "{…}"] },
+          { "cells": ["customer#8812", "order#2026-05-02", "{…}"] },
+          { "cells": ["customer#8812", "order#2026-05-19", "{…}"] }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "With that design, how do you get customer 8812's May orders?",
+      "options": [
+        "Query the partition, sort key between May 1 and May 31",
+        "Scan the whole table and filter",
+        "Fetch every order by ID"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "One partition, one contiguous range. That's why sort keys exist." },
+        "wrong": { "body": "The orders are already stored together and sorted by date. Query that range in one partition." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Carts must survive restarts and grow to millions of customers across regions. What fits best?",
+      "options": [
+        "A durable, replicated key-value store",
+        "Redis with persistence turned off",
+        "A file on each app server"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Carts are keyed lookups that must not vanish. A durable, replicated KV store gives both." },
+        "wrong": { "body": "Losing carts on restart is unacceptable, and local files don't scale. Use a durable, replicated KV store." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Simple key-value access scales to extreme load.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "key",
+        "text": "It reported DynamoDB peaking at over 100 million requests per second during Prime Day 2023, serving Amazon's own retail systems."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Key-value stores are fast because they only look up keys.",
+        "Design keys as type:id:detail; you can't search inside values.",
+        "Redis structures and atomic commands avoid races and app-side work.",
+        "Partition plus sort keys make ranges cheap; check durability before trusting a store."
+      ]
+    }
+  ]
+}

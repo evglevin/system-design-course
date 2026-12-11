@@ -1,0 +1,240 @@
+{
+  "description": "Store and query time-series data: append-only metrics, range queries and aggregates, downsampling, retention, compression and label cardinality.",
+  "overview": [
+    "Some data is a stream of measurements over time: orders per minute, average delivery time per city, CPU usage on every server, a courier's location every few seconds. Time-series data like this is written constantly, almost never updated, and usually read as a range of time summarised into buckets. Those habits are different enough that dedicated time-series databases exist for it.",
+    "In this lesson you will learn the anatomy of a time series, a metric name plus labels plus timestamped values, and the kinds of queries dashboards run against it. You will see how downsampling keeps old data useful at a fraction of the size, how retention policies delete what you no longer need, and why consecutive points compress so well.",
+    "You will also meet the most common way to break a time-series system: cardinality. Every unique combination of labels creates a new series, so a label with millions of possible values, like an order ID, can multiply storage and memory beyond what the database can handle. Knowing which labels are safe is the difference between a fast dashboard and a 3 a.m. page."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Time-series data is a stream of measurements over time, like orders per minute across a day.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "orders / min", "tint": "accent", "values": [40, 25, 30, 180, 120, 90, 420, 310, 80] }],
+        "x_labels": ["06", "09", "12", "13", "15", "18", "20", "21", "23"]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Each series is a metric name plus labels. Each point is a timestamp and a value.",
+      "visual": {
+        "template": "code",
+        "title": "one series, three points",
+        "code": "delivery_minutes{city=\"lisbon\"}\n  19:00:00  31.2\n  19:00:10  31.8\n  19:00:20  32.5"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Is this time-series data?",
+      "bins": [
+        { "icon": "chart-line", "label": "time series" },
+        { "icon": "database", "label": "regular data" }
+      ],
+      "items": [
+        { "text": "Server CPU every 10 s", "bin": 0 },
+        { "text": "Courier GPS pings", "bin": 0 },
+        { "text": "A customer's profile", "bin": 1 },
+        { "text": "Orders per minute", "bin": 0 },
+        { "text": "A restaurant's menu", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Repeated measurements stamped with time are time series. Records you update in place are not." },
+        "wrong": { "body": "CPU, GPS and order rates are measurements over time. Profiles and menus are records edited in place." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Time-series workloads have strong habits, and time-series databases are built around them.",
+      "visual": {
+        "template": "grid",
+        "columns": 2,
+        "items": [
+          { "icon": "inbox", "label": "constant appends" },
+          { "icon": "ban", "label": "rare updates" },
+          { "icon": "clock", "label": "recent data is hot" },
+          { "icon": "metrics", "label": "ranges + aggregates" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Which query is typical for a time-series database?",
+      "options": [
+        "Average delivery time per city, 5-minute buckets, last 24 hours",
+        "Update customer 8812's phone number",
+        "Find restaurants matching “vegan”"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A time range, grouped into buckets, summarised. That's the bread and butter of dashboards." },
+        "wrong": { "body": "Time-series queries cover a time range and aggregate into buckets. Updates and text search belong elsewhere." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Old data needs less detail. Downsampling keeps summaries, like 1-minute or 1-hour averages, instead of every raw point.",
+      "visual": {
+        "template": "table",
+        "columns": ["Age", "Resolution", "Kept for"],
+        "rows": [
+          { "cells": ["0–7 days", "10 s raw", "7 days"] },
+          { "cells": ["7–30 days", "1 min", "30 days"] },
+          { "cells": ["older", "1 hour", "2 years"] }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why downsample a year-old delivery-time metric?",
+      "options": [
+        "Nobody needs 10-second detail from last year, and it saves huge storage",
+        "Old points become inaccurate",
+        "Time-series databases can't store old data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Hourly averages answer last year's questions at about 1/360th the size of 10 s raw data." },
+        "wrong": { "body": "The raw points are still correct. You just don't need that detail for old data, and summaries are far smaller." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "A retention policy automatically deletes data older than a set age.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Retention keeps storage bounded without manual clean-up jobs." },
+        "wrong": { "title": "It is true", "body": "That's exactly what retention is: data past its age limit is dropped automatically." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Neighbouring points are similar, so they compress well. Store the small change from the previous point, not the full value.",
+      "visual": {
+        "template": "code",
+        "title": "delta encoding",
+        "code": "timestamps: 1715194800, +10, +10, +10, +10\nvalues:     31.2, +0.6, +0.7, -0.1, +0.0"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Watch the labels. Every unique combination of label values is a separate series, each with its own memory and storage.",
+      "visual": {
+        "template": "bars",
+        "unit": "series count",
+        "values": [
+          { "label": "city (50)", "value": 50, "tint": "right" },
+          { "label": "city × status (250)", "value": 250, "tint": "right" },
+          { "label": "+ order_id", "value": 2000000, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A developer adds a `customer_id` label to the delivery-time metric. Dashbite has 2 million customers. What happens?",
+      "options": [
+        "Series explode into the millions and the database struggles",
+        "Dashboards get more detailed at no cost",
+        "Nothing; labels are free"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "High-cardinality labels create a series per value. Per-customer detail belongs in logs or an analytics store." },
+        "wrong": { "body": "Each customer ID makes a new series. Two million series can overwhelm a time-series database." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which make good metric labels?",
+      "options": [
+        { "text": "city (about 50 values)", "correct": true },
+        { "text": "HTTP status code", "correct": true },
+        { "text": "service name", "correct": true },
+        { "text": "order ID", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Good labels have a small, bounded set of values." },
+        "wrong": { "body": "Labels should have few possible values. Order IDs are unbounded." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put a data point's life in order.",
+      "items": [
+        "Written as a raw point",
+        "Shown on live dashboards",
+        "Rolled up into 1-hour averages",
+        "Deleted when retention ends"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Hot and detailed while fresh, summarised as it ages, then gone." },
+        "wrong": { "body": "Raw first, then live use, then downsampled, then removed at the end of retention." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each term to its meaning.",
+      "pairs": [
+        { "left": "Series", "right": "Metric + one set of labels" },
+        { "left": "Retention", "right": "How long data is kept" },
+        { "left": "Downsampling", "right": "Fewer, summarised points" },
+        { "left": "Cardinality", "right": "Number of distinct series" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The core vocabulary of time-series storage." },
+        "wrong": { "body": "A series is a metric plus labels, retention is how long it's kept, downsampling summarises, cardinality counts series." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Dashbite wants a live courier map plus 90 days of route history. What's the plan?",
+      "options": [
+        "A time-series store with 90-day retention",
+        "One relational row per courier, updated in place",
+        "Keep every ping forever in a key-value store"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Appends, recent-heavy reads and automatic expiry after 90 days: a time-series store's comfort zone." },
+        "wrong": { "body": "Updating in place loses history; keeping everything forever wastes storage. A time-series store with 90-day retention fits." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Compression is a big part of what makes these systems affordable.",
+      "visual": {
+        "template": "fact",
+        "company": "Facebook",
+        "icon": "chart-line",
+        "text": "Its 2015 Gorilla paper describes an in-memory time-series database that compressed data points to about 1.37 bytes each on average, using delta-of-delta timestamps and XOR-encoded values."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Time series: constant appends, read as ranges and aggregates.",
+        "Downsample old data and set retention to bound storage.",
+        "Similar neighbouring points compress extremely well.",
+        "Keep labels low-cardinality; never label by IDs."
+      ]
+    }
+  ]
+}

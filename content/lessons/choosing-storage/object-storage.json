@@ -1,0 +1,258 @@
+{
+  "description": "Store files in object storage: buckets and keys, metadata in the database, presigned uploads, whole-object writes, storage classes and CDNs.",
+  "overview": [
+    "Dish photos, PDF receipts, courier ID scans and data exports do not belong in database rows. They are large, they are read whole, and there are millions of them. Object storage services such as Amazon S3, Google Cloud Storage and Azure Blob Storage are built for exactly this: cheap, extremely durable storage for blobs of any size, addressed by a key and fetched over HTTP.",
+    "In this lesson you will learn how buckets and keys work and why “folders” are only a naming convention. You will split responsibilities the standard way: the file lives in object storage while the database keeps the key and the facts about it. And you will design uploads that go straight from the customer's phone to storage using short-lived presigned URLs, so your servers never stream large files.",
+    "You will also cover the trade-offs: objects are replaced whole rather than edited in place, storage classes trade retrieval speed for price, and lifecycle rules move old files to cheaper tiers automatically. Finally, you will put a CDN in front of public images so customers worldwide get them quickly."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Databases hold rows of facts. Object storage holds files, called objects, of any size, cheaply and durably.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Database", "tint": "accent", "items": [{ "icon": "database" }], "text": "small rows, rich queries" },
+          { "label": "Object storage", "tint": "accent", "items": [{ "icon": "bucket" }, { "icon": "image" }], "text": "big files, by key" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Object storage or database?",
+      "bins": [
+        { "icon": "bucket", "label": "object storage" },
+        { "icon": "database", "label": "database" }
+      ],
+      "items": [
+        { "text": "Dish photo", "bin": 0 },
+        { "text": "PDF receipt", "bin": 0 },
+        { "text": "Order total", "bin": 1 },
+        { "text": "Courier ID scan", "bin": 0 },
+        { "text": "Opening hours", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Files go to object storage; small facts you query go in the database." },
+        "wrong": { "body": "Photos, PDFs and scans are files. Totals and hours are small facts you filter and join." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Objects live in buckets and are named by keys. The namespace is flat; slashes in keys only look like folders.",
+      "visual": {
+        "template": "code",
+        "title": "bucket: dashbite-media",
+        "code": "restaurants/42/dishes/1187/original.jpg\nrestaurants/42/dishes/1187/w400.webp\nreceipts/2026/05/order-90211.pdf"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "In object storage, `restaurants/42/` is a real directory that must be created first.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It's just a key prefix. Tools show it as a folder, but you can write any key directly." },
+        "wrong": { "title": "It's false", "body": "Keys are flat strings. The slashes are a naming convention that tools display as folders." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The usual split: the file goes to object storage, and the database row keeps its key plus facts about it.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "App", "x": 0.1, "y": 0.5 },
+          { "id": "db", "icon": "database", "label": "dishes table", "x": 0.85, "y": 0.12 },
+          { "id": "s3", "icon": "bucket", "label": "bucket", "x": 0.85, "y": 0.88 }
+        ],
+        "edges": [
+          { "from": "app", "to": "db", "label": "photo_key, size" },
+          { "from": "app", "to": "s3", "label": "the image" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Where should “which photo belongs to dish 1187” be recorded?",
+      "options": [
+        "In the dish's database row, as the object key",
+        "Only in the object's file name",
+        "In a text file in the bucket"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The database is where you query and join. The key in the row points to the file." },
+        "wrong": { "body": "Relationships belong in the database, where you can query them. Store the object key on the dish row." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Uploads can skip your servers. The API hands out a short-lived presigned URL; the phone sends the file straight to storage.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "ph", "icon": "phone", "label": "Owner app", "x": 0.1, "y": 0.5 },
+          { "id": "api", "icon": "server", "label": "API", "x": 0.85, "y": 0.12 },
+          { "id": "s3", "icon": "bucket", "label": "bucket", "x": 0.85, "y": 0.88 }
+        ],
+        "edges": [
+          { "from": "ph", "to": "api", "both": true, "label": "1. get URL" },
+          { "from": "ph", "to": "s3", "tint": "right", "label": "2. PUT file" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "order",
+      "prompt": "Put a presigned upload in order.",
+      "items": [
+        "App asks the API for an upload URL",
+        "API signs a URL valid for 5 minutes",
+        "App uploads the file to that URL",
+        "App tells the API the upload is done",
+        "API saves the key on the dish"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Your servers only sign and record. The heavy bytes go straight to storage." },
+        "wrong": { "body": "Ask for a URL, get it signed, upload directly, confirm, then record the key." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why use presigned uploads instead of sending files through the API?",
+      "options": [
+        "API servers don't have to stream large files",
+        "Presigned URLs make files smaller",
+        "The API can't read files"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Big uploads tie up server memory and bandwidth. Storage services are built to absorb them." },
+        "wrong": { "body": "The file size is the same. The win is keeping heavy transfers off your API servers." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Objects are written whole. To change one, you upload a new version of the entire object.",
+      "visual": {
+        "template": "table",
+        "columns": ["Operation", "Supported"],
+        "rows": [
+          { "cells": ["Put whole object", "yes"] },
+          { "cells": ["Read whole or a byte range", "yes"] },
+          { "cells": ["Edit bytes in place", "no"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "One line in a 20 MB monthly report needs fixing. What happens?",
+      "options": [
+        "Upload a new 20 MB object",
+        "Patch just that line in place",
+        "Append a correction to the object"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Object storage replaces whole objects. Many teams also keep versions, so the old one stays available." },
+        "wrong": { "body": "There's no in-place editing. You write the whole object again." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Storage classes trade price for access speed. Lifecycle rules move objects to cheaper classes as they age.",
+      "visual": {
+        "template": "bars",
+        "unit": "relative storage cost",
+        "values": [
+          { "label": "standard", "value": 100, "tint": "ink" },
+          { "label": "infrequent", "value": 54, "tint": "accent" },
+          { "label": "archive", "value": 4, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Standard storage or archive?",
+      "bins": [
+        { "icon": "zap", "label": "standard" },
+        { "icon": "archive", "label": "archive" }
+      ],
+      "items": [
+        { "text": "Photos on live menus", "bin": 0 },
+        { "text": "7-year-old tax invoices", "bin": 1 },
+        { "text": "Receipts from this week", "bin": 0 },
+        { "text": "Courier scans from 2019", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Data read today stays fast. Data kept only for compliance can sit in cheap, slow archive storage." },
+        "wrong": { "body": "Anything customers see now stays standard. Old records kept for the rules go to archive." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "What is object storage good at?",
+      "options": [
+        { "text": "Very high durability", "correct": true },
+        { "text": "Low cost per gigabyte", "correct": true },
+        { "text": "Growing without capacity planning", "correct": true },
+        { "text": "Fast queries across object contents", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Durable, cheap and effectively bottomless. Querying contents is a job for a database or search index." },
+        "wrong": { "body": "It's durable, cheap and scales on its own. It doesn't query what's inside your files." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Durability is the headline feature.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon S3",
+        "icon": "bucket",
+        "text": "S3 is designed for 99.999999999% (eleven nines) durability of objects over a year, by storing data redundantly across multiple devices and facilities."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Dish photos are viewed by customers in many countries. How should they be served?",
+      "options": [
+        "Through a CDN in front of the bucket",
+        "Through the API servers",
+        "Straight from the bucket in one region only"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The CDN caches photos near customers; the bucket stays the origin." },
+        "wrong": { "body": "Use the caching unit's lesson: put a CDN in front, with the bucket as its origin." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Object storage keeps files by key in buckets; folders are just prefixes.",
+        "Store files in the bucket and their keys and facts in the database.",
+        "Presigned URLs let clients upload straight to storage.",
+        "Objects are replaced whole; storage classes and lifecycle rules cut cost."
+      ]
+    }
+  ]
+}

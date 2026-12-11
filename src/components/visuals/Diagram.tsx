@@ -209,7 +209,7 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
                 markerStart={e.both ? marker : undefined}
               />
               {e.tint === 'right' && <circle cx={s.x} cy={s.y} r={4} fill="var(--green)" />}
-              {e.label && (
+              {e.label && Math.hypot(t.x - s.x, t.y - s.y) >= e.label.length * 6.8 + 12 && (
                 <text
                   x={(s.x + t.x) / 2}
                   y={(s.y + t.y) / 2 - 7}

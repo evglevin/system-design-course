@@ -1,0 +1,310 @@
+{
+  "description": "Checkpoint for the choosing storage unit: matching data to stores, key-value design, time series, object storage, search indexes and keeping stores in sync.",
+  "overview": [
+    "This checkpoint covers the choosing storage unit in twenty questions. It starts with the core skill of the unit, picking a store from the way data is read and written, and then works through each family in turn: key-value stores and their data structures, time-series data and its labels, object storage and presigned uploads, and search indexes with their analysis, scoring and filters.",
+    "The last group of questions is about running several stores at once. You will separate sources of truth from derived copies, choose between dual writes and change data capture, add a new derived store without gaps, and pick the right metric to notice when a derived store has quietly gone stale. Several questions ask you to read a table, a chart or a log.",
+    "As in the other checkpoints, missed questions come back once before the end and nothing is locked. Your score on the final screen is simply a guide to which lessons are worth a second look before you move on to APIs at scale."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "match",
+      "prompt": "Match each question to the store that answers it best.",
+      "pairs": [
+        { "left": "Session for this token", "right": "Key-value" },
+        { "left": "Revenue by city with joins", "right": "Relational" },
+        { "left": "“vegan ramen” near me", "right": "Search index" },
+        { "left": "p95 delivery time, last week", "right": "Time-series" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The shape of the question picks the store." },
+        "wrong": { "body": "Lookups: key-value. Joins: relational. Text: search. Metrics over time: time-series." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "true_false",
+      "statement": "A relational database is a reasonable default until a specific access pattern outgrows it.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Specialise when the need is real." },
+        "wrong": { "title": "It is true", "body": "Relational covers most needs; add specialised stores when a pattern demands it." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A menu with sections and options is always read and saved as one unit. Natural fit?",
+      "options": ["A document or JSON column", "A time-series database", "Object storage"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Whole nested objects suit the document model." },
+        "wrong": { "body": "A nested object read whole fits a document store or JSON column." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Good key-value fit?",
+      "bins": [
+        { "icon": "key", "label": "good fit" },
+        { "icon": "x", "label": "poor fit" }
+      ],
+      "items": [
+        { "text": "Rate-limit counter per API key", "bin": 0 },
+        { "text": "Feature flags by name", "bin": 0 },
+        { "text": "All orders over $50 in Porto", "bin": 1 },
+        { "text": "Average basket size by month", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Known-key lookups fit; filtering by value doesn't." },
+        "wrong": { "body": "Counters and flags are read by key. Filters and averages need a query engine." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Two servers increment a Redis counter with GET then SET. What goes wrong?",
+      "options": [
+        "Concurrent updates get lost; use INCR",
+        "Redis rejects the second SET",
+        "Nothing; Redis is single-threaded"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Both read the same value and write the same result. INCR is atomic." },
+        "wrong": { "body": "Single-threaded commands don't make a GET-then-SET sequence atomic. Use INCR." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Which Redis structure suits a live leaderboard of restaurants by rating?",
+      "options": ["Sorted set", "List", "Plain string"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Sorted sets keep members ordered by score." },
+        "wrong": { "body": "Rankings by score are what sorted sets are for." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Partition key `customer#42`, sort key `order#<date>`. How do you fetch May's orders?",
+      "options": [
+        "Query the partition with a sort-key range",
+        "Scan the table",
+        "Fetch every order ID one by one"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One partition, one contiguous range." },
+        "wrong": { "body": "The orders are stored together, sorted by date. Query that range." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "Which are good labels for a delivery-time metric?",
+      "options": [
+        { "text": "city", "correct": true },
+        { "text": "vehicle type", "correct": true },
+        { "text": "order ID", "correct": false },
+        { "text": "customer email", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Few distinct values keep series counts low." },
+        "wrong": { "body": "City and vehicle type have few values. IDs and emails explode cardinality." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why downsample old metrics?",
+      "options": [
+        "Old data rarely needs full detail, and summaries are far smaller",
+        "Old points become wrong",
+        "Queries can't read old data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Hourly averages answer last year's questions at a fraction of the size." },
+        "wrong": { "body": "Old data is still correct; it just doesn't need 10-second detail." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Object storage or database?",
+      "bins": [
+        { "icon": "bucket", "label": "object storage" },
+        { "icon": "database", "label": "database" }
+      ],
+      "items": [
+        { "text": "Restaurant logo image", "bin": 0 },
+        { "text": "Delivery fee per zone", "bin": 1 },
+        { "text": "Monthly CSV export", "bin": 0 },
+        { "text": "Which logo belongs to which restaurant", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Files in the bucket; facts and relationships in the database." },
+        "wrong": { "body": "Images and exports are files. Fees and links between things are database facts." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Put a presigned upload in order.",
+      "items": [
+        "App requests an upload URL",
+        "API signs a short-lived URL",
+        "App uploads directly to storage",
+        "API records the object key"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Big bytes skip your servers." },
+        "wrong": { "body": "Request, sign, upload directly, then record the key." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "You can edit a few bytes in the middle of an S3 object in place.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Objects are replaced whole." },
+        "wrong": { "title": "It's false", "body": "Object storage writes whole objects; there's no in-place edit." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Inverted index: “thai” → 2, 5, 9; “curry” → 5, 9, 12. Which match “thai curry” with AND?",
+      "options": ["5 and 9", "2, 5, 9, 12", "12"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "AND is the intersection of the two lists." },
+        "wrong": { "body": "Both terms must match: the overlap is 5 and 9." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Filter or scored text?",
+      "bins": [
+        { "icon": "filter", "label": "filter" },
+        { "icon": "search", "label": "scored text" }
+      ],
+      "items": [
+        { "text": "Delivers to my address", "bin": 0 },
+        { "text": "Rating 4+", "bin": 0 },
+        { "text": "Best match for “bubble tea”", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Yes/no conditions filter; text decides the order." },
+        "wrong": { "body": "Delivery area and rating are yes/no filters. The text query is scored." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A customer searches “sushii”. What lets them find sushi?",
+      "options": ["Fuzzy matching", "Stop-word removal", "A longer TTL"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One extra letter is one edit away." },
+        "wrong": { "body": "Fuzzy matching tolerates small typos." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "sort",
+      "prompt": "Source of truth or derived?",
+      "bins": [
+        { "icon": "shield-check", "label": "source" },
+        { "icon": "copy", "label": "derived" }
+      ],
+      "items": [
+        { "text": "Payments table", "bin": 0 },
+        { "text": "Search index", "bin": 1 },
+        { "text": "Hourly revenue rollup", "bin": 1 },
+        { "text": "Original receipt PDFs", "bin": 0 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "If you can rebuild it, it's derived." },
+        "wrong": { "body": "Payments and original receipts can't be regenerated. Indexes and rollups can." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "The app updates Postgres, then the search index; the second write sometimes times out. Better design?",
+      "options": [
+        "Feed search from the database's change stream (CDC)",
+        "Write to search first",
+        "Retry the search write once"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "CDC captures every committed change in order and resumes after failures." },
+        "wrong": { "body": "Reordering or retrying still leaves gaps. Drive search from the change stream." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "order",
+      "prompt": "Add a new derived store without gaps.",
+      "items": [
+        "Take a snapshot",
+        "Load it into the new store",
+        "Apply changes from the snapshot's position",
+        "Verify, then switch reads"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Snapshot plus changes since equals the full picture." },
+        "wrong": { "body": "Snapshot, load, follow changes from that exact point, verify, switch." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "choice",
+      "prompt": "What best tells you a search index has quietly stopped updating?",
+      "options": [
+        "Freshness: age of the newest indexed change",
+        "The connector process is running",
+        "Search query volume"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Liveness can look fine while no data moves. Freshness measures what customers feel." },
+        "wrong": { "body": "A running process can still be stuck. Measure how fresh the indexed data is." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "multi",
+      "prompt": "Before adding a new data store, what should you check?",
+      "options": [
+        { "text": "Whether an existing store is good enough", "correct": true },
+        { "text": "Who will operate and back it up", "correct": true },
+        { "text": "How it stays in sync with the source", "correct": true },
+        { "text": "Whether it's the newest option", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Need, ownership and sync. Novelty isn't a reason." },
+        "wrong": { "body": "Check need, ownership and sync; newness doesn't matter." }
+      }
+    },
+    {
+      "id": "s21",
+      "type": "recap",
+      "title": "Choosing storage, covered",
+      "points": [
+        "Pick each store by how its data is read and written.",
+        "Key-value for lookups, time-series for metrics, objects for files, search for text.",
+        "Keep one source of truth; feed derived stores with change data capture.",
+        "Watch freshness, and add stores only when they earn their running cost."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,249 @@
+{
+  "description": "Choose a database by the questions you'll ask of your data: relational, key-value, document, wide-column, time-series, search, object and graph stores.",
+  "overview": [
+    "There is no best database, only a best fit for a particular way of reading and writing data. Dashbite asks very different questions of its data: fetch a session by its token, total up last month's revenue by city, find restaurants matching “spicy noodles”, plot orders per minute. Each of those questions is easy for some stores and painful for others.",
+    "This lesson gives you a map of the main families of data stores and what each one is good at, from relational databases with joins and transactions to key-value stores, document stores, wide-column stores, time-series databases, search engines, object storage and graph databases. You will match stores to the questions they answer well and practise starting from access patterns instead of from a favourite tool.",
+    "You will also see why a relational database remains a sensible default for most new features, and when it stops being one. A real migration at Discord, whose message store outgrew its first database, shows what happens when a workload's shape and its store no longer match. The rest of this unit then looks at each kind of store in more depth."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite asks very different questions of its data. Each question has a different shape.",
+      "visual": {
+        "template": "table",
+        "columns": ["Question", "Shape"],
+        "rows": [
+          { "cells": ["Session for this token?", "lookup by key"] },
+          { "cells": ["Revenue by city, May?", "joins + totals"] },
+          { "cells": ["Restaurants for “spicy noodles”?", "full-text match"] },
+          { "cells": ["Orders per minute, last week?", "time range"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Data stores come in families. Each is built around one shape of question.",
+      "visual": {
+        "template": "grid",
+        "columns": 4,
+        "items": [
+          { "icon": "database", "label": "relational" },
+          { "icon": "key", "label": "key-value" },
+          { "icon": "doc", "label": "document" },
+          { "icon": "columns-3", "label": "wide-column" },
+          { "icon": "chart-line", "label": "time-series" },
+          { "icon": "search", "label": "search" },
+          { "icon": "bucket", "label": "object" },
+          { "icon": "network", "label": "graph" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each store to what it does best.",
+      "pairs": [
+        { "left": "Relational", "right": "Joins and transactions" },
+        { "left": "Key-value", "right": "Fast lookup by key" },
+        { "left": "Search engine", "right": "Ranked text matching" },
+        { "left": "Object storage", "right": "Large files, cheaply" },
+        { "left": "Time-series", "right": "Metrics over time" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each family makes one kind of question cheap." },
+        "wrong": { "body": "Relational: joins and transactions. Key-value: lookups. Search: text. Object: files. Time-series: metrics over time." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Placing an order updates the order, the payment and the restaurant's stock together, all or nothing. Which store fits?",
+      "options": ["Relational database", "Object storage", "Search engine"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Multi-row transactions with constraints are exactly what relational databases are built for." },
+        "wrong": { "body": "All-or-nothing changes across several tables need transactions: a relational database." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Simple lookup by key, or rich querying?",
+      "bins": [
+        { "icon": "key", "label": "by key" },
+        { "icon": "database", "label": "rich query" }
+      ],
+      "items": [
+        { "text": "Session by token", "bin": 0 },
+        { "text": "Cart by customer ID", "bin": 0 },
+        { "text": "Revenue by city and month", "bin": 1 },
+        { "text": "Feature flag by name", "bin": 0 },
+        { "text": "Customers who ordered 3+ times in May", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "If you always know the key, a key-value store is ideal. Filters, joins and totals need a query engine." },
+        "wrong": { "body": "Sessions, carts and flags are fetched by a known key. Reports and filtered lists need rich queries." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Start from the questions, not the tool. List the access patterns, then pick what serves the important ones.",
+      "visual": {
+        "template": "steps",
+        "title": "Choosing a store",
+        "in": { "icon": "list-ordered", "label": "access patterns" },
+        "out": { "icon": "database", "label": "store" },
+        "steps": ["List the reads and writes", "Note volume and latency", "Fit the hottest pattern"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put the decision process in order.",
+      "items": [
+        "List how the data will be read and written",
+        "Estimate volume and latency needs",
+        "Pick a store that serves the hottest pattern",
+        "Check durability and consistency needs"
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "Patterns, numbers, fit, then guarantees." },
+        "wrong": { "body": "Start with access patterns and their numbers, choose the fitting store, then confirm it's safe enough." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "A relational database is a sensible default for most new features.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "It handles a wide range of queries, has transactions, and your team already runs one. Specialise when a pattern outgrows it." },
+        "wrong": { "title": "It is true", "body": "Relational databases cover most needs well. Reach for a specialised store when a specific pattern demands it." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Document stores keep a whole nested object together. Relational databases split it into tables and join it back.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Document", "tint": "accent", "items": [{ "icon": "doc", "label": "menu" }], "text": "sections, items, options in one" },
+          { "label": "Relational", "tint": "accent", "items": [{ "icon": "database" }, { "icon": "database" }, { "icon": "database" }], "text": "3 tables, joined on read" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A menu has sections, items and options, and is always read and saved as a whole. What fits naturally?",
+      "options": [
+        "A document store, or a JSON column",
+        "A time-series database",
+        "A search engine as the only copy"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A self-contained nested object read as one unit is the document model's sweet spot." },
+        "wrong": { "body": "The menu is one nested object, always read whole. A document, or a JSON column in Postgres, fits it." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Wide-column stores like Cassandra spread huge write volumes across many nodes. You design tables around the exact queries you'll run.",
+      "visual": {
+        "template": "code",
+        "title": "courier_locations",
+        "language": "sql",
+        "code": "CREATE TABLE courier_locations (\n  courier_id  bigint,\n  ts          timestamp,\n  lat double, lng double,\n  PRIMARY KEY ((courier_id), ts)\n);"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Courier phones send 50,000 location pings a second, always read by courier and time range. Which store suits it?",
+      "options": [
+        "Wide-column or time-series",
+        "A single relational table on one server",
+        "Object storage"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Massive appends, read by one key over a time range: exactly what those stores are designed for." },
+        "wrong": { "body": "Huge write rates read by key and time call for a wide-column or time-series store." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which questions should drive the choice of a store?",
+      "options": [
+        { "text": "How will the data be read?", "correct": true },
+        { "text": "How many writes per second?", "correct": true },
+        { "text": "How fresh and consistent must reads be?", "correct": true },
+        { "text": "Which database is trending this year?", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Read patterns, write volume and consistency needs decide. Fashion doesn't." },
+        "wrong": { "body": "Reads, writes and consistency needs drive the choice. Popularity is not a requirement." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Workloads can outgrow their first store.",
+      "visual": {
+        "template": "fact",
+        "company": "Discord",
+        "icon": "database",
+        "text": "It moved its messages from MongoDB to Cassandra in 2017, and from Cassandra to ScyllaDB in 2023, as volume grew from millions to trillions of messages."
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Discord's 2017 post explains why MongoDB stopped fitting. What was the problem?",
+      "options": [
+        "Data and indexes no longer fit in RAM, so latency got unpredictable",
+        "MongoDB couldn't store text",
+        "Messages had to be joined across tables"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "As the data outgrew memory, reads hit disk and latency became erratic." },
+        "wrong": { "body": "It stored text fine and had no joins. Once data and indexes outgrew RAM, latency became unpredictable." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "So Dashbite will end up with several stores, each serving the job it's best at. The rest of this unit looks at each one.",
+      "visual": {
+        "template": "table",
+        "columns": ["Data", "Store"],
+        "rows": [
+          { "cells": ["orders, payments", "relational"] },
+          { "cells": ["sessions, carts", "key-value"] },
+          { "cells": ["delivery metrics", "time-series"] },
+          { "cells": ["dish photos", "object storage"] },
+          { "cells": ["restaurant search", "search index"] }
+        ]
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Pick a store by how the data is read and written.",
+        "Relational for joins and transactions; key-value for lookups by key.",
+        "Documents for whole nested objects; wide-column for huge keyed writes.",
+        "Relational is a good default; specialise when a pattern outgrows it."
+      ]
+    }
+  ]
+}

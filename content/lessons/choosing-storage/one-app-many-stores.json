@@ -1,0 +1,276 @@
+{
+  "description": "Run several data stores without losing track of the truth: sources of truth vs derived stores, change data capture, backfills, and the cost of each store.",
+  "overview": [
+    "By now Dashbite keeps orders in Postgres, sessions in a key-value store, photos in object storage, restaurants in a search index and delivery metrics in a time-series database. Using the right store for each job is called polyglot persistence, and it works well, but only if everyone knows which copy of each piece of data is the real one.",
+    "This lesson draws a firm line between sources of truth and derived stores. A derived store, such as a cache, a search index or a reporting warehouse, can always be rebuilt from its source. You will see why updating several stores from application code, known as dual writes, slowly lets them drift apart, and how change data capture, which reads the database's own log of changes, keeps every derived store in step.",
+    "You will also add a new derived store safely, by backfilling a snapshot and then following the change stream from exactly where the snapshot ended. And you will weigh the hidden costs of every extra store, from backups and upgrades to on-call knowledge, so that the next new database is a deliberate choice rather than an accident."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite now uses several stores, each for what it does best. That's called polyglot persistence.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "Dashbite", "x": 0.5, "y": 0.5 },
+          { "id": "pg", "icon": "database", "label": "Postgres", "x": 0.1, "y": 0.1 },
+          { "id": "kv", "icon": "key", "label": "KV store", "x": 0.9, "y": 0.1 },
+          { "id": "s3", "icon": "bucket", "label": "objects", "x": 0.1, "y": 0.9 },
+          { "id": "se", "icon": "search", "label": "search", "x": 0.9, "y": 0.9 },
+          { "id": "ts", "icon": "chart-line", "label": "metrics", "x": 0.5, "y": 1 }
+        ],
+        "edges": [
+          { "from": "app", "to": "pg", "tint": "muted" },
+          { "from": "app", "to": "kv", "tint": "muted" },
+          { "from": "app", "to": "s3", "tint": "muted" },
+          { "from": "app", "to": "se", "tint": "muted" },
+          { "from": "app", "to": "ts", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "match",
+      "prompt": "Match each kind of data to its store.",
+      "pairs": [
+        { "left": "Orders and payments", "right": "Postgres" },
+        { "left": "Sessions", "right": "Key-value store" },
+        { "left": "Dish photos", "right": "Object storage" },
+        { "left": "“Spicy noodles” queries", "right": "Search index" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Transactions, lookups, files and text search, each in its natural home." },
+        "wrong": { "body": "Orders need transactions, sessions need fast lookups, photos are files, text search needs an index." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "With many copies, decide which one is the truth. Everything else is derived from it and can be rebuilt.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Source of truth", "tint": "right", "items": [{ "icon": "database" }], "text": "the copy you trust" },
+          { "label": "Derived", "tint": "accent", "items": [{ "icon": "cache" }, { "icon": "search" }], "text": "rebuilt from the source" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Source of truth or derived?",
+      "bins": [
+        { "icon": "shield-check", "label": "source of truth" },
+        { "icon": "copy", "label": "derived" }
+      ],
+      "items": [
+        { "text": "Orders in Postgres", "bin": 0 },
+        { "text": "Restaurant search index", "bin": 1 },
+        { "text": "Menu cache", "bin": 1 },
+        { "text": "Original photos in the bucket", "bin": 0 },
+        { "text": "Daily revenue rollups", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "If losing it means losing information, it's a source. If you could regenerate it, it's derived." },
+        "wrong": { "body": "Orders and original photos can't be regenerated. Indexes, caches and rollups can." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "A derived store can be thrown away and rebuilt from the source of truth.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "That's the test. It also means you can fix a corrupted index by rebuilding it." },
+        "wrong": { "title": "It is true", "body": "Being rebuildable is what makes a store derived." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The tempting way to sync: the app writes to every store itself. Sooner or later one write fails and the stores drift apart.",
+      "visual": {
+        "template": "log",
+        "title": "restaurant-service",
+        "lines": [
+          { "time": "18:01", "level": "info", "text": "UPDATE restaurants SET name='Noodle Bar' id=42 → ok" },
+          { "time": "18:01", "level": "error", "text": "search.update(42) → timeout" },
+          { "time": "18:01", "level": "info", "text": "cache.delete(restaurant:42) → ok" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "After that log, what state are the stores in?",
+      "options": [
+        "Database and cache agree; search shows the old name",
+        "All three are rolled back",
+        "All three show the new name"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Nothing retries the failed search update, so search drifts until something else touches restaurant 42." },
+        "wrong": { "body": "Each write is independent. The database and cache changed; search kept the old name." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Change data capture (CDC) reads the database's own change log and streams every committed change to whoever needs it.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "db", "icon": "database", "label": "Postgres", "x": 0.06, "y": 0.5 },
+          { "id": "cdc", "icon": "log", "label": "CDC", "x": 0.3, "y": 0.5 },
+          { "id": "st", "icon": "topic", "label": "stream", "x": 0.55, "y": 0.5 },
+          { "id": "se", "icon": "search", "label": "search", "x": 0.94, "y": 0 },
+          { "id": "ca", "icon": "cache", "label": "cache", "x": 0.94, "y": 0.5 },
+          { "id": "wh", "icon": "archive", "label": "warehouse", "x": 0.94, "y": 1 }
+        ],
+        "edges": [
+          { "from": "db", "to": "cdc" },
+          { "from": "cdc", "to": "st" },
+          { "from": "st", "to": "se", "tint": "right" },
+          { "from": "st", "to": "ca", "tint": "right" },
+          { "from": "st", "to": "wh", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "Why is CDC more reliable than dual writes?",
+      "options": [
+        { "text": "Every committed change is captured, whoever made it", "correct": true },
+        { "text": "Consumers resume from their last position after a failure", "correct": true },
+        { "text": "Changes arrive in commit order", "correct": true },
+        { "text": "Derived stores update in the same transaction", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Complete, ordered and resumable. It's still asynchronous, so derived stores lag slightly." },
+        "wrong": { "body": "CDC captures all changes in order and resumes after failures, but it's asynchronous, not part of the transaction." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "wire",
+      "prompt": "Wire up CDC: the database feeds a change stream, which feeds both search and the warehouse.",
+      "nodes": [
+        { "id": "db", "icon": "database", "label": "database", "x": 0.1, "y": 0.5 },
+        { "id": "stream", "icon": "topic", "label": "stream", "x": 0.48, "y": 0.5 },
+        { "id": "search", "icon": "search", "label": "search", "x": 0.88, "y": 0.12 },
+        { "id": "warehouse", "icon": "archive", "label": "warehouse", "x": 0.88, "y": 0.88 }
+      ],
+      "answer": [
+        { "from": "db", "to": "stream" },
+        { "from": "stream", "to": "search" },
+        { "from": "stream", "to": "warehouse" }
+      ],
+      "check": {
+        "right": { "title": "Exactly", "body": "One stream of truth, many derived consumers." },
+        "wrong": { "body": "database → stream, then stream → search and stream → warehouse." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Add a new derived store safely. Put the steps in order.",
+      "items": [
+        "Take a consistent snapshot of the source",
+        "Load the snapshot into the new store",
+        "Apply changes from the snapshot's position on",
+        "Compare counts and samples with the source",
+        "Switch reads to the new store"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Snapshot plus the changes since it leaves no gap and no double-count. Verify before trusting it." },
+        "wrong": { "body": "Snapshot, load, follow changes from exactly that point, verify, then switch reads." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Every store has a running cost: backups, upgrades, monitoring, security and someone on call who understands it.",
+      "visual": {
+        "template": "bars",
+        "unit": "ops hours / month",
+        "values": [
+          { "label": "1 store", "value": 10, "tint": "ink" },
+          { "label": "3 stores", "value": 35, "tint": "warn" },
+          { "label": "6 stores", "value": 80, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A 6-person team wants a graph database for “restaurants your friends liked”, used by 2% of customers. What's wise?",
+      "options": [
+        "Build it on Postgres first; add a graph DB only if it proves needed",
+        "Adopt the graph database right away",
+        "Move all data into the graph database"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "A small feature rarely justifies a new store. Joins or recursive queries can serve it until the need is proven." },
+        "wrong": { "body": "A new store has lasting costs. Start with what you run, and add one only when it clearly earns its keep." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Before adding a new data store, what should you ask?",
+      "options": [
+        { "text": "Can an existing store do this well enough?", "correct": true },
+        { "text": "Who will operate it and be on call?", "correct": true },
+        { "text": "How will it stay in sync with the source?", "correct": true },
+        { "text": "Is it the newest option available?", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Need, ownership and sync come first. Novelty is not a requirement." },
+        "wrong": { "body": "Ask whether you need it, who runs it and how it stays in sync. Newness isn't a reason." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "CDC tooling is widely available.",
+      "visual": {
+        "template": "fact",
+        "company": "Debezium",
+        "icon": "log",
+        "text": "This open-source project, started at Red Hat, streams row-level changes from database logs such as the MySQL binlog and the Postgres write-ahead log into Kafka topics."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "The search index got corrupted. What's the clean recovery?",
+      "options": [
+        "Rebuild it from the database, then resume the change stream",
+        "Restore the database from the search index",
+        "Edit the broken documents by hand"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Derived stores are disposable. Rebuild from the source of truth and keep following changes." },
+        "wrong": { "body": "The database is the truth. Rebuild the index from it and keep consuming changes." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Use several stores, but name one source of truth for each kind of data.",
+        "Derived stores, like caches, indexes and rollups, can be rebuilt.",
+        "Dual writes drift; CDC streams every committed change in order.",
+        "Every store has a running cost; add one only when it earns it."
+      ]
+    }
+  ]
+}
