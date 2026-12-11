@@ -1,5 +1,5 @@
 /**
- * Brand mark: one service fanning out to two, the shape of most architecture diagrams.
+ * Brand mark: a three-node cluster with one leader (blue), the picture of a distributed system.
  * Keep in sync with public/favicon.svg (same 64×64 geometry).
  */
 export function LogoMark({ size = 32 }: { size?: number }) {
@@ -7,15 +7,15 @@ export function LogoMark({ size = 32 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
       <rect width="64" height="64" rx="16" fill="var(--ink)" />
       <path
-        d="M32 26v6M19 39v-7h26v7"
+        d="M32 18L16 44H48Z"
         fill="none"
         stroke="var(--bg)"
         strokeWidth="3.5"
         strokeLinejoin="round"
       />
-      <rect x="22" y="12" width="20" height="14" rx="4" fill="var(--blue)" />
-      <rect x="9" y="38" width="20" height="14" rx="4" fill="var(--bg)" />
-      <rect x="35" y="38" width="20" height="14" rx="4" fill="var(--bg)" />
+      <circle cx="32" cy="18" r="8" fill="var(--blue)" />
+      <circle cx="16" cy="44" r="8" fill="var(--bg)" />
+      <circle cx="48" cy="44" r="8" fill="var(--bg)" />
     </svg>
   )
 }
