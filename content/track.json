@@ -1,0 +1,113 @@
+{
+  "title": "System design",
+  "subtitle": "Learn the building blocks of large systems by keeping one fast-growing app alive: caches, replicas, queues, storage, APIs, resilience and distributed data.",
+  "company": "Dashbite",
+  "units": [
+    {
+      "slug": "caching",
+      "title": "Caching",
+      "goal": "Make Dashbite feel instant and keep the database calm: hits and misses, cache-aside, TTLs, invalidation, eviction and CDNs.",
+      "lessons": [
+        { "slug": "why-the-second-load-is-faster", "title": "Why the second load is faster", "kind": "lesson", "screens": 18, "icon": "smartphone" },
+        { "slug": "cache-aside", "title": "Cache-aside", "kind": "lesson", "screens": 19, "icon": "database" },
+        { "slug": "expiring-data", "title": "Expiring data", "kind": "lesson", "screens": 17, "icon": "timer" },
+        { "slug": "keeping-the-cache-honest", "title": "Keeping the cache honest", "kind": "lesson", "screens": 16, "icon": "server" },
+        { "slug": "when-the-cache-is-full", "title": "When the cache is full", "kind": "lesson", "screens": 15, "icon": "memory-stick" },
+        { "slug": "cdns-caching-near-the-customer", "title": "CDNs: caching near the customer", "kind": "lesson", "screens": 15, "icon": "globe" },
+        { "slug": "incident-prices-are-wrong", "title": "Incident: Prices are wrong", "kind": "incident", "screens": 18, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Caching", "kind": "checkpoint", "screens": 19, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "data-at-scale",
+      "title": "Data at scale",
+      "goal": "Grow Dashbite's database beyond a single machine: read replicas, replication lag, failover, sharding, shard keys and consistent hashing.",
+      "lessons": [
+        { "slug": "when-the-database-is-the-bottleneck", "title": "When the database is the bottleneck", "kind": "lesson", "screens": 18, "icon": "gauge" },
+        { "slug": "read-replicas", "title": "Read replicas", "kind": "lesson", "screens": 15, "icon": "copy" },
+        { "slug": "replication-lag", "title": "Replication lag", "kind": "lesson", "screens": 15, "icon": "hourglass" },
+        { "slug": "failover", "title": "Failover", "kind": "lesson", "screens": 15, "icon": "refresh-cw" },
+        { "slug": "splitting-the-data", "title": "Splitting the data", "kind": "lesson", "screens": 16, "icon": "split" },
+        { "slug": "choosing-a-shard-key", "title": "Choosing a shard key", "kind": "lesson", "screens": 17, "icon": "key-round" },
+        { "slug": "consistent-hashing", "title": "Consistent hashing", "kind": "lesson", "screens": 17, "icon": "circle-dot" },
+        { "slug": "incident-wheres-my-order", "title": "Incident: Where's my order?", "kind": "incident", "screens": 17, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Data at scale", "kind": "checkpoint", "screens": 18, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "async-work",
+      "title": "Async work",
+      "goal": "Take slow work out of the request path with queues and pub/sub, then make it safe: delivery guarantees, idempotency, backlogs and dead letters.",
+      "lessons": [
+        { "slug": "not-everything-needs-an-answer-now", "title": "Not everything needs an answer now", "kind": "lesson", "screens": 19, "icon": "clock" },
+        { "slug": "queues", "title": "Queues", "kind": "lesson", "screens": 17, "icon": "list-ordered" },
+        { "slug": "one-event-many-listeners", "title": "One event, many listeners", "kind": "lesson", "screens": 16, "icon": "radio-tower" },
+        { "slug": "delivery-guarantees", "title": "Delivery guarantees", "kind": "lesson", "screens": 17, "icon": "mail-check" },
+        { "slug": "idempotency", "title": "Idempotency", "kind": "lesson", "screens": 15, "icon": "repeat" },
+        { "slug": "when-consumers-fall-behind", "title": "When consumers fall behind", "kind": "lesson", "screens": 17, "icon": "inbox" },
+        { "slug": "incident-charged-twice", "title": "Incident: Charged twice", "kind": "incident", "screens": 15, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Async work", "kind": "checkpoint", "screens": 18, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "choosing-storage",
+      "title": "Choosing storage",
+      "goal": "Match each kind of Dashbite data to the right store: key-value, time-series, object storage and search, all fed from one source of truth.",
+      "lessons": [
+        { "slug": "pick-the-store-by-how-you-read-it", "title": "Pick the store by how you read it", "kind": "lesson", "screens": 17, "icon": "search-code" },
+        { "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 18, "icon": "key-round" },
+        { "slug": "time-series-data", "title": "Time-series data", "kind": "lesson", "screens": 17, "icon": "chart-line" },
+        { "slug": "object-storage", "title": "Object storage", "kind": "lesson", "screens": 17, "icon": "package" },
+        { "slug": "search-indexes", "title": "Search indexes", "kind": "lesson", "screens": 18, "icon": "search" },
+        { "slug": "one-app-many-stores", "title": "One app, many stores", "kind": "lesson", "screens": 17, "icon": "layers" },
+        { "slug": "incident-search-shows-closed-restaurants", "title": "Incident: Search shows closed restaurants", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Choosing storage", "kind": "checkpoint", "screens": 21, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "apis-at-scale",
+      "title": "APIs at scale",
+      "goal": "Keep a busy public API healthy: rate limits, pagination, retries with backoff, safe changes, gateways and live updates.",
+      "lessons": [
+        { "slug": "rate-limiting", "title": "Rate limiting", "kind": "lesson", "screens": 18, "icon": "gauge" },
+        { "slug": "pagination", "title": "Pagination", "kind": "lesson", "screens": 18, "icon": "book-open" },
+        { "slug": "retries-with-backoff", "title": "Retries with backoff", "kind": "lesson", "screens": 18, "icon": "rotate-ccw" },
+        { "slug": "changing-an-api-safely", "title": "Changing an API safely", "kind": "lesson", "screens": 17, "icon": "git-branch" },
+        { "slug": "api-gateways", "title": "API gateways", "kind": "lesson", "screens": 18, "icon": "door-open" },
+        { "slug": "live-updates", "title": "Live updates", "kind": "lesson", "screens": 18, "icon": "radio" },
+        { "slug": "incident-the-retry-storm", "title": "Incident: The retry storm", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: APIs at scale", "kind": "checkpoint", "screens": 21, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "resilience-patterns",
+      "title": "Resilience patterns",
+      "goal": "Keep Dashbite running while parts of it fail: circuit breakers, bulkheads, fallbacks, load shedding and redundancy across zones and regions.",
+      "lessons": [
+        { "slug": "everything-fails-sometimes", "title": "Everything fails sometimes", "kind": "lesson", "screens": 18, "icon": "triangle-alert" },
+        { "slug": "circuit-breakers", "title": "Circuit breakers", "kind": "lesson", "screens": 19, "icon": "zap-off" },
+        { "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 18, "icon": "columns-3" },
+        { "slug": "fallbacks-and-graceful-degradation", "title": "Fallbacks and graceful degradation", "kind": "lesson", "screens": 18, "icon": "life-buoy" },
+        { "slug": "load-shedding", "title": "Load shedding", "kind": "lesson", "screens": 19, "icon": "filter" },
+        { "slug": "zones-and-regions", "title": "Zones and regions", "kind": "lesson", "screens": 19, "icon": "map-pin" },
+        { "slug": "incident-one-slow-service-takes-down-checkout", "title": "Incident: One slow service takes down checkout", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Resilience patterns", "kind": "checkpoint", "screens": 21, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "distributed-data-trade-offs",
+      "title": "Distributed data trade-offs",
+      "goal": "Reason about copies that disagree: strong and eventual consistency, CAP, quorums, write conflicts and sagas that span services.",
+      "lessons": [
+        { "slug": "when-replicas-disagree", "title": "When replicas disagree", "kind": "lesson", "screens": 18, "icon": "git-compare" },
+        { "slug": "strong-vs-eventual-consistency", "title": "Strong vs eventual consistency", "kind": "lesson", "screens": 17, "icon": "scale" },
+        { "slug": "cap-when-the-network-splits", "title": "CAP: when the network splits", "kind": "lesson", "screens": 17, "icon": "unplug" },
+        { "slug": "quorums", "title": "Quorums", "kind": "lesson", "screens": 17, "icon": "users" },
+        { "slug": "write-conflicts", "title": "Write conflicts", "kind": "lesson", "screens": 17, "icon": "git-merge" },
+        { "slug": "sagas-work-across-services", "title": "Sagas: work across services", "kind": "lesson", "screens": 18, "icon": "workflow" },
+        { "slug": "incident-the-double-booked-courier", "title": "Incident: The double-booked courier", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "slug": "checkpoint", "title": "Checkpoint: Distributed data", "kind": "checkpoint", "screens": 19, "icon": "building" }
+      ]
+    }
+  ]
+}

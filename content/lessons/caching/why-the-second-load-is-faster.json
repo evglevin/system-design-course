@@ -1,0 +1,278 @@
+{
+  "description": "Learn what a cache is, why reading from memory beats asking the database, and how hits, misses and hit rate decide whether caching pays off.",
+  "overview": [
+    "Open a restaurant page in Dashbite, the food delivery app this course follows, and it takes 640 ms. Open it again a moment later and it appears in 25 ms. Nothing about the page changed. The difference is that the second request never reached the database: a cache answered it from memory.",
+    "This lesson builds the mental model every later caching topic depends on. You will see why memory is so much faster than a database query, what separates a cache hit from a cache miss, and how a single number, the hit rate, tells you how much load the cache removes from the database.",
+    "You will also practise the judgement call that matters most in real systems: deciding what to cache. Data that is read constantly and changes rarely is a great fit; data that changes every few seconds, or actions like taking a payment, is not. The lesson ends with the difference between a cache inside each server and a shared cache that every server uses."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite is a food delivery app. The first time you open a restaurant page it takes 640 ms. Open it again and it shows up in 25 ms.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "first open", "value": 640, "tint": "wrong" },
+          { "label": "second open", "value": 25, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The shortcut is a cache: a small, fast store, usually in memory, that keeps copies of data that was read recently.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "app", "icon": "server", "label": "App", "x": 0.12, "y": 0.55 },
+          { "id": "cache", "icon": "cache", "label": "Cache", "x": 0.5, "y": 0.12, "tint": "right" },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.88, "y": 0.55 }
+        ],
+        "edges": [
+          { "from": "app", "to": "cache", "tint": "right", "label": "fast" },
+          { "from": "app", "to": "db", "style": "dashed", "label": "slow" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Where does most of the speed-up come from?",
+      "visual": {
+        "template": "code",
+        "title": "rough read times",
+        "code": "memory (cache):     ~0.1 ms\ndatabase query:     ~20 ms\nquery + rendering:  ~600 ms"
+      },
+      "options": [
+        "The copy is already in memory",
+        "The cached page is a smaller file",
+        "Cache servers have faster CPUs"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Reading memory skips the query, the disk and the work of building the page. The copy is the same size as the original." },
+        "wrong": { "body": "It's the same data, byte for byte. The win is where it lives: in memory, with no query or page-building to repeat." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The app asks the cache first. If the copy is there, that's a cache hit. If it isn't, that's a cache miss, and the app falls back to the database.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Hit", "tint": "right", "items": [{ "icon": "server", "label": "app" }, { "icon": "cache", "label": "cache" }], "text": "under 1 ms" },
+          { "label": "Miss", "tint": "wrong", "items": [{ "icon": "cache", "label": "cache" }, { "icon": "database", "label": "db" }], "text": "about 20 ms" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Will each request be a hit or a miss?",
+      "bins": [
+        { "icon": "hit", "label": "hit" },
+        { "icon": "miss", "label": "miss" }
+      ],
+      "items": [
+        { "text": "A page opened 5 seconds ago", "bin": 0 },
+        { "text": "A restaurant that joined today", "bin": 1 },
+        { "text": "The city list everyone loads", "bin": 0 },
+        { "text": "The first request after a restart", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Recently read data is waiting in the cache. Anything nobody has read yet, including everything after a restart, has to come from the database." },
+        "wrong": { "body": "A hit needs a recent read. A brand-new restaurant, or a cache that just restarted empty, means a miss and a trip to the database." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "When the cache and the database disagree, the cache has the correct value.",
+      "answer": false,
+      "check": {
+        "right": { "title": "That's it", "body": "The database is the source of truth. The cache only holds copies, and a copy can fall behind." },
+        "wrong": { "title": "Not quite", "body": "The database owns the real data. A cached copy can be out of date, so the database wins every disagreement." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Hit rate is the share of reads the cache answers. At a 95% hit rate, only 1 read in 20 reaches the database.",
+      "visual": {
+        "template": "bars",
+        "unit": "/s",
+        "values": [
+          { "label": "reads", "value": 1000 },
+          { "label": "hits", "value": 950, "tint": "right" },
+          { "label": "to DB", "value": 50, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "How many restaurant reads per second still hit the database?",
+      "visual": {
+        "template": "code",
+        "title": "Friday dinner rush",
+        "code": "page reads:  4,000 / s\nhit rate:    90%"
+      },
+      "options": ["400", "3,600", "4,000"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only misses reach the database: 10% of 4,000 is 400 a second. The cache absorbs the other 3,600." },
+        "wrong": { "body": "Hits never touch the database. A 90% hit rate leaves 10% misses, and 10% of 4,000 is 400 a second." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "A higher hit rate makes reads faster and also takes load off the database.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Yes", "body": "Every extra hit is one fast answer and one query the database never sees. Both improve together." },
+        "wrong": { "title": "It is true", "body": "A hit is answered from memory, so it's quick, and the database never hears about it. Speed and load improve together." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Caching pays off for data that is read a lot and changes rarely. Data that changes every few seconds goes stale almost as soon as it's cached.",
+      "visual": {
+        "template": "table",
+        "columns": ["Data", "Read", "Changes"],
+        "rows": [
+          { "cells": ["Menu", "all day", "weekly"] },
+          { "cells": ["Courier GPS", "often", "every 3 s"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "right" },
+          { "row": 1, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Should Dashbite cache it?",
+      "bins": [
+        { "icon": "cache-it", "label": "cache" },
+        { "icon": "no-cache", "label": "don't" }
+      ],
+      "items": [
+        { "text": "Restaurant opening hours", "bin": 0 },
+        { "text": "The list of cuisines", "bin": 0 },
+        { "text": "A courier's live position", "bin": 1 },
+        { "text": "Charging a customer's card", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Hours and cuisines are read constantly and barely change. A live position is stale within seconds, and a payment is an action, not a read." },
+        "wrong": { "body": "Cache what's read often and changes rarely, like hours and cuisines. Live positions change too fast, and charging a card must always really happen." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "A cache can also hold the result of slow work. Ranking the most popular dishes takes a big scan, but the finished list is one fast read.",
+      "visual": {
+        "template": "steps",
+        "title": "Popular near you, no cache",
+        "in": { "icon": "client", "label": "home screen" },
+        "out": { "icon": "client", "label": "top 10" },
+        "steps": ["Scan 2M recent orders", "Group by dish", "Sort and keep 10"]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Building “Popular near you” takes 900 ms and the list barely moves within an hour. What should Dashbite do?",
+      "options": [
+        "Give the database more CPU",
+        "Cache the finished list for a few minutes",
+        "Cache each raw order instead"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "Exactly", "body": "Caching the result skips the scan, the grouping and the sort. A list that's a few minutes old is still useful." },
+        "wrong": { "body": "Cached raw orders still leave the 900 ms of grouping and sorting on every view, and more CPU only shaves a little. Cache the finished list." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "A local cache lives in each server's own memory: no network trip, but every server keeps its own copy. A shared cache, such as Redis, is one cache that all servers ask.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          { "label": "Local", "items": [{ "icon": "server", "label": "server" }, { "icon": "memory", "label": "own copy" }], "text": "one per server" },
+          { "label": "Shared", "tint": "right", "items": [{ "icon": "server", "label": "servers" }, { "icon": "cache", "label": "redis" }], "text": "one for all" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which are true of a local, in-process cache?",
+      "options": [
+        { "text": "Reads skip the network entirely", "correct": true },
+        { "text": "Each server fills its own copy", "correct": true },
+        { "text": "All servers share every entry", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "That's it", "body": "Local means the server's own memory: no network hop, but nothing is shared, so each server warms up separately." },
+        "wrong": { "body": "A local cache is private to one server. That makes it very fast, but every server builds its own copy and nothing is shared." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Server A just cached menu 12 in its local cache. The next request for menu 12 lands on server B. What happens?",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "a", "icon": "server", "label": "A", "caption": "has menu 12", "x": 0.15, "y": 0.35, "tint": "right" },
+          { "id": "b", "icon": "server", "label": "B", "caption": "empty", "x": 0.5, "y": 0.35 },
+          { "id": "db", "icon": "database", "label": "DB", "x": 0.85, "y": 0.35 }
+        ],
+        "edges": [{ "from": "b", "to": "db", "style": "dashed" }]
+      },
+      "options": [
+        "B reads it from A's memory",
+        "B misses and asks the database",
+        "The request fails"
+      ],
+      "answer": 1,
+      "check": {
+        "right": { "title": "You got it", "body": "B can't see A's memory, so it's a miss on B. With a shared cache, the same request would have been a hit." },
+        "wrong": { "body": "Local caches aren't shared. B only has its own memory, so menu 12 is a miss there and B asks the database." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Big sites often use both kinds at once.",
+      "visual": {
+        "template": "fact",
+        "company": "Stack Overflow",
+        "icon": "cache",
+        "text": "Its engineers have described two cache layers: a small in-memory cache on each web server in front of a shared Redis cache, which helps a small fleet of servers handle very heavy traffic."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A cache keeps copies of hot data, or results of slow work, in memory.",
+        "Hit: answered from memory. Miss: fall back to the database.",
+        "Hit rate decides how much load the database still sees.",
+        "Local caches are per server; a shared cache serves them all."
+      ]
+    }
+  ]
+}

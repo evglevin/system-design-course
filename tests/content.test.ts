@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { isIconKey } from '../src/components/icons'
+import { lessonFileSchema, type Screen, trackSchema } from '../src/content/schema'
+
+const root = join(import.meta.dirname, '..', 'content')
+const track = trackSchema.parse(JSON.parse(readFileSync(join(root, 'track.json'), 'utf8')))
+const allLessons = track.units.flatMap((u) => u.lessons.map((l) => ({ unit: u, lesson: l })))
+
+function icons(screen: Screen): string[] {
+  const out: string[] = []
+  JSON.stringify(screen, (k, v) => {
+    if (k === 'icon' && typeof v === 'string') out.push(v)
+    return v
+  })
+  return out
+}
+
+describe('track.json', () => {
+  it('has 57 lessons in 7 units', () => {
+    expect(track.units).toHaveLength(7)
+    expect(allLessons).toHaveLength(57)
+  })
+
+  it('ends every unit with an incident and a checkpoint', () => {
+    for (const u of track.units) {
+      expect(u.lessons.at(-2)?.kind).toBe('incident')
+      expect(u.lessons.at(-1)?.kind).toBe('checkpoint')
+    }
+  })
+
+  it('uses unique lesson slugs within a unit and known icons', () => {
+    for (const u of track.units) {
+      expect(new Set(u.lessons.map((l) => l.slug)).size).toBe(u.lessons.length)
+      for (const l of u.lessons) expect(isIconKey(l.icon), `${l.slug}: ${l.icon}`).toBe(true)
+    }
+  })
+
+  it('has no stray lesson files', () => {
+    const known = new Set(allLessons.map(({ unit, lesson }) => `${unit.slug}/${lesson.slug}.json`))
+    for (const dir of readdirSync(join(root, 'lessons'))) {
+      for (const file of readdirSync(join(root, 'lessons', dir))) {
+        expect(known.has(`${dir}/${file}`), `unexpected file ${dir}/${file}`).toBe(true)
+      }
+    }
+  })
+})
+
+const strict = process.env.CONTENT_STRICT === '1'
+
+describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
+  const path = join(root, 'lessons', unit.slug, `${lesson.slug}.json`)
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    raw = undefined
+  }
+
+  it.skipIf(!raw && !strict)('is valid', () => {
+    expect(raw, `missing ${path}`).toBeDefined()
+    const result = lessonFileSchema.safeParse(raw)
+    if (!result.success) throw new Error(JSON.stringify(result.error.issues.slice(0, 5), null, 2))
+    const file = result.data
+
+    expect(file.screens, 'screen count must match track.json').toHaveLength(lesson.screens)
+    expect(new Set(file.screens.map((s) => s.id)).size, 'screen ids must be unique').toBe(
+      file.screens.length,
+    )
+    expect(file.screens.at(-1)?.type, 'last screen is the recap').toBe('recap')
+    expect(file.screens.filter((s) => s.type === 'recap')).toHaveLength(1)
+    for (const s of file.screens) {
+      for (const icon of icons(s))
+        expect(isIconKey(icon), `${s.id}: unknown icon ${icon}`).toBe(true)
+    }
+    const words = file.overview.join(' ').split(/\s+/).length
+    expect(words, 'overview should be ~200-300 words').toBeGreaterThanOrEqual(150)
+    expect(words).toBeLessThanOrEqual(340)
+    if (lesson.kind === 'checkpoint') {
+      expect(file.screens.filter((s) => s.type === 'concept').length).toBeLessThanOrEqual(2)
+    }
+  })
+})

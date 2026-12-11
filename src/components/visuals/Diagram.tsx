@@ -1,0 +1,206 @@
+import { type ReactNode, useId, useRef } from 'react'
+import { Icon } from '~/components/icons'
+import type { Tint, VisualOf } from '~/content/schema'
+import { color, soft } from './tint'
+import { useWidth } from './useWidth'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+/** Node box size scales a little with the canvas so diagrams stay legible on phones. */
+export function nodeSize(width: number) {
+  return Math.round(Math.min(64, Math.max(52, width / 7)))
+}
+
+/** Where a line from `a` towards `b` leaves a square of half-size `h` centred on `a`. */
+export function clipToBox(a: Point, b: Point, h: number): Point {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  if (dx === 0 && dy === 0) return a
+  const t = Math.min(h / Math.abs(dx || 1e-9), h / Math.abs(dy || 1e-9))
+  return { x: a.x + dx * t, y: a.y + dy * t }
+}
+
+export function ArrowDefs({ id }: { id: string }) {
+  const tints: (Tint | 'default')[] = [
+    'default',
+    'right',
+    'wrong',
+    'accent',
+    'warn',
+    'ink',
+    'muted',
+  ]
+  return (
+    <defs>
+      {tints.map((t) => (
+        <marker
+          key={t}
+          id={`${id}-${t}`}
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path
+            d="M1 1.5 L9 5 L1 8.5"
+            fill="none"
+            stroke={t === 'default' ? 'var(--blue)' : color(t)}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </marker>
+      ))}
+    </defs>
+  )
+}
+
+export function DiagramBox({
+  icon,
+  label,
+  size,
+  tint,
+  muted,
+  state,
+  children,
+}: {
+  icon: string
+  label?: string
+  size: number
+  tint?: Tint
+  muted?: boolean
+  state?: 'selected' | 'right' | 'wrong'
+  children?: ReactNode
+}) {
+  const stroke =
+    state === 'selected'
+      ? 'var(--blue)'
+      : state === 'right'
+        ? 'var(--green)'
+        : state === 'wrong'
+          ? 'var(--red)'
+          : muted
+            ? 'var(--text3)'
+            : color(tint)
+  const fg = muted ? 'var(--text3)' : stroke
+  return (
+    <span
+      className="flex flex-col items-center justify-center gap-[3px] rounded-[9px] bg-surface"
+      style={{
+        width: size,
+        height: size,
+        border: `${state === 'selected' ? 2.5 : 1.5}px ${muted ? 'dashed' : 'solid'} ${stroke}`,
+        background:
+          state === 'selected' ? 'var(--blue-soft)' : tint ? soft(tint) : 'var(--surface)',
+        color: fg,
+      }}
+    >
+      <Icon name={icon} size={Math.round(size * 0.34)} strokeWidth={1.6} />
+      {label && (
+        <span
+          className="max-w-full truncate px-0.5 font-mono leading-none"
+          style={{ fontSize: Math.max(8.5, size * 0.17) }}
+        >
+          {label}
+        </span>
+      )}
+      {children}
+    </span>
+  )
+}
+
+export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const width = useWidth(ref)
+  const id = useId().replace(/:/g, '')
+  const height = width / visual.aspect
+  const size = nodeSize(width)
+  const pad = size / 2 + 4
+  const pos = (n: { x: number; y: number }): Point => ({
+    x: pad + n.x * (width - pad * 2),
+    y: pad + n.y * (height - pad * 2),
+  })
+  const byId = new Map(visual.nodes.map((n) => [n.id, n]))
+
+  return (
+    <div
+      ref={ref}
+      className="relative mx-auto w-full max-w-[460px]"
+      style={{ height: Math.max(height, size + 30) }}
+    >
+      <svg
+        className="absolute inset-0 overflow-visible"
+        width={width}
+        height={height}
+        aria-hidden="true"
+      >
+        <ArrowDefs id={id} />
+        {visual.edges.map((e) => {
+          const a = byId.get(e.from)
+          const b = byId.get(e.to)
+          if (!a || !b) return null
+          const pa = pos(a)
+          const pb = pos(b)
+          const s = clipToBox(pa, pb, size / 2 + 5)
+          const t = clipToBox(pb, pa, size / 2 + 5)
+          const stroke = e.tint ? color(e.tint) : 'var(--blue)'
+          const marker = `url(#${id}-${e.tint ?? 'default'})`
+          return (
+            <g key={`${e.from}-${e.to}`}>
+              <line
+                x1={s.x}
+                y1={s.y}
+                x2={t.x}
+                y2={t.y}
+                stroke={stroke}
+                strokeWidth={1.6}
+                strokeDasharray={e.style === 'dashed' ? '5 4' : undefined}
+                markerEnd={marker}
+                markerStart={e.both ? marker : undefined}
+              />
+              {e.tint === 'right' && <circle cx={s.x} cy={s.y} r={4} fill="var(--green)" />}
+              {e.label && (
+                <text
+                  x={(s.x + t.x) / 2}
+                  y={(s.y + t.y) / 2 - 7}
+                  textAnchor="middle"
+                  className="font-mono"
+                  fontSize={11}
+                  fontWeight={600}
+                  fill={stroke}
+                  stroke="var(--bg)"
+                  strokeWidth={4}
+                  paintOrder="stroke"
+                >
+                  {e.label}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+      {visual.nodes.map((n) => {
+        const p = pos(n)
+        return (
+          <div
+            key={n.id}
+            className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+            style={{ left: p.x, top: p.y }}
+          >
+            <DiagramBox icon={n.icon} label={n.label} size={size} tint={n.tint} muted={n.muted} />
+            {n.caption && (
+              <span className="absolute top-full mt-1 font-mono text-[11.5px] whitespace-nowrap text-text2">
+                {n.caption}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

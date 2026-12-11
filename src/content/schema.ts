@@ -1,0 +1,388 @@
+import { z } from 'zod'
+
+/**
+ * Lesson content model.
+ *
+ * Every lesson is a JSON file in `content/lessons/<unit>/<lesson>.json`. Text fields may use
+ * `backticks` for inline code. Icons are keys from `src/components/icons.tsx`.
+ */
+
+export const tintSchema = z.enum(['right', 'wrong', 'accent', 'warn', 'ink', 'muted'])
+export type Tint = z.infer<typeof tintSchema>
+
+const text = z.string().trim().min(1)
+const iconKey = z.string().regex(/^[a-z0-9-]+$/, 'icon keys are kebab-case')
+
+// ---------------------------------------------------------------- visuals
+
+const barsVisual = z.object({
+  template: z.literal('bars'),
+  unit: z.string().optional(),
+  values: z
+    .array(z.object({ label: text, value: z.number().nonnegative(), tint: tintSchema.optional() }))
+    .min(2)
+    .max(6),
+})
+
+const diagramNode = z.object({
+  id: z.string(),
+  icon: iconKey,
+  label: z.string().optional(),
+  caption: z.string().optional(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  muted: z.boolean().optional(),
+  tint: tintSchema.optional(),
+})
+
+const diagramVisual = z.object({
+  template: z.literal('diagram'),
+  aspect: z.number().min(1).max(5).default(2.2),
+  nodes: z.array(diagramNode).min(2).max(8),
+  edges: z
+    .array(
+      z.object({
+        from: z.string(),
+        to: z.string(),
+        tint: tintSchema.optional(),
+        style: z.enum(['solid', 'dashed']).optional(),
+        label: z.string().optional(),
+        both: z.boolean().optional(),
+      }),
+    )
+    .default([]),
+})
+
+const codeVisual = z.object({
+  template: z.literal('code'),
+  title: text,
+  language: z.string().default('text'),
+  code: text,
+})
+
+const splitVisual = z.object({
+  template: z.literal('split'),
+  panels: z
+    .array(
+      z.object({
+        label: text,
+        tint: tintSchema.optional(),
+        items: z.array(z.object({ icon: iconKey, label: z.string().optional() })).max(3),
+        text: z.string().optional(),
+      }),
+    )
+    .length(2),
+})
+
+const tableVisual = z.object({
+  template: z.literal('table'),
+  columns: z.array(text).min(2).max(4),
+  rows: z
+    .array(z.object({ cells: z.array(z.string()) }))
+    .min(1)
+    .max(6),
+  highlight: z
+    .array(z.object({ row: z.number().int().nonnegative(), tint: tintSchema }))
+    .optional(),
+})
+
+const stepsVisual = z.object({
+  template: z.literal('steps'),
+  title: text,
+  in: z.object({ icon: iconKey, label: text }),
+  out: z.object({ icon: iconKey, label: text }),
+  steps: z.array(text).min(2).max(5),
+})
+
+const factVisual = z.object({
+  template: z.literal('fact'),
+  company: text,
+  icon: iconKey,
+  text: text,
+})
+
+const statesVisual = z.object({
+  template: z.literal('states'),
+  states: z
+    .array(z.object({ id: z.string(), label: text, tint: tintSchema.optional() }))
+    .min(2)
+    .max(4),
+  current: z.string().optional(),
+  transitions: z.array(z.object({ from: z.string(), to: z.string(), label: text })),
+})
+
+const lineVisual = z.object({
+  template: z.literal('line'),
+  series: z
+    .array(z.object({ label: text, tint: tintSchema.optional(), values: z.array(z.number()) }))
+    .min(1)
+    .max(3),
+  x_labels: z.array(z.string()).min(2),
+  caption: z.string().optional(),
+})
+
+const gridVisual = z.object({
+  template: z.literal('grid'),
+  columns: z.number().int().min(2).max(5),
+  items: z
+    .array(z.object({ icon: iconKey, label: text, tint: tintSchema.optional() }))
+    .min(2)
+    .max(10),
+})
+
+const logVisual = z.object({
+  template: z.literal('log'),
+  title: text,
+  lines: z
+    .array(
+      z.object({
+        time: z.string().optional(),
+        level: z.enum(['info', 'warn', 'error']).default('info'),
+        text: text,
+      }),
+    )
+    .min(1)
+    .max(8),
+})
+
+const alertVisual = z.object({
+  template: z.literal('alert'),
+  severity: z.enum(['sev1', 'sev2', 'sev3']),
+  title: text,
+  service: text,
+  time: text,
+  detail: z.string().optional(),
+})
+
+export const visualSchema = z.discriminatedUnion('template', [
+  barsVisual,
+  diagramVisual,
+  codeVisual,
+  splitVisual,
+  tableVisual,
+  stepsVisual,
+  factVisual,
+  statesVisual,
+  lineVisual,
+  gridVisual,
+  logVisual,
+  alertVisual,
+])
+export type Visual = z.infer<typeof visualSchema>
+export type VisualOf<T extends Visual['template']> = Extract<Visual, { template: T }>
+
+// ---------------------------------------------------------------- screens
+
+const feedback = z.object({ title: z.string().optional(), body: text })
+const check = z.object({ right: feedback, wrong: feedback })
+
+const base = { id: z.string().regex(/^[a-z0-9-]+$/) }
+
+const conceptScreen = z.object({ ...base, type: z.literal('concept'), text, visual: visualSchema })
+
+const choiceScreen = z.object({
+  ...base,
+  type: z.literal('choice'),
+  prompt: text,
+  visual: visualSchema.optional(),
+  options: z.array(text).min(2).max(4),
+  answer: z.number().int().nonnegative(),
+  check,
+})
+
+const trueFalseScreen = z.object({
+  ...base,
+  type: z.literal('true_false'),
+  statement: text,
+  answer: z.boolean(),
+  check,
+})
+
+const multiScreen = z.object({
+  ...base,
+  type: z.literal('multi'),
+  prompt: text,
+  visual: visualSchema.optional(),
+  options: z
+    .array(z.object({ text, correct: z.boolean() }))
+    .min(3)
+    .max(5),
+  check,
+})
+
+const sortScreen = z.object({
+  ...base,
+  type: z.literal('sort'),
+  prompt: text,
+  bins: z.array(z.object({ icon: iconKey, label: text })).length(2),
+  items: z
+    .array(z.object({ text, bin: z.number().int().min(0).max(1) }))
+    .min(3)
+    .max(6),
+  check,
+})
+
+const orderScreen = z.object({
+  ...base,
+  type: z.literal('order'),
+  prompt: text,
+  /** In the correct order. Shown shuffled. */
+  items: z.array(text).min(3).max(5),
+  check,
+})
+
+const wireScreen = z.object({
+  ...base,
+  type: z.literal('wire'),
+  prompt: text,
+  nodes: z
+    .array(
+      z.object({
+        id: z.string(),
+        icon: iconKey,
+        label: text,
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+      }),
+    )
+    .min(2)
+    .max(5),
+  answer: z.array(z.object({ from: z.string(), to: z.string() })).min(1),
+  check,
+})
+
+const buildScreen = z.object({
+  ...base,
+  type: z.literal('build'),
+  prompt: text,
+  slots: z.array(text).min(2).max(4),
+  tray: z.array(z.object({ text })).min(3).max(6),
+  /** Tray index for each slot. */
+  answer: z.array(z.number().int().nonnegative()),
+  check,
+})
+
+const matchScreen = z.object({
+  ...base,
+  type: z.literal('match'),
+  prompt: text,
+  pairs: z
+    .array(z.object({ left: text, right: text }))
+    .min(3)
+    .max(5),
+  check,
+})
+
+const recapScreen = z.object({
+  ...base,
+  type: z.literal('recap'),
+  title: text,
+  points: z.array(text).min(2).max(5),
+})
+
+export const screenSchema = z
+  .discriminatedUnion('type', [
+    conceptScreen,
+    choiceScreen,
+    trueFalseScreen,
+    multiScreen,
+    sortScreen,
+    orderScreen,
+    wireScreen,
+    buildScreen,
+    matchScreen,
+    recapScreen,
+  ])
+  .superRefine((s, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: 'custom', message, path: [s.id] })
+    switch (s.type) {
+      case 'choice':
+        if (s.answer >= s.options.length) issue('answer is out of range')
+        break
+      case 'multi':
+        if (!s.options.some((o) => o.correct)) issue('multi needs at least one correct option')
+        break
+      case 'sort':
+        if (new Set(s.items.map((i) => i.bin)).size < 2) issue('sort needs items in both bins')
+        break
+      case 'wire': {
+        const ids = new Set(s.nodes.map((n) => n.id))
+        for (const e of s.answer) {
+          if (!ids.has(e.from) || !ids.has(e.to)) issue(`wire edge ${e.from}->${e.to} is unknown`)
+        }
+        break
+      }
+      case 'build':
+        if (s.answer.length !== s.slots.length) issue('build answer must fill every slot')
+        if (s.answer.some((a) => a >= s.tray.length)) issue('build answer is out of range')
+        if (new Set(s.answer).size !== s.answer.length) issue('build answer repeats a tile')
+        break
+      case 'concept':
+        if (s.visual.template === 'diagram') {
+          const ids = new Set(s.visual.nodes.map((n) => n.id))
+          for (const e of s.visual.edges) {
+            if (!ids.has(e.from) || !ids.has(e.to)) issue(`edge ${e.from}->${e.to} is unknown`)
+          }
+        }
+        break
+    }
+  })
+export type Screen = z.infer<typeof screenSchema>
+export type ScreenOf<T extends Screen['type']> = Extract<Screen, { type: T }>
+export type QuestionScreen = Exclude<Screen, { type: 'concept' | 'recap' }>
+
+export const QUESTION_TYPES = [
+  'choice',
+  'true_false',
+  'multi',
+  'sort',
+  'order',
+  'wire',
+  'build',
+  'match',
+] as const
+
+export function isQuestion(s: Screen): s is QuestionScreen {
+  return (QUESTION_TYPES as readonly string[]).includes(s.type)
+}
+
+// ---------------------------------------------------------------- lesson + track
+
+export const lessonKindSchema = z.enum(['lesson', 'incident', 'checkpoint'])
+export type LessonKind = z.infer<typeof lessonKindSchema>
+
+export const lessonFileSchema = z.object({
+  /** One sentence for search results and link previews, about 120-160 characters. */
+  description: z.string().min(70).max(170),
+  /** Overview page body: 2-4 paragraphs of unique prose. */
+  overview: z.array(text).min(2).max(4),
+  screens: z.array(screenSchema).min(10),
+})
+export type LessonFile = z.infer<typeof lessonFileSchema>
+
+export const trackSchema = z.object({
+  title: text,
+  subtitle: text,
+  company: text,
+  units: z
+    .array(
+      z.object({
+        slug: z.string().regex(/^[a-z0-9-]+$/),
+        title: text,
+        goal: text,
+        lessons: z
+          .array(
+            z.object({
+              slug: z.string().regex(/^[a-z0-9-]+$/),
+              title: text,
+              kind: lessonKindSchema,
+              screens: z.number().int().positive(),
+              icon: iconKey,
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .min(1),
+})
+export type TrackFile = z.infer<typeof trackSchema>

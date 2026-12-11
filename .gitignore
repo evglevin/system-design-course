@@ -1,0 +1,11 @@
+node_modules
+dist
+.output
+.vinxi
+.tanstack
+.vercel
+.env*
+!.env.example
+*.log
+.DS_Store
+coverage
