@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { BookOpen, Check, Trophy } from 'lucide-react'
+import { Check, Trophy } from 'lucide-react'
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react'
 import { Icon } from '~/components/icons'
 import { kindLabel, type LessonMeta, lessons, type UnitMeta, units } from '~/content/track'
@@ -70,8 +70,6 @@ function UnitSection({
   onSelect: (key: string) => void
 }) {
   const done = unit.lessons.filter((l) => progress.completed[l.key]).length
-  const [showGoal, setShowGoal] = useState(false)
-  const goalId = `goal-${unit.slug}`
 
   return (
     <section aria-labelledby={`unit-${unit.slug}`}>
@@ -88,22 +86,7 @@ function UnitSection({
               {unit.title}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowGoal((v) => !v)}
-            aria-expanded={showGoal}
-            aria-controls={goalId}
-            aria-label={`About unit ${unit.number}`}
-            className={`flex size-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
-              showGoal ? 'bg-blue text-on-accent' : 'bg-blue-soft text-blue hover:bg-blue-light'
-            }`}
-          >
-            <BookOpen size={20} strokeWidth={1.75} />
-          </button>
         </div>
-        <p id={goalId} hidden={!showGoal} className="mt-3 text-[15px] leading-relaxed text-text2">
-          {unit.goal}
-        </p>
       </div>
 
       <ol className="relative mt-8" aria-label={`${unit.title} lessons`}>

@@ -1,11 +1,21 @@
+/**
+ * Brand mark: one service fanning out to two, the shape of most architecture diagrams.
+ * Keep in sync with public/favicon.svg (same 64×64 geometry).
+ */
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-[9px] bg-ink font-mono font-bold text-bg"
-      style={{ width: size, height: size, fontSize: size * 0.38, letterSpacing: '-0.5px' }}
-    >
-      &gt;_
-    </span>
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
+      <rect width="64" height="64" rx="16" fill="var(--ink)" />
+      <path
+        d="M32 26v6M19 39v-7h26v7"
+        fill="none"
+        stroke="var(--bg)"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <rect x="22" y="12" width="20" height="14" rx="4" fill="var(--blue)" />
+      <rect x="9" y="38" width="20" height="14" rx="4" fill="var(--bg)" />
+      <rect x="35" y="38" width="20" height="14" rx="4" fill="var(--bg)" />
+    </svg>
   )
 }

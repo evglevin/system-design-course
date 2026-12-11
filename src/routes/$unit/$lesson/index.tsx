@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Layers, ListChecks }
 import { AppHeader } from '~/components/AppHeader'
 import { Icon } from '~/components/icons'
 import { plainText, RichText } from '~/components/RichText'
-import { SiteFooter } from '~/components/SiteFooter'
 import { loadOverview, requireLesson } from '~/content/route-data'
 import { findUnit, kindLabel, type LessonMeta, neighbours } from '~/content/track'
 import { useProgress } from '~/lib/progress'
@@ -197,7 +196,6 @@ function LessonOverview() {
           </section>
         )}
       </main>
-      <SiteFooter />
     </div>
   )
 }
@@ -208,23 +206,17 @@ function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'nex
       to="/$unit/$lesson"
       params={{ unit: lesson.unitSlug, lesson: lesson.slug }}
       className={`group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-blue ${
-        dir === 'next' ? 'sm:col-start-2 sm:flex-row-reverse sm:text-right' : ''
+        dir === 'next' ? 'sm:col-start-2' : ''
       }`}
     >
-      {dir === 'prev' ? (
+      {dir === 'prev' && (
         <ArrowLeft
           size={18}
           className="shrink-0 text-text3 group-hover:text-blue"
           aria-hidden="true"
         />
-      ) : (
-        <ArrowRight
-          size={18}
-          className="shrink-0 text-text3 group-hover:text-blue"
-          aria-hidden="true"
-        />
       )}
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="block font-mono text-[11px] font-semibold tracking-[0.06em] text-text3 uppercase">
           {dir === 'prev' ? 'Previous' : 'Next'} · {kindLabel(lesson)}
         </span>
@@ -232,6 +224,13 @@ function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'nex
           {lesson.title}
         </span>
       </span>
+      {dir === 'next' && (
+        <ArrowRight
+          size={18}
+          className="shrink-0 text-text3 group-hover:text-blue"
+          aria-hidden="true"
+        />
+      )}
     </Link>
   )
 }

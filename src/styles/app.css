@@ -36,7 +36,6 @@
   --orange-light: #fff3e8;
   --border: #e6e7ee;
   --border-strong: #d8dae5;
-  --grid: #eff4ff;
   --dot: #14142b1f;
   --on-accent: #ffffff;
   --shadow-card: 0 1px 2px #14142b0a;
@@ -70,7 +69,6 @@
   --orange-light: #33200f;
   --border: #262a40;
   --border-strong: #353a55;
-  --grid: #151a2f;
   --dot: #e8e9f31a;
   --on-accent: #ffffff;
   --shadow-card: 0 1px 2px #0000004d;
@@ -140,15 +138,6 @@
     background-color: var(--bg);
     background-image: radial-gradient(var(--dot) 1px, transparent 1px);
     background-size: 22px 22px;
-  }
-  /* Graph-paper canvas behind the lesson player. */
-  .bg-grid {
-    background-color: var(--bg);
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
-    background-position: -1px -1px;
   }
   .inline-code {
     font-family: var(--font-mono);

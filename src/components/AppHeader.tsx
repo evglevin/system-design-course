@@ -6,6 +6,7 @@ import { useProgress } from '~/lib/progress'
 import { LogoMark } from './Logo'
 import { ProgressRing } from './ProgressRing'
 import { SettingsDialog } from './SettingsDialog'
+import { ThemeToggle } from './ThemeToggle'
 
 export function AppHeader() {
   const progress = useProgress()
@@ -21,22 +22,24 @@ export function AppHeader() {
           aria-label="System Design Course, home"
         >
           <LogoMark />
-          <span className="truncate text-[17px] font-semibold tracking-[-0.2px] sm:text-[19px]">
+          <span className="truncate text-[16px] font-semibold tracking-[-0.2px] sm:text-[19px]">
             System Design Course
           </span>
         </Link>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1">
           <span
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 font-mono text-[12px] font-semibold"
+            className="flex h-8 items-center gap-1.5 rounded-lg px-1 font-mono text-[12px] font-semibold sm:border sm:border-border sm:bg-surface sm:px-2.5"
             title={`${done} of ${lessons.length} lessons done`}
           >
             <ProgressRing value={done / lessons.length} />
-            <span>
+            {/* On phones only the ring shows, so the brand name fits; the count stays readable to screen readers. */}
+            <span className="sr-only sm:not-sr-only">
               {done}
               <span className="text-text3">/{lessons.length}</span>
             </span>
             <span className="sr-only">lessons done</span>
           </span>
+          <ThemeToggle />
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}

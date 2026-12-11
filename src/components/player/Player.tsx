@@ -140,7 +140,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
     question && checked ? (correct ? question.check.right : question.check.wrong) : undefined
 
   return (
-    <div className="bg-grid flex min-h-dvh flex-col">
+    <div className="bg-dots flex min-h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-[592px] flex-1 flex-col px-4">
         <header className="sticky top-0 z-10 -mx-4 bg-bg/80 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 backdrop-blur-sm">
           <div className="flex items-center gap-3">
@@ -309,7 +309,7 @@ function QuestionView({
 
 export function PlayerSkeleton() {
   return (
-    <div className="bg-grid min-h-dvh">
+    <div className="bg-dots min-h-dvh">
       <div className="mx-auto max-w-[592px] px-4 pt-4">
         <div className="ml-11 h-[3px] rounded-full bg-border" />
         <div className="mx-auto mt-10 h-7 w-3/4 animate-pulse rounded bg-border" />
