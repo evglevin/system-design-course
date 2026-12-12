@@ -38,9 +38,11 @@ describe('progress', () => {
   })
 
   it('marks a lesson once and keeps the first completion time', () => {
-    markCompleted('caching/cache-aside', new Date('2026-01-01T00:00:00Z'))
-    markCompleted('caching/cache-aside', new Date('2026-02-01T00:00:00Z'))
-    expect(readProgress().completed).toEqual({ 'caching/cache-aside': '2026-01-01T00:00:00.000Z' })
+    markCompleted('dacead64-84f7-49b9-ba28-d9fc558934fc', new Date('2026-01-01T00:00:00Z'))
+    markCompleted('dacead64-84f7-49b9-ba28-d9fc558934fc', new Date('2026-02-01T00:00:00Z'))
+    expect(readProgress().completed).toEqual({
+      'dacead64-84f7-49b9-ba28-d9fc558934fc': '2026-01-01T00:00:00.000Z',
+    })
     const raw = (
       globalThis as unknown as { window: { localStorage: MemoryStorage } }
     ).window.localStorage.getItem(PROGRESS_KEY)

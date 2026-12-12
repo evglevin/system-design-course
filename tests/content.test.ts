@@ -37,6 +37,11 @@ describe('track.json', () => {
     }
   })
 
+  it('gives every lesson a unique permanent id', () => {
+    const ids = allLessons.map(({ lesson }) => lesson.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
   it('has no stray lesson files', () => {
     const known = new Set(allLessons.map(({ unit, lesson }) => `${unit.slug}/${lesson.slug}.json`))
     for (const dir of readdirSync(join(root, 'lessons'))) {

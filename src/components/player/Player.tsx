@@ -57,7 +57,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
   const questionCount = useMemo(() => screens.filter(isQuestion).length, [screens])
 
   const finish = useCallback(() => {
-    markCompleted(meta.key)
+    markCompleted(meta.id)
     const right = [...firstTry.current.values()].filter(Boolean).length
     setResult({
       firstTryRight: right,
@@ -65,7 +65,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
       seconds: Math.round((Date.now() - startedAt.current) / 1000),
     })
     window.scrollTo({ top: 0 })
-  }, [meta.key, questionCount])
+  }, [meta.id, questionCount])
 
   const goNext = useCallback(() => {
     const nextPos = pos + 1

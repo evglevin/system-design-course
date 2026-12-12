@@ -9,7 +9,7 @@ export const PROGRESS_KEY = 'sdc:progress'
 
 export interface ProgressState {
   version: 1
-  /** Lesson key (`unit/lesson`) -> ISO time it was first completed. */
+  /** Lesson id (the UUID in track.json) -> ISO time it was first completed. */
   completed: Record<string, string>
 }
 
@@ -71,10 +71,10 @@ function write(state: ProgressState) {
   for (const l of listeners) l()
 }
 
-export function markCompleted(key: string, at: Date = new Date()) {
+export function markCompleted(id: string, at: Date = new Date()) {
   const current = readProgress()
-  if (current.completed[key]) return
-  write({ version: 1, completed: { ...current.completed, [key]: at.toISOString() } })
+  if (current.completed[id]) return
+  write({ version: 1, completed: { ...current.completed, [id]: at.toISOString() } })
 }
 
 export function resetProgress() {

@@ -8,14 +8,14 @@
       "title": "Caching",
       "goal": "Make Dashbite feel instant and keep the database calm: hits and misses, cache-aside, TTLs, invalidation, eviction and CDNs.",
       "lessons": [
-        { "slug": "cache-hits-and-misses", "title": "Cache hits and misses", "kind": "lesson", "screens": 18, "icon": "smartphone" },
-        { "slug": "cache-aside", "title": "Cache-aside", "kind": "lesson", "screens": 19, "icon": "database" },
-        { "slug": "expiring-data", "title": "Expiring data", "kind": "lesson", "screens": 17, "icon": "timer" },
-        { "slug": "cache-invalidation", "title": "Cache invalidation", "kind": "lesson", "screens": 16, "icon": "server" },
-        { "slug": "cache-eviction", "title": "Cache eviction", "kind": "lesson", "screens": 15, "icon": "memory-stick" },
-        { "slug": "cdns-and-edge-caching", "title": "CDNs and edge caching", "kind": "lesson", "screens": 15, "icon": "globe" },
-        { "slug": "incident-stale-menu-prices", "title": "Incident: Stale menu prices", "kind": "incident", "screens": 18, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Caching", "kind": "checkpoint", "screens": 19, "icon": "building" }
+        { "id": "17ef569a-f3d8-4902-8958-b98c2b85ff5f", "slug": "cache-hits-and-misses", "title": "Cache hits and misses", "kind": "lesson", "screens": 18, "icon": "smartphone" },
+        { "id": "dacead64-84f7-49b9-ba28-d9fc558934fc", "slug": "cache-aside", "title": "Cache-aside", "kind": "lesson", "screens": 19, "icon": "database" },
+        { "id": "d74ff0f3-7d2e-4dc2-937a-7eb8a6916446", "slug": "expiring-data", "title": "Expiring data", "kind": "lesson", "screens": 17, "icon": "timer" },
+        { "id": "2b46a3c2-aa27-44f6-a8f8-99f46774fa1b", "slug": "cache-invalidation", "title": "Cache invalidation", "kind": "lesson", "screens": 16, "icon": "server" },
+        { "id": "0c72be1f-ed0a-401e-9db5-f7368d297413", "slug": "cache-eviction", "title": "Cache eviction", "kind": "lesson", "screens": 15, "icon": "memory-stick" },
+        { "id": "bac184ea-13a7-41d1-af45-df88ce6b6122", "slug": "cdns-and-edge-caching", "title": "CDNs and edge caching", "kind": "lesson", "screens": 15, "icon": "globe" },
+        { "id": "417e711b-7b9d-4407-a6ac-e6a8225692ac", "slug": "incident-stale-menu-prices", "title": "Incident: Stale menu prices", "kind": "incident", "screens": 18, "icon": "siren" },
+        { "id": "e9be5e86-0cbe-48dc-985f-45e3471d6909", "slug": "checkpoint", "title": "Checkpoint: Caching", "kind": "checkpoint", "screens": 19, "icon": "building" }
       ]
     },
     {
@@ -23,15 +23,15 @@
       "title": "Data at scale",
       "goal": "Grow Dashbite's database beyond a single machine: read replicas, replication lag, failover, sharding, shard keys and consistent hashing.",
       "lessons": [
-        { "slug": "database-scaling-basics", "title": "Database scaling basics", "kind": "lesson", "screens": 18, "icon": "gauge" },
-        { "slug": "read-replicas", "title": "Read replicas", "kind": "lesson", "screens": 15, "icon": "copy" },
-        { "slug": "replication-lag", "title": "Replication lag", "kind": "lesson", "screens": 15, "icon": "hourglass" },
-        { "slug": "failover", "title": "Failover", "kind": "lesson", "screens": 15, "icon": "refresh-cw" },
-        { "slug": "partitioning-and-sharding", "title": "Partitioning and sharding", "kind": "lesson", "screens": 16, "icon": "split" },
-        { "slug": "choosing-a-shard-key", "title": "Choosing a shard key", "kind": "lesson", "screens": 17, "icon": "key-round" },
-        { "slug": "consistent-hashing", "title": "Consistent hashing", "kind": "lesson", "screens": 17, "icon": "circle-dot" },
-        { "slug": "incident-the-vanishing-order", "title": "Incident: The vanishing order", "kind": "incident", "screens": 17, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Data at scale", "kind": "checkpoint", "screens": 18, "icon": "building" }
+        { "id": "e50461e3-d65d-4281-8404-007ebc55b426", "slug": "database-scaling-basics", "title": "Database scaling basics", "kind": "lesson", "screens": 18, "icon": "gauge" },
+        { "id": "0805719c-7251-4270-88d4-f237affe17c9", "slug": "read-replicas", "title": "Read replicas", "kind": "lesson", "screens": 15, "icon": "copy" },
+        { "id": "586ecaf1-f5a5-4602-8298-95da68712510", "slug": "replication-lag", "title": "Replication lag", "kind": "lesson", "screens": 15, "icon": "hourglass" },
+        { "id": "7b2f50cf-c1e5-4730-865f-79eb6150dd6f", "slug": "failover", "title": "Failover", "kind": "lesson", "screens": 15, "icon": "refresh-cw" },
+        { "id": "1b55a0bb-a90a-4ce7-90f6-53ba7199857e", "slug": "partitioning-and-sharding", "title": "Partitioning and sharding", "kind": "lesson", "screens": 16, "icon": "split" },
+        { "id": "a00061d7-9b18-4e1b-a91c-9c53f548be85", "slug": "choosing-a-shard-key", "title": "Choosing a shard key", "kind": "lesson", "screens": 17, "icon": "key-round" },
+        { "id": "4b444876-1042-4ace-a662-fdbba525e15c", "slug": "consistent-hashing", "title": "Consistent hashing", "kind": "lesson", "screens": 17, "icon": "circle-dot" },
+        { "id": "ee763950-4f74-4db1-b9f0-49863c41979b", "slug": "incident-the-vanishing-order", "title": "Incident: The vanishing order", "kind": "incident", "screens": 17, "icon": "siren" },
+        { "id": "704f5f00-c70b-48e8-9b23-9beb41b35278", "slug": "checkpoint", "title": "Checkpoint: Data at scale", "kind": "checkpoint", "screens": 18, "icon": "building" }
       ]
     },
     {
@@ -39,14 +39,14 @@
       "title": "Async work",
       "goal": "Take slow work out of the request path with queues and pub/sub, then make it safe: delivery guarantees, idempotency, backlogs and dead letters.",
       "lessons": [
-        { "slug": "background-jobs", "title": "Background jobs", "kind": "lesson", "screens": 19, "icon": "clock" },
-        { "slug": "queues", "title": "Queues", "kind": "lesson", "screens": 17, "icon": "list-ordered" },
-        { "slug": "publish-subscribe", "title": "Publish/subscribe", "kind": "lesson", "screens": 16, "icon": "radio-tower" },
-        { "slug": "delivery-guarantees", "title": "Delivery guarantees", "kind": "lesson", "screens": 17, "icon": "mail-check" },
-        { "slug": "idempotency", "title": "Idempotency", "kind": "lesson", "screens": 15, "icon": "repeat" },
-        { "slug": "queue-backlogs-and-backpressure", "title": "Queue backlogs and backpressure", "kind": "lesson", "screens": 17, "icon": "inbox" },
-        { "slug": "incident-duplicate-payments", "title": "Incident: Duplicate payments", "kind": "incident", "screens": 15, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Async work", "kind": "checkpoint", "screens": 18, "icon": "building" }
+        { "id": "b5367161-35c7-44ee-9970-9e2c9387a1e2", "slug": "background-jobs", "title": "Background jobs", "kind": "lesson", "screens": 19, "icon": "clock" },
+        { "id": "b8a92696-9993-4a33-997a-02fc15fb9ebe", "slug": "queues", "title": "Queues", "kind": "lesson", "screens": 17, "icon": "list-ordered" },
+        { "id": "03f3ba54-60f1-4d0b-bbe7-9def325974ce", "slug": "publish-subscribe", "title": "Publish/subscribe", "kind": "lesson", "screens": 16, "icon": "radio-tower" },
+        { "id": "5b44c18a-1c16-4c17-b95b-737c0f1e2908", "slug": "delivery-guarantees", "title": "Delivery guarantees", "kind": "lesson", "screens": 17, "icon": "mail-check" },
+        { "id": "d9285b8b-24a6-4622-9711-6f931ba7f9e0", "slug": "idempotency", "title": "Idempotency", "kind": "lesson", "screens": 15, "icon": "repeat" },
+        { "id": "e7c413be-7312-451b-aec6-17bd675dca64", "slug": "queue-backlogs-and-backpressure", "title": "Queue backlogs and backpressure", "kind": "lesson", "screens": 17, "icon": "inbox" },
+        { "id": "42860dd0-64e1-4eb6-87cc-206385af0a28", "slug": "incident-duplicate-payments", "title": "Incident: Duplicate payments", "kind": "incident", "screens": 15, "icon": "siren" },
+        { "id": "073d9c3f-822d-41d1-a1eb-dc55029f9e39", "slug": "checkpoint", "title": "Checkpoint: Async work", "kind": "checkpoint", "screens": 18, "icon": "building" }
       ]
     },
     {
@@ -54,14 +54,14 @@
       "title": "Choosing storage",
       "goal": "Match each kind of Dashbite data to the right store: key-value, time-series, object storage and search, all fed from one source of truth.",
       "lessons": [
-        { "slug": "access-patterns", "title": "Access patterns", "kind": "lesson", "screens": 17, "icon": "search-code" },
-        { "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 18, "icon": "key-round" },
-        { "slug": "time-series-data", "title": "Time-series data", "kind": "lesson", "screens": 17, "icon": "chart-line" },
-        { "slug": "object-storage", "title": "Object storage", "kind": "lesson", "screens": 17, "icon": "package" },
-        { "slug": "search-indexes", "title": "Search indexes", "kind": "lesson", "screens": 18, "icon": "search" },
-        { "slug": "polyglot-persistence", "title": "Polyglot persistence", "kind": "lesson", "screens": 17, "icon": "layers" },
-        { "slug": "incident-stale-search-results", "title": "Incident: Stale search results", "kind": "incident", "screens": 16, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Choosing storage", "kind": "checkpoint", "screens": 21, "icon": "building" }
+        { "id": "df30c5eb-0431-4025-ac71-6c726bdc84ff", "slug": "access-patterns", "title": "Access patterns", "kind": "lesson", "screens": 17, "icon": "search-code" },
+        { "id": "9204d0e6-a451-460a-bc75-256a0917f4d6", "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 18, "icon": "key-round" },
+        { "id": "886d0041-4ed2-4280-a608-4f63cb23f218", "slug": "time-series-data", "title": "Time-series data", "kind": "lesson", "screens": 17, "icon": "chart-line" },
+        { "id": "2033129b-ea42-4846-9ef0-cd11e4cc9e65", "slug": "object-storage", "title": "Object storage", "kind": "lesson", "screens": 17, "icon": "package" },
+        { "id": "9ba7b00c-1b03-4db6-b7e5-915f729a74fc", "slug": "search-indexes", "title": "Search indexes", "kind": "lesson", "screens": 18, "icon": "search" },
+        { "id": "9cc4ec98-5596-4c20-a001-b14744398395", "slug": "polyglot-persistence", "title": "Polyglot persistence", "kind": "lesson", "screens": 17, "icon": "layers" },
+        { "id": "2debec5b-1bce-47cc-8bf0-a8575aa2bb6c", "slug": "incident-stale-search-results", "title": "Incident: Stale search results", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "cbc4645a-7f5b-4f0c-8559-9a8675b0ae1b", "slug": "checkpoint", "title": "Checkpoint: Choosing storage", "kind": "checkpoint", "screens": 21, "icon": "building" }
       ]
     },
     {
@@ -69,14 +69,14 @@
       "title": "APIs at scale",
       "goal": "Keep a busy public API healthy: rate limits, pagination, retries with backoff, safe changes, gateways and live updates.",
       "lessons": [
-        { "slug": "rate-limiting", "title": "Rate limiting", "kind": "lesson", "screens": 18, "icon": "gauge" },
-        { "slug": "pagination", "title": "Pagination", "kind": "lesson", "screens": 18, "icon": "book-open" },
-        { "slug": "retries-with-backoff", "title": "Retries with backoff", "kind": "lesson", "screens": 18, "icon": "rotate-ccw" },
-        { "slug": "api-evolution-and-versioning", "title": "API evolution and versioning", "kind": "lesson", "screens": 17, "icon": "git-branch" },
-        { "slug": "api-gateways", "title": "API gateways", "kind": "lesson", "screens": 18, "icon": "door-open" },
-        { "slug": "live-updates", "title": "Live updates", "kind": "lesson", "screens": 18, "icon": "radio" },
-        { "slug": "incident-the-hour-long-failover", "title": "Incident: The hour-long failover", "kind": "incident", "screens": 16, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: APIs at scale", "kind": "checkpoint", "screens": 21, "icon": "building" }
+        { "id": "c9ec01ee-9ce5-4187-bab9-170362a3cbee", "slug": "rate-limiting", "title": "Rate limiting", "kind": "lesson", "screens": 18, "icon": "gauge" },
+        { "id": "fc38b5c7-7f30-46d9-b1d0-cc6828070009", "slug": "pagination", "title": "Pagination", "kind": "lesson", "screens": 18, "icon": "book-open" },
+        { "id": "748e2af2-9859-493a-838c-ab28896d9aa4", "slug": "retries-with-backoff", "title": "Retries with backoff", "kind": "lesson", "screens": 18, "icon": "rotate-ccw" },
+        { "id": "3bc0d56d-e9fc-461b-86bc-b74d32824f70", "slug": "api-evolution-and-versioning", "title": "API evolution and versioning", "kind": "lesson", "screens": 17, "icon": "git-branch" },
+        { "id": "020ab155-e845-441d-af38-7cf198b45e25", "slug": "api-gateways", "title": "API gateways", "kind": "lesson", "screens": 18, "icon": "door-open" },
+        { "id": "cf1f2739-e0ea-41fb-80ad-7c3189bbf914", "slug": "live-updates", "title": "Live updates", "kind": "lesson", "screens": 18, "icon": "radio" },
+        { "id": "dc20a6ad-3cf7-4716-9003-476ba4170249", "slug": "incident-the-hour-long-failover", "title": "Incident: The hour-long failover", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "5e3730ea-a605-454a-b7d6-05124503ab50", "slug": "checkpoint", "title": "Checkpoint: APIs at scale", "kind": "checkpoint", "screens": 21, "icon": "building" }
       ]
     },
     {
@@ -84,14 +84,14 @@
       "title": "Resilience patterns",
       "goal": "Keep Dashbite running while parts of it fail: circuit breakers, bulkheads, fallbacks, load shedding and redundancy across zones and regions.",
       "lessons": [
-        { "slug": "designing-for-failure", "title": "Designing for failure", "kind": "lesson", "screens": 18, "icon": "triangle-alert" },
-        { "slug": "circuit-breakers", "title": "Circuit breakers", "kind": "lesson", "screens": 19, "icon": "zap-off" },
-        { "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 18, "icon": "columns-3" },
-        { "slug": "fallbacks-and-graceful-degradation", "title": "Fallbacks and graceful degradation", "kind": "lesson", "screens": 18, "icon": "life-buoy" },
-        { "slug": "load-shedding", "title": "Load shedding", "kind": "lesson", "screens": 19, "icon": "filter" },
-        { "slug": "zones-and-regions", "title": "Zones and regions", "kind": "lesson", "screens": 19, "icon": "map-pin" },
-        { "slug": "incident-the-exhausted-thread-pool", "title": "Incident: The exhausted thread pool", "kind": "incident", "screens": 16, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Resilience patterns", "kind": "checkpoint", "screens": 21, "icon": "building" }
+        { "id": "bf340325-b1ce-4abe-b1c7-0fafde902a9f", "slug": "designing-for-failure", "title": "Designing for failure", "kind": "lesson", "screens": 18, "icon": "triangle-alert" },
+        { "id": "531c4eee-8834-4d82-a9d8-01de5a29fb93", "slug": "circuit-breakers", "title": "Circuit breakers", "kind": "lesson", "screens": 19, "icon": "zap-off" },
+        { "id": "22bd2dbe-2706-42f4-9d12-c7c3ecb6b5f6", "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 18, "icon": "columns-3" },
+        { "id": "be946eef-6b4d-4671-a8c8-cb03a3b7b59c", "slug": "fallbacks-and-graceful-degradation", "title": "Fallbacks and graceful degradation", "kind": "lesson", "screens": 18, "icon": "life-buoy" },
+        { "id": "325639bd-76c7-477d-84cb-70c4b292e94d", "slug": "load-shedding", "title": "Load shedding", "kind": "lesson", "screens": 19, "icon": "filter" },
+        { "id": "c21fc235-f8a1-4742-bba7-f4cb824bda10", "slug": "zones-and-regions", "title": "Zones and regions", "kind": "lesson", "screens": 19, "icon": "map-pin" },
+        { "id": "60493ef9-1164-4844-b371-361eae349f01", "slug": "incident-the-exhausted-thread-pool", "title": "Incident: The exhausted thread pool", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "52a28ab7-179a-4cd8-9ecd-a57af060e543", "slug": "checkpoint", "title": "Checkpoint: Resilience patterns", "kind": "checkpoint", "screens": 21, "icon": "building" }
       ]
     },
     {
@@ -99,14 +99,14 @@
       "title": "Distributed data trade-offs",
       "goal": "Reason about copies that disagree: strong and eventual consistency, CAP, quorums, write conflicts and sagas that span services.",
       "lessons": [
-        { "slug": "session-guarantees", "title": "Session guarantees", "kind": "lesson", "screens": 18, "icon": "git-compare" },
-        { "slug": "strong-vs-eventual-consistency", "title": "Strong vs eventual consistency", "kind": "lesson", "screens": 17, "icon": "scale" },
-        { "slug": "the-cap-theorem", "title": "The CAP theorem", "kind": "lesson", "screens": 17, "icon": "unplug" },
-        { "slug": "quorums", "title": "Quorums", "kind": "lesson", "screens": 17, "icon": "users" },
-        { "slug": "write-conflicts", "title": "Write conflicts", "kind": "lesson", "screens": 17, "icon": "git-merge" },
-        { "slug": "sagas-and-compensation", "title": "Sagas and compensation", "kind": "lesson", "screens": 18, "icon": "workflow" },
-        { "slug": "incident-one-courier-two-orders", "title": "Incident: One courier, two orders", "kind": "incident", "screens": 16, "icon": "siren" },
-        { "slug": "checkpoint", "title": "Checkpoint: Distributed data", "kind": "checkpoint", "screens": 19, "icon": "building" }
+        { "id": "3fc2a7a3-4907-42e2-b60b-6bf97c0b258e", "slug": "session-guarantees", "title": "Session guarantees", "kind": "lesson", "screens": 18, "icon": "git-compare" },
+        { "id": "72c590db-6150-4ac5-9bcb-5a2dd59afe52", "slug": "strong-vs-eventual-consistency", "title": "Strong vs eventual consistency", "kind": "lesson", "screens": 17, "icon": "scale" },
+        { "id": "bfcef439-c066-4879-a520-5bbe9d3e5ac3", "slug": "the-cap-theorem", "title": "The CAP theorem", "kind": "lesson", "screens": 17, "icon": "unplug" },
+        { "id": "e720200e-440f-40c4-81ba-775df0e3b891", "slug": "quorums", "title": "Quorums", "kind": "lesson", "screens": 17, "icon": "users" },
+        { "id": "415c4b15-8b66-4cca-9031-3a6c7559413c", "slug": "write-conflicts", "title": "Write conflicts", "kind": "lesson", "screens": 17, "icon": "git-merge" },
+        { "id": "30f3d2cd-3b9d-4efd-ba05-6058466e1deb", "slug": "sagas-and-compensation", "title": "Sagas and compensation", "kind": "lesson", "screens": 18, "icon": "workflow" },
+        { "id": "8f982299-a00e-4958-912c-896299c4ff7f", "slug": "incident-one-courier-two-orders", "title": "Incident: One courier, two orders", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "e0aeae72-3132-4596-8476-a4cf97be9fca", "slug": "checkpoint", "title": "Checkpoint: Distributed data", "kind": "checkpoint", "screens": 19, "icon": "building" }
       ]
     }
   ]

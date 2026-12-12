@@ -22,8 +22,8 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
   const cardId = useId()
 
   const total = lessons.length
-  const done = lessons.filter((l) => progress.completed[l.key]).length
-  const nextUp = lessons.find((l) => !progress.completed[l.key])
+  const done = lessons.filter((l) => progress.completed[l.id]).length
+  const nextUp = lessons.find((l) => !progress.completed[l.id])
 
   useEffect(() => {
     if (!open) return

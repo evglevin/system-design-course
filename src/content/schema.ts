@@ -373,6 +373,8 @@ export const trackSchema = z.object({
         lessons: z
           .array(
             z.object({
+              /** Permanent progress id. Never change or reuse it, even when the lesson moves or is renamed. */
+              id: z.uuid(),
               slug: z.string().regex(/^[a-z0-9-]+$/),
               title: text,
               kind: lessonKindSchema,

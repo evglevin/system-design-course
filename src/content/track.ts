@@ -15,7 +15,9 @@ export interface LessonMeta {
   unitSlug: string
   unitTitle: string
   unitNumber: number
-  /** Stable progress key, e.g. `caching/cache-aside`. */
+  /** Permanent UUID from track.json. Progress is stored under it, so it survives moves and renames. */
+  id: string
+  /** Content path, e.g. `caching/cache-aside`. Changes when the lesson moves or is renamed. */
   key: string
   path: string
 }
@@ -37,6 +39,7 @@ export const units: UnitMeta[] = track.units.map((u, ui) => ({
   lessons: u.lessons.map((l) => {
     counter += 1
     return {
+      id: l.id,
       number: counter,
       slug: l.slug,
       title: l.title,

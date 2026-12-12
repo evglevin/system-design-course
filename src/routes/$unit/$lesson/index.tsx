@@ -63,7 +63,7 @@ function LessonOverview() {
   const unit = findUnit(meta.unitSlug)
   const { prev, next } = neighbours(meta)
   const progress = useProgress()
-  const done = Boolean(progress.completed[meta.key])
+  const done = Boolean(progress.completed[meta.id])
 
   return (
     <div className="graph-paper">
@@ -153,7 +153,7 @@ function LessonOverview() {
             <p className="mt-2 text-[17px] leading-[1.65] text-pretty text-text2">{unit.goal}</p>
             <ol className="pencil-trail lesson-trail mt-5">
               {unit.lessons.map((lesson) => {
-                const complete = Boolean(progress.completed[lesson.key])
+                const complete = Boolean(progress.completed[lesson.id])
                 return (
                   <li key={lesson.key} data-done={complete}>
                     <Link
