@@ -41,6 +41,8 @@
   --border-strong: #847c9d;
   --on-accent: #ffffff;
   --shadow-pop: 0 12px 32px -16px #26224440;
+  /* Outline ink for hand-drawn buttons: dark on paper, light on the dark page. */
+  --edge-ink: #262244;
 }
 
 .dark {
@@ -70,6 +72,7 @@
   --border-strong: #958eaf;
   --on-accent: #ffffff;
   --shadow-pop: 0 16px 40px -16px #000000b3;
+  --edge-ink: #e5e1f8;
 }
 
 @theme inline {

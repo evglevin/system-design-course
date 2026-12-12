@@ -29,6 +29,11 @@
   box-shadow: 0 2px var(--violet);
   color: var(--violet);
 }
+/* Pressed: sink onto the edge, like the yellow buttons. */
+.course-progress:active {
+  translate: 0 2px;
+  box-shadow: none;
+}
 .course-panel {
   max-height: calc(100dvh - var(--top) - 70px);
   overflow-y: auto;
@@ -52,14 +57,18 @@
   margin: 7px 5px 10px;
   height: 6px;
 }
-.course-next {
-  margin-top: 10px;
-  background: var(--marker);
-  color: #262244;
-  box-shadow: none;
+/* Too wide for the sketched outline: a solid ink edge with a raised bottom instead. */
+.paper-action.course-next {
+  display: flex;
+  width: 100%;
+  margin: 12px 0 3px;
+  padding: 7px 16px;
+  text-align: left;
+  border: 2px solid var(--outline);
+  box-shadow: 0 3px var(--outline);
 }
-.course-next:hover {
-  background: #ffda5d;
+.paper-action.course-next::after {
+  content: none;
 }
 
 .bound-page {
@@ -136,15 +145,21 @@
   font: 400 17px / 1.2 var(--hand);
   -webkit-text-stroke: 0.35px;
   border-radius: 12px;
-  box-shadow: 1px 3px;
+  /* The outline ink. Dark ink would vanish on the dark page, so the dark theme draws it light,
+     as it does around the track stickers. */
+  --outline: #262244;
+  box-shadow: 1px 3px var(--outline);
   color: #262244;
   background: #ffda5d;
+}
+.dark .paper-action:where(:not(:disabled)) {
+  --outline: var(--edge-ink);
 }
 .paper-action::after {
   content: "";
   position: absolute;
   inset: -3px;
-  background: currentColor;
+  background: var(--outline);
   mask: url("./ink/button.svg") center / 100% 100% no-repeat;
   pointer-events: none;
 }
@@ -222,6 +237,8 @@
   .lesson-cover > :first-child,
   .lesson-cover h1 {
     grid-column: span 2;
+  }
+  .lesson-cover h1 {
     font-size: clamp(23px, 7vw, 28px);
   }
   .lesson-cover .unit-drawing {
@@ -400,6 +417,7 @@
   border-radius: 10% / 25%;
   font-size: 20px;
 }
+/* The outline art is drawn for a short button; pull it out a little on the wide one. */
 .lesson-action::after {
   inset-inline: -2.4%;
 }
@@ -411,6 +429,7 @@
   box-shadow: none;
 }
 .lesson-action:disabled {
+  --outline: var(--pencil);
   background: var(--surface);
   color: var(--pencil);
   box-shadow: 1px 3px var(--border-strong);

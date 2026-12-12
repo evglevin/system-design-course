@@ -28,13 +28,64 @@ export function boxWidth(size: number, label?: string) {
   return Math.round(Math.min(size * 1.9, Math.max(size, text)))
 }
 
-/** Where a line from `a` towards `b` leaves a box of half-width `hx`, half-height `hy` on `a`. */
-export function clipToBox(a: Point, b: Point, hx: number, hy: number = hx): Point {
+/**
+ * Where a line from `a` towards `b` leaves a box of half-width `hx`, half-height `hy` on `a`.
+ * `below` extends the box downwards, for a caption under the node.
+ */
+export function clipToBox(a: Point, b: Point, hx: number, hy: number = hx, below = 0): Point {
   const dx = b.x - a.x
   const dy = b.y - a.y
   if (dx === 0 && dy === 0) return a
-  const t = Math.min(hx / Math.abs(dx || 1e-9), hy / Math.abs(dy || 1e-9))
+  const t = Math.min(hx / Math.abs(dx || 1e-9), (hy + (dy > 0 ? below : 0)) / Math.abs(dy || 1e-9))
   return { x: a.x + dx * t, y: a.y + dy * t }
+}
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const LABEL_SIZE = 14
+/** Excalifont glyphs are a little wider than half an em. */
+const LABEL_CHAR = 7
+
+/**
+ * Where to centre an edge label so it sits beside the line instead of on it: pushed out along the
+ * line's normal just far enough to clear it, on the side away from `centre` (the middle of the
+ * diagram, where the other nodes are). Falls back to the other side and to points nearer either
+ * end, and returns undefined when every spot would cover a node.
+ */
+export function edgeLabelPosition(
+  s: Point,
+  t: Point,
+  label: string,
+  centre: Point,
+  nodes: Rect[],
+): Point | undefined {
+  const len = Math.hypot(t.x - s.x, t.y - s.y)
+  if (len === 0) return undefined
+  const w = label.length * LABEL_CHAR
+  const h = LABEL_SIZE
+  const mid = { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 }
+  let n = { x: -(t.y - s.y) / len, y: (t.x - s.x) / len }
+  // Prefer the outer side; for lines through the centre, prefer above.
+  const out = (mid.x - centre.x) * n.x + (mid.y - centre.y) * n.y
+  if (out < 0 || (Math.abs(out) < 1 && n.y > 0)) n = { x: -n.x, y: -n.y }
+  const gap = (Math.abs(n.x) * w) / 2 + (Math.abs(n.y) * h) / 2 + 4
+  // Middle of the line first, then a little towards either end.
+  for (const along of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+    const at = { x: s.x + (t.x - s.x) * along, y: s.y + (t.y - s.y) * along }
+    for (const side of [1, -1]) {
+      const p = { x: at.x + side * n.x * gap, y: at.y + side * n.y * gap }
+      const hits = nodes.some(
+        (r) => Math.abs(p.x - r.x) < (w + r.w) / 2 + 2 && Math.abs(p.y - r.y) < (h + r.h) / 2 + 2,
+      )
+      if (!hits) return p
+    }
+  }
+  return undefined
 }
 
 export function ArrowDefs({ id }: { id: string }) {
@@ -145,7 +196,8 @@ function diagramHeight(
       const wide = (boxWidth(size, a.label) + boxWidth(size, b.label)) / 2 + 8
       if (dx >= wide || dy === 0) continue
       const upper = a.y < b.y ? a : b
-      const gap = size + 10 + (upper.caption ? 16 : 0)
+      // A caption needs its own line, plus room under it for an arrow to show.
+      const gap = size + 10 + (upper.caption ? 46 : 0)
       height = Math.max(height, gap / dy + pad * 2)
     }
   }
@@ -175,6 +227,13 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
     y: pad + n.y * (height - pad * 2),
   })
   const byId = new Map(visual.nodes.map((n) => [n.id, n]))
+  const centre = { x: width / 2, y: height / 2 }
+  // A caption hangs about 22px under its box.
+  const boxes: Rect[] = visual.nodes.map((n) => {
+    const p = pos(n)
+    const below = n.caption ? 22 : 0
+    return { x: p.x, y: p.y + below / 2, w: boxWidth(size, n.label), h: size + below }
+  })
 
   return (
     <div
@@ -201,22 +260,22 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
             if (!a || !b) return null
             const pa = pos(a)
             const pb = pos(b)
-            const s = clipToBox(pa, pb, boxWidth(size, a.label) / 2 + 5, size / 2 + 5)
-            const t = clipToBox(pb, pa, boxWidth(size, b.label) / 2 + 5, size / 2 + 5)
+            const s = clipToBox(
+              pa,
+              pb,
+              boxWidth(size, a.label) / 2 + 5,
+              size / 2 + 5,
+              a.caption ? 18 : 0,
+            )
+            const t = clipToBox(
+              pb,
+              pa,
+              boxWidth(size, b.label) / 2 + 5,
+              size / 2 + 5,
+              b.caption ? 18 : 0,
+            )
             const stroke = e.tint ? color(e.tint) : 'var(--blue)'
-            // A shortcut node can sit immediately above the direct path between its neighbours.
-            const mx = (s.x + t.x) / 2
-            const my = (s.y + t.y) / 2
-            const labelBelow =
-              e.label &&
-              visual.nodes.some((node) => {
-                if (node === a || node === b) return false
-                const p = pos(node)
-                return (
-                  Math.abs(p.x - mx) < boxWidth(size, node.label) / 2 + 12 &&
-                  Math.abs(p.y - (my - 13)) < size / 2 + 9
-                )
-              })
+            const at = e.label ? edgeLabelPosition(s, t, e.label, centre, boxes) : undefined
             const marker = `url(#${id}-${e.tint ?? 'default'})`
             return (
               <g key={`${e.from}-${e.to}`}>
@@ -233,13 +292,14 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
                   markerStart={e.both ? marker : undefined}
                 />
                 {e.tint === 'right' && <circle cx={s.x} cy={s.y} r={4} fill="var(--green)" />}
-                {e.label && Math.hypot(t.x - s.x, t.y - s.y) >= e.label.length * 6.8 + 12 && (
+                {e.label && at && (
                   <text
-                    x={mx}
-                    y={my + (labelBelow ? 19 : -8)}
+                    x={at.x}
+                    y={at.y}
                     textAnchor="middle"
+                    dominantBaseline="central"
                     className="font-hand"
-                    fontSize={14}
+                    fontSize={LABEL_SIZE}
                     fill={stroke}
                     stroke="var(--bg)"
                     strokeWidth={4}

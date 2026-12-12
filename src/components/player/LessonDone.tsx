@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { kindLabel, type LessonMeta } from '~/content/track'
 import type { LessonResult } from './Player'
 
@@ -32,7 +32,8 @@ export function LessonDone({
             <dt className="font-hand text-lg text-text2">
               {meta.kind === 'checkpoint' ? 'Score' : 'First try'}
             </dt>
-            <dd className="ink-subtitle mt-1 text-green-deep">{pct}%</dd>
+            {/* Green is praise; a low score stays in plain ink rather than looking like a win. */}
+            <dd className={`ink-subtitle mt-1 ${pct >= 70 ? 'text-green-deep' : ''}`}>{pct}%</dd>
             <dd className="mt-1 text-sm font-medium text-text2">
               {result.firstTryRight} of {result.questions}
             </dd>
@@ -42,18 +43,33 @@ export function LessonDone({
             <dd className="ink-subtitle mt-1">{formatTime(result.seconds)}</dd>
           </div>
         </dl>
-        {next && (
-          <Link
-            to="/$unit/$lesson"
-            params={{ unit: next.unitSlug, lesson: next.slug }}
-            className="mb-6 font-medium text-blue underline-offset-4 hover:underline"
-          >
-            Next · {kindLabel(next)} · {next.title}
+        {next ? (
+          <>
+            <p className="font-hand text-[17px] text-text2">
+              Up next · {kindLabel(next)}
+              <span className="block text-xl text-text [-webkit-text-stroke:0.35px]">
+                {next.title}
+              </span>
+            </p>
+            <Link
+              to="/$unit/$lesson"
+              params={{ unit: next.unitSlug, lesson: next.slug }}
+              className="paper-action mt-4"
+            >
+              Next lesson <ArrowRight size={19} aria-hidden="true" />
+            </Link>
+            <Link
+              to="/"
+              className="mt-3 mb-1 flex min-h-11 items-center gap-1.5 font-hand text-[17px] text-text2 underline-offset-4 hover:text-blue hover:underline"
+            >
+              <ArrowLeft size={17} aria-hidden="true" /> Back to the track
+            </Link>
+          </>
+        ) : (
+          <Link to="/" className="paper-action mb-2">
+            <ArrowLeft size={19} aria-hidden="true" /> Back to the track
           </Link>
         )}
-        <Link to="/" className="paper-action mb-2">
-          Continue <ArrowRight size={19} aria-hidden="true" />
-        </Link>
       </main>
     </div>
   )

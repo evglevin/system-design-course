@@ -71,9 +71,14 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
           aria-expanded={open}
           aria-controls={cardId}
           aria-label={`Course menu, ${done} of ${total} lessons done`}
-          className="course-progress flex h-11 items-center gap-2 rounded-xl bg-surface transition-colors active:translate-y-[2px]"
+          className="course-progress flex h-11 items-center gap-2 rounded-xl bg-surface transition-colors"
         >
-          <ProgressRing value={done / total} size={20} track="var(--border)" />
+          <ProgressRing
+            value={done / total}
+            size={20}
+            stroke={3}
+            track="color-mix(in srgb, currentColor 22%, transparent)"
+          />
           <span aria-hidden="true">{count}</span>
           <ChevronDown size={16} className="units-chevron" aria-hidden="true" />
         </button>
@@ -146,13 +151,13 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
                   to="/$unit/$lesson"
                   params={{ unit: nextUp.unitSlug, lesson: nextUp.slug }}
                   onClick={close}
-                  className="course-next flex items-center gap-3 rounded-xl px-4 py-2.5 transition-transform active:translate-y-[3px] active:shadow-none"
+                  className="paper-action course-next"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-medium opacity-80">
+                    <span className="block text-sm opacity-80">
                       {done === 0 ? 'Start here' : 'Up next'}
                     </span>
-                    <span className="block truncate text-[15px] font-semibold">{nextUp.title}</span>
+                    <span className="block truncate">{nextUp.title}</span>
                   </span>
                   <ArrowRight size={18} className="shrink-0" aria-hidden="true" />
                 </Link>
