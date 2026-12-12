@@ -1,0 +1,228 @@
+{
+  "description": "How object storage works inside: a metadata service and a data service, placing objects on disks, versions and delete markers, garbage collection and listings.",
+  "overview": [
+    "Since the object storage lesson, Dashbite has treated storage as a reliable black box: put an object by key, get it back. This unit has already shown you some of its parts, multipart uploads, content addressing and erasure coding. This lesson puts them together and looks inside the box, because knowing how it works explains its behaviour, its costs and its surprises.",
+    "An object store is two systems. A metadata service maps each bucket and key to the object's size, checksum, version and where its pieces live, and it is a sharded, replicated database much like the ones from the data at scale unit. A data service stores the bytes themselves as pieces on many disks, placed across zones and erasure-coded as in the last lesson. Writing an object stores the bytes first and commits the metadata last, so a reader never finds a key that points at missing data.",
+    "You will follow a put, a get and a delete through both systems. With versioning turned on, overwriting a key adds a new version and deleting it adds a delete marker, so earlier versions remain and keep costing money until a lifecycle rule removes them. Deleting metadata does not free disk space immediately either. A garbage collector later finds pieces that no metadata refers to and reclaims them. Finally, you will see why listing a bucket is a range scan of the metadata index, and why a key naming scheme can make listings fast or painfully slow."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "An object store is two systems: metadata and data.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "client", "label": "client", "x": 0.05, "y": 0.5 },
+          { "id": "a", "icon": "gateway", "label": "API front end", "x": 0.3, "y": 0.5 },
+          { "id": "m", "icon": "database", "label": "metadata service", "caption": "key → version, pieces", "x": 0.7, "y": 0.1, "tint": "accent" },
+          { "id": "d", "icon": "disk", "label": "data service", "caption": "pieces on disks", "x": 0.7, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "c", "to": "a" },
+          { "from": "a", "to": "m" },
+          { "from": "a", "to": "d" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A metadata record for one object.",
+      "visual": {
+        "template": "code",
+        "title": "media/videos/r42/v17.mp4",
+        "language": "text",
+        "code": "version  3 (current)\nsize     382 MB\nsha256   c07e…\npieces   6+3 across zones A, B, C\ncreated  2026-11-14 14:06"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "order",
+      "prompt": "Put a write in order.",
+      "items": [
+        "Front end checks the request is allowed",
+        "Data service stores the pieces in several zones",
+        "Checksums are verified",
+        "Metadata service commits the new version",
+        "Client gets a success response"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Bytes first, metadata last: a key never points at missing data." },
+        "wrong": { "body": "Store and verify the data, then commit the metadata, then reply." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "The front end crashes after storing the pieces but before committing metadata. What's left?",
+      "options": [
+        "Orphaned pieces no key refers to; the object was never visible",
+        "A key pointing to half an object",
+        "A corrupted bucket"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Harmless to readers, but it wastes space until garbage collection." },
+        "wrong": { "body": "Metadata wasn't committed, so nothing points at the pieces. They're orphans." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Because metadata is committed last, a reader sees either the old version or the new one, never a mix.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The metadata switch is atomic, just like the batch output switch." },
+        "wrong": { "title": "It's true", "body": "Readers follow metadata, which changes in one step." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "With versioning on, overwrites add versions and deletes add a marker. Nothing is really removed yet.",
+      "visual": {
+        "template": "table",
+        "columns": ["Version", "Event", "Stored bytes"],
+        "rows": [
+          { "cells": ["4", "delete marker", "0"] },
+          { "cells": ["3", "upload", "382 MB"] },
+          { "cells": ["2", "upload", "375 MB"] },
+          { "cells": ["1", "upload", "390 MB"] }
+        ],
+        "highlight": [{ "row": 0, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A restaurant deletes its video. How much storage is Dashbite still paying for?",
+      "options": [
+        "All three earlier versions, about 1.1 GB",
+        "Nothing",
+        "Only the latest version"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The delete marker hides the key, but old versions remain until a lifecycle rule expires them." },
+        "wrong": { "body": "Deleting adds a marker. Earlier versions stay, and are billed." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why turn versioning on at all?",
+      "options": [
+        "To recover from accidental overwrites and deletes",
+        "To make reads faster",
+        "To save space"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Pair it with a rule that expires old versions after, say, 30 days." },
+        "wrong": { "body": "It protects against mistakes, at a storage cost you control with lifecycle rules." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Garbage collection: find pieces no metadata refers to, wait a safety period, then reclaim them.",
+      "visual": {
+        "template": "steps",
+        "title": "garbage collector",
+        "in": { "icon": "disk", "label": "all stored pieces" },
+        "out": { "icon": "trash", "label": "space reclaimed" },
+        "steps": ["List pieces on each disk", "Check each against metadata", "Mark unreferenced pieces", "Delete if still unreferenced after a grace period"]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Why wait a grace period before deleting unreferenced pieces?",
+      "options": [
+        "A write in progress has stored pieces but not yet committed metadata",
+        "Deletes are slow",
+        "Disks need to cool down"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Deleting too early would destroy an upload about to commit." },
+        "wrong": { "body": "In-flight writes look like orphans for a moment. Wait before deleting." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Listing a bucket is a range scan over the metadata index, sorted by key.",
+      "visual": {
+        "template": "code",
+        "title": "list prefix media/videos/r42/",
+        "language": "text",
+        "code": "media/videos/r42/v15.mp4\nmedia/videos/r42/v16.mp4\nmedia/videos/r42/v17.mp4\n(next page token: …v17.mp4)"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A job needs all videos uploaded yesterday. Keys look like `videos/{restaurant}/{id}`. What's the problem?",
+      "options": [
+        "Date isn't in the key, so it must list every object and filter",
+        "Listing can't use prefixes",
+        "Nothing; it's quick"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Keep an index of uploads in your database, or put the date in a prefix." },
+        "wrong": { "body": "Listings scan by key prefix. Without a date prefix, it's the whole bucket." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "Your own database should track which objects exist, rather than listing the bucket to find out.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The split from the object storage lesson: the database holds keys and facts." },
+        "wrong": { "title": "It's true", "body": "Listing is slow and costly. Record keys in the database when you write them." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which keep storage costs under control?",
+      "options": [
+        { "text": "Lifecycle rules that expire old versions", "correct": true },
+        { "text": "Aborting incomplete multipart uploads", "correct": true },
+        { "text": "Deleting objects no database row refers to", "correct": true },
+        { "text": "Turning on versioning with no expiry", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Every one of these will come up again in the incident." },
+        "wrong": { "body": "Expire versions, abort incomplete uploads, clean orphans. Unlimited versions grow forever." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Some of the biggest systems ever built.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon S3",
+        "icon": "bucket",
+        "text": "Amazon S3 stores more than 400 trillion objects. Since December 2020 it has provided strong read-after-write consistency for every request, so a successful write or delete is seen by all reads that follow."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Object stores split into a metadata service and a data service.",
+        "Bytes are stored first and metadata committed last, atomically.",
+        "Versions and delete markers keep old data, and cost, until expired.",
+        "Garbage collection reclaims orphans after a grace period; listings scan keys."
+      ]
+    }
+  ]
+}

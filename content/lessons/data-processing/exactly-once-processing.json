@@ -1,0 +1,225 @@
+{
+  "description": "Make a stream job's results count each event once: checkpoints that save state and offsets together, transactional and idempotent outputs, and checking with batch.",
+  "overview": [
+    "Dashbite now bills restaurants for sponsored listings by counting clicks in a stream job, using the windows from the last lesson. In the async work unit you learned that delivery is at least once, and that exactly-once delivery across a network is not something you can buy. Yet a billing job that counts a click twice charges a restaurant twice. This lesson shows what exactly-once processing really means, and how stream jobs achieve it.",
+    "The trick is that the job does not need each event delivered once. It needs the effect of each event to appear once in its results. A stream job has three things that must move together: the input offsets it has read, the state it has built, such as counts per window, and the output it has written. If a failure separates them, for example by saving state but not offsets, events are counted twice or not at all.",
+    "You will see how a checkpoint saves offsets and state together, so a restart resumes from a consistent point. Then you will close the gap at the output, either by writing results in a transaction that commits with the checkpoint, or by making the output idempotent, so a repeated write changes nothing. Finally, because bugs and configuration mistakes still happen, you will check the stream's billing totals against a nightly batch count, the same reconciliation idea you used for payments in the last unit."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A stream job has three things that must stay in step.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "log", "label": "input offsets" },
+          { "icon": "memory", "label": "state: counts per window" },
+          { "icon": "table", "label": "output: billed clicks" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "The job saves its counts, then crashes before committing its offsets. What happens on restart?",
+      "options": [
+        "It re-reads events already counted, and counts them again",
+        "It loses those events",
+        "Nothing; it resumes exactly"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "State moved forward but offsets didn't. The events are counted twice." },
+        "wrong": { "body": "Old offsets plus new counts means the same events are added again." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Now the reverse: offsets are committed, then it crashes before saving counts. What happens?",
+      "options": [
+        "Those events are never counted",
+        "They're counted twice",
+        "They're counted once"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The offsets say they're done, but the counts never included them." },
+        "wrong": { "body": "New offsets plus old counts means those events are skipped." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A checkpoint saves the offsets and the state together, as one consistent snapshot.",
+      "visual": {
+        "template": "table",
+        "columns": ["Checkpoint", "Offsets", "State"],
+        "rows": [
+          { "cells": ["#41", "clicks-0: 9,120", "r42 19:00 → 88"] },
+          { "cells": ["#42", "clicks-0: 9,410", "r42 19:00 → 97"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "After a crash, the job restores checkpoint #42 and re-reads events from offset 9,410. Its counts stay correct.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The counts in #42 include exactly the events before 9,410. Reprocessing the rest is fine." },
+        "wrong": { "title": "It's true", "body": "Offsets and state match, so replaying from the checkpoint never double-counts in the state." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The output is the remaining gap. Results written to the billing table before a crash may be written again after it.",
+      "visual": {
+        "template": "log",
+        "title": "click billing",
+        "lines": [
+          { "time": "19:05:01", "text": "checkpoint #42 complete" },
+          { "time": "19:05:20", "text": "INSERT bill r42 19:00 +97 clicks" },
+          { "time": "19:05:22", "level": "error", "text": "task crashed" },
+          { "time": "19:05:30", "text": "restored #42; replaying" },
+          { "time": "19:05:31", "level": "warn", "text": "INSERT bill r42 19:00 +97 clicks" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "match",
+      "prompt": "Match each way of closing the output gap to how it works.",
+      "pairs": [
+        { "left": "Transactional output", "right": "Output commits only with the checkpoint" },
+        { "left": "Idempotent output", "right": "Writing the same result twice changes nothing" },
+        { "left": "Plain inserts", "right": "Duplicates after every crash" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Either tie the output to the checkpoint, or make repeats harmless." },
+        "wrong": { "body": "Transactions tie output to checkpoints; idempotent writes make repeats harmless." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Idempotent output: upsert each window's result by its key, instead of inserting increments.",
+      "visual": {
+        "template": "code",
+        "title": "billing sink",
+        "language": "sql",
+        "code": "INSERT INTO clicks (restaurant, window, n)\nVALUES (42, '19:00', 97)\nON CONFLICT (restaurant, window)\nDO UPDATE SET n = excluded.n;"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why is “set n = 97” safe to repeat when “add 97” is not?",
+      "options": [
+        "Setting a value twice leaves the same value; adding twice doubles it",
+        "Upserts are faster",
+        "Additions are always wrong"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Write absolute results keyed by window, not increments." },
+        "wrong": { "body": "Absolute values are idempotent. Increments aren't." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The job writes to another Kafka topic. How can that output be exactly once?",
+      "options": [
+        "Use a producer transaction that commits with the checkpoint; readers only see committed data",
+        "Write twice and let readers pick one",
+        "Use acks=0"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Kafka transactions plus read-committed consumers hide output from failed attempts." },
+        "wrong": { "body": "Transactional producers commit output with the checkpoint; aborted output is never read." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Exactly-once processing inside the job means the email sent per bill also goes out exactly once.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Outside effects like emails aren't in the checkpoint. They still need idempotency keys." },
+        "wrong": { "title": "It's false", "body": "The guarantee covers state and transactional output, not emails or API calls." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Even so, check the stream against a nightly batch count of the raw events.",
+      "visual": {
+        "template": "table",
+        "columns": ["Restaurant", "Stream total", "Batch total", "Result"],
+        "rows": [
+          { "cells": ["r42", "1,204", "1,204", "match"] },
+          { "cells": ["r57", "880", "880", "match"] },
+          { "cells": ["r63", "1,690", "845", "×2 — investigate"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Why reconcile with batch if the stream is exactly once?",
+      "options": [
+        "Bugs, config mistakes and bad deploys still break guarantees",
+        "Batch is always right",
+        "Streams can't count"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Guarantees assume correct code and setup. An independent check catches when they don't hold." },
+        "wrong": { "body": "Guarantees hold only if everything is configured right. Batch checks that they held." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which are needed for exactly-once click billing?",
+      "options": [
+        { "text": "Checkpoints with offsets and state together", "correct": true },
+        { "text": "Transactional or idempotent output", "correct": true },
+        { "text": "A nightly comparison with batch", "correct": true },
+        { "text": "A network that never redelivers", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Redelivery still happens. Its effect is made to happen once." },
+        "wrong": { "body": "You can't stop redelivery. Checkpoints, safe output and checks make its effect count once." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The checkpoint idea comes from a classic algorithm.",
+      "visual": {
+        "template": "fact",
+        "company": "Apache Flink",
+        "icon": "layers",
+        "text": "Flink takes checkpoints by sending barrier markers through the stream, based on the Chandy-Lamport snapshot algorithm. Each operator saves its state when a barrier arrives, giving a consistent snapshot without stopping the job."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Exactly-once means each event's effect appears once, not one delivery.",
+        "Checkpoints save input offsets and state together.",
+        "Outputs must be transactional or idempotent; outside effects need keys.",
+        "Reconcile stream totals against a batch count."
+      ]
+    }
+  ]
+}

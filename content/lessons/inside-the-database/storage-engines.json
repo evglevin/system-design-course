@@ -1,0 +1,324 @@
+{
+  "description": "How databases store data on disk: write-ahead logs, B-tree vs LSM-tree engines, memtables, SSTables and compaction, Bloom filters and amplification.",
+  "overview": [
+    "Below every query sits a storage engine: the part of the database that decides how bytes are laid out on disk and in memory. You rarely choose it directly, but you choose it every time you pick a database, and it explains why some stores swallow hundreds of thousands of writes a second while others shine at reads and in-place updates.",
+    "You will start with the write-ahead log, the append-only record that lets a database promise a committed write survives a crash. You have already met it twice without the name: replicas replay it, and change data capture reads it. Then you will compare the two dominant engine designs. B-tree engines, behind Postgres and MySQL, update sorted pages in place. Log-structured merge trees, or LSM trees, behind Cassandra and RocksDB, buffer writes in memory, flush them to disk as sorted, immutable files called SSTables, and merge those files in the background through compaction.",
+    "LSM trees make writes cheap but reads harder, because a key may live in any of several files. You will see how Bloom filters, tiny probabilistic structures that can say “definitely not here”, let a read skip most of those files, and why that same trick reappears in crawlers and counting sketches later in the course. Finally you will name the costs every engine trades between: write amplification, read amplification and space amplification, and match Dashbite workloads, such as courier location pings and order updates, to the engine that suits them."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Before changing any data page, the database appends the change to a write-ahead log and flushes it to disk.",
+      "visual": {
+        "template": "steps",
+        "title": "committing an order",
+        "in": { "icon": "order", "label": "INSERT order 981" },
+        "out": { "icon": "check", "label": "commit confirmed" },
+        "steps": [
+          "Append the change to the write-ahead log",
+          "Flush the log to disk",
+          "Confirm the commit",
+          "Update the data pages later, in memory first"
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "The server crashes after the commit is confirmed but before the data pages reach disk. Is order 981 lost?",
+      "options": [
+        "No: on restart, the database replays the log",
+        "Yes: the pages never reached disk",
+        "Only if the order was large"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The log is on disk, so recovery replays it and rebuilds the missing page changes."
+        },
+        "wrong": {
+          "body": "The write-ahead log reached disk before the commit was confirmed. Replaying it restores the order."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "The same log is what streaming replicas replay and what change data capture reads.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The log is an ordered record of every change, which is exactly what replicas and CDC need."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Replication and CDC both consume the database's own change log."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Two families of storage engine.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "B-tree",
+            "items": [
+              { "icon": "tree", "label": "sorted pages" },
+              { "icon": "refresh", "label": "update in place" }
+            ],
+            "text": "Postgres, MySQL. Steady reads."
+          },
+          {
+            "label": "LSM tree",
+            "items": [
+              { "icon": "list-ordered", "label": "append + sort" },
+              { "icon": "merge", "label": "merge later" }
+            ],
+            "text": "Cassandra, RocksDB. Cheap writes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "An LSM tree buffers writes in memory, writes them out as sorted immutable files, and merges files in the background.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "w", "icon": "send", "label": "write", "x": 0.06, "y": 0.5 },
+          {
+            "id": "m",
+            "icon": "memory",
+            "label": "memtable",
+            "caption": "sorted, in memory",
+            "x": 0.35,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "s1", "icon": "file", "label": "SSTable 3", "x": 0.68, "y": 0.1 },
+          { "id": "s2", "icon": "file", "label": "SSTable 2", "x": 0.68, "y": 0.9 },
+          { "id": "c", "icon": "merge", "label": "compaction", "x": 0.95, "y": 0.5, "muted": true }
+        ],
+        "edges": [
+          { "from": "w", "to": "m" },
+          { "from": "m", "to": "s1", "label": "flush" },
+          { "from": "s1", "to": "c", "style": "dashed", "tint": "muted" },
+          { "from": "s2", "to": "c", "style": "dashed", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "order",
+      "prompt": "Follow a write through an LSM engine.",
+      "items": [
+        "Append it to the write-ahead log",
+        "Insert it into the in-memory memtable",
+        "When the memtable is full, flush it as a sorted SSTable",
+        "Compaction later merges SSTables into bigger ones"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Every disk write is sequential: log appends, whole-file flushes and merges."
+        },
+        "wrong": { "body": "Log, memtable, flush to an SSTable, then background compaction." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Courier apps send 50,000 location pings a second, almost all new rows. Which engine suits this best?",
+      "options": ["An LSM tree", "A B-tree", "Either; writes cost the same"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "LSM engines turn heavy writes into fast sequential appends instead of scattered page updates."
+        },
+        "wrong": {
+          "body": "Write-heavy ingest is the LSM tree's strength: appends and sequential flushes."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Reads are harder. A key might be in the memtable or any SSTable, so the engine checks newest first.",
+      "visual": {
+        "template": "log",
+        "title": "read courier:812",
+        "lines": [
+          { "level": "info", "text": "memtable → not found" },
+          { "level": "info", "text": "SSTable 7 → not found" },
+          { "level": "info", "text": "SSTable 6 → not found" },
+          { "level": "info", "text": "SSTable 5 → found (19:04:12)" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A read for a key that doesn't exist must check every SSTable. What avoids opening most of them?",
+      "options": [
+        "A Bloom filter per SSTable",
+        "Bigger memtables",
+        "Reading SSTables in random order"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A small in-memory filter answers “definitely not in this file” without touching disk."
+        },
+        "wrong": { "body": "Bloom filters let the engine skip files that can't contain the key." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "A Bloom filter is a small bit array. It answers “definitely not here” or “maybe here”, using a few kilobytes per million keys.",
+      "visual": {
+        "template": "table",
+        "columns": ["Filter says", "Truth", "Happens"],
+        "rows": [
+          { "cells": ["not here", "not here", "skip the file"] },
+          { "cells": ["maybe", "here", "read the file, find it"] },
+          { "cells": ["maybe", "not here", "wasted read (rare)"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "A Bloom filter can wrongly say “maybe here”, but never wrongly says “not here”.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "False positives cost an extra read; false negatives can't happen, so skipping is always safe."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Every added key sets its bits, so a present key always passes. Absent keys sometimes do too."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "What does compaction achieve?",
+      "options": [
+        { "text": "Fewer files for each read to check", "correct": true },
+        { "text": "Old versions of a key are discarded", "correct": true },
+        { "text": "Deleted keys and their tombstones are finally removed", "correct": true },
+        { "text": "Writes no longer need the write-ahead log", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Compaction keeps reads fast and space under control, at the cost of background disk work."
+        },
+        "wrong": {
+          "body": "It merges files, drops overwritten values and removes tombstones. The log is still needed."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Compaction competes with live traffic for disk. Heavy compaction shows up in read latency.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "compaction MB/s", "tint": "warn", "values": [20, 25, 180, 210, 40, 20] },
+          { "label": "read p99 (ms)", "tint": "wrong", "values": [4, 4, 19, 23, 6, 4] }
+        ],
+        "x_labels": ["14:00", "14:10", "14:20", "14:30", "14:40", "14:50"]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each kind of amplification to its meaning.",
+      "pairs": [
+        { "left": "Write amplification", "right": "Bytes written to disk per byte of data" },
+        { "left": "Read amplification", "right": "Places checked for each read" },
+        { "left": "Space amplification", "right": "Old versions still taking up disk" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Every engine trades these three against each other." },
+        "wrong": {
+          "body": "Writes: extra bytes written. Reads: extra places checked. Space: extra copies kept."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Strength of a B-tree engine or an LSM engine?",
+      "bins": [{ "icon": "tree", "label": "B-tree" }, { "icon": "list-ordered", "label": "LSM" }],
+      "items": [
+        { "text": "Predictable latency for point reads", "bin": 0 },
+        { "text": "Cheap in-place updates of one row", "bin": 0 },
+        { "text": "Huge volumes of inserts", "bin": 1 },
+        { "text": "Sequential writes that suit cheap disks", "bin": 1 },
+        { "text": "Good compression of sorted files", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "B-trees favour reads and updates; LSM trees favour writes and compact storage."
+        },
+        "wrong": {
+          "body": "Steady reads and in-place updates: B-tree. Heavy ingest, sequential writes, compression: LSM."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Dashbite's orders table sees frequent reads and status updates on recent orders. Which engine fits?",
+      "options": ["A B-tree engine, like Postgres", "An LSM engine", "Neither"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Mixed reads and in-place updates of individual rows are where B-trees are strongest."
+        },
+        "wrong": { "body": "Read-heavy work with small updates suits a B-tree engine." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Most LSM engines trace back to one paper.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Google's 2006 Bigtable paper described memtables, immutable SSTables, compactions and Bloom filters. Cassandra, HBase, LevelDB and RocksDB all follow that design."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "The write-ahead log makes commits durable and feeds replicas and CDC.",
+        "B-trees update sorted pages in place; LSM trees append and merge later.",
+        "Bloom filters let LSM reads skip files that can't hold the key.",
+        "Engines trade write, read and space amplification; match them to the workload."
+      ]
+    }
+  ]
+}

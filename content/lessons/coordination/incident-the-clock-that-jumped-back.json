@@ -1,0 +1,317 @@
+{
+  "description": "Incident: one server's clock steps back eight seconds, producing duplicate order IDs and two dispatch leaders. Trace it to the clocks and fix every assumption.",
+  "overview": [
+    "Saturday, 20:14, the busiest hour of the week. For eight seconds, a small share of checkouts fails with duplicate key errors, a message nobody has seen since Dashbite switched to Snowflake-style IDs. A few minutes later, couriers start reporting that they have been assigned two orders at once. The two problems look unrelated. They are not.",
+    "In this incident you will follow the evidence to a single server whose clock was stepped back by eight seconds after it synchronised with a faulty time source. Its ID generator reused timestamps it had already used, producing IDs that already existed. The same server was running the dispatch leader, which timed its lease and its renewals with wall-clock times. When the clock went back, the renewal came eight seconds late and the leader believed it still had plenty of lease left, while the coordination service, using its own timing, had already expired the lease and elected a new leader. For a few seconds, two leaders assigned couriers.",
+    "As the on-call engineer you will contain the damage quickly, then fix every assumption the jump exposed, using the clocks and locks lessons from this unit: an ID generator that refuses to run backwards, lease timing on the monotonic clock, fencing tokens on courier assignments, and several time sources with an alert on clock offset. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Saturday, 20:14, peak dinner time.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Duplicate key errors on order insert",
+        "service": "orders-api",
+        "time": "Sat 20:14",
+        "detail": "1.9% of checkouts failing"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The errors all come from one host.",
+      "visual": {
+        "template": "log",
+        "title": "orders-api-7",
+        "lines": [
+          {
+            "time": "20:14:02",
+            "level": "warn",
+            "text": "chrony: clock stepped back 8.2 s (source ntp-3)"
+          },
+          {
+            "time": "20:14:02",
+            "level": "error",
+            "text": "insert order 7395...: duplicate key orders_pkey"
+          },
+          {
+            "time": "20:14:05",
+            "level": "error",
+            "text": "insert order 7395...: duplicate key orders_pkey"
+          },
+          { "time": "20:14:10", "level": "info", "text": "inserts succeeding again" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why did the clock step produce duplicate order IDs?",
+      "options": [
+        "The generator reissued timestamps from the last 8 s with the same machine ID and sequences",
+        "Two hosts share a machine ID",
+        "The database lost its index"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Same time bits, same machine bits, same sequence: the exact IDs it had issued 8 seconds earlier."
+        },
+        "wrong": {
+          "body": "Snowflake IDs are time + machine + sequence. Replaying 8 seconds of time replays the same IDs."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "The duplicates could only clash with IDs that orders-api-7 itself had issued.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Other hosts have different machine IDs, so their IDs differ even at the same timestamp."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "The machine bits differ between hosts, so only this host's own recent IDs repeated."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "orders-api-7 also ran the dispatch leader. Its log tells the second story.",
+      "visual": {
+        "template": "log",
+        "title": "dispatch",
+        "lines": [
+          {
+            "time": "20:14:02",
+            "level": "info",
+            "text": "dispatch-7: lease remaining 9.6 s (wall clock)"
+          },
+          {
+            "time": "20:14:04",
+            "level": "info",
+            "text": "etcd: lease expired; dispatch-2 is leader"
+          },
+          {
+            "time": "20:14:06",
+            "level": "error",
+            "text": "courier 812 assigned to 5501 (dispatch-7)"
+          },
+          {
+            "time": "20:14:06",
+            "level": "error",
+            "text": "courier 812 assigned to 5502 (dispatch-2)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why did dispatch-7 think its lease had 9.6 seconds left after etcd had expired it?",
+      "options": [
+        "It subtracted wall-clock times, and the clock had jumped back",
+        "etcd expired the lease early by mistake",
+        "Leases can't be measured"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "When “now” moves back 8 s, “expiry − now” grows by 8 s. Real time kept passing; etcd noticed."
+        },
+        "wrong": {
+          "body": "Its wall clock went back, so remaining time looked longer. etcd measured real elapsed time."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "multi",
+      "prompt": "Which design mistakes did the clock jump expose?",
+      "options": [
+        { "text": "The ID generator didn't check for a backwards clock", "correct": true },
+        { "text": "Lease time was measured with the wall clock", "correct": true },
+        { "text": "Courier assignments carried no fencing token", "correct": true },
+        { "text": "Using etcd for leader election", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "etcd behaved correctly. The bugs were in how the clients treated time and stale leaders."
+        },
+        "wrong": {
+          "body": "The generator, the wall-clock lease and the missing fencing were the mistakes. etcd did its job."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "What's the fastest safe mitigation?",
+      "options": [
+        "Drain orders-api-7, stop its dispatch instance and fix its time source",
+        "Restart every server in the region",
+        "Turn off order IDs"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Good call",
+          "body": "Isolate the one bad host. dispatch-2 is already a healthy leader."
+        },
+        "wrong": {
+          "body": "Only one host is affected. Remove it from rotation and correct its clock."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Why one host? It was configured with a single time source, and that source was wrong.",
+      "visual": {
+        "template": "table",
+        "columns": ["Time source", "Offset", "Used by orders-api-7"],
+        "rows": [
+          { "cells": ["ntp-1", "+0.3 ms", "no"] },
+          { "cells": ["ntp-2", "−0.5 ms", "no"] },
+          { "cells": ["ntp-3", "−8.2 s", "yes, only source"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How should hosts be protected from one bad time source?",
+      "options": [
+        "Use several sources so outliers are outvoted, and alert on large offsets",
+        "Sync with one source more often",
+        "Turn off time sync"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "With three or more sources, a wildly wrong one is rejected. An offset alert catches the rest."
+        },
+        "wrong": {
+          "body": "Use multiple sources so one bad one can't win, and monitor clock offset."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "build",
+      "prompt": "Fix each assumption about time.",
+      "slots": ["ID generator", "lease timing", "courier assignments"],
+      "tray": [
+        { "text": "Refuse IDs until time passes the last one used" },
+        { "text": "Measure on the monotonic clock" },
+        { "text": "Write with a fencing token the store checks" },
+        { "text": "Use a longer lease" },
+        { "text": "Sync clocks every second" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Never run IDs backwards, time leases monotonically, and let the store reject stale leaders."
+        },
+        "wrong": {
+          "body": "Guard the generator, use the monotonic clock for leases, and fence assignments."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The fixed generator would rather pause than repeat itself.",
+      "visual": {
+        "template": "code",
+        "title": "snowflake.py",
+        "language": "python",
+        "code": "def next_id(self):\n    now = wall_ms()\n    if now < self.last_ms:\n        wait_until(self.last_ms)\n        now = wall_ms()\n        metrics.inc(\"clock_backwards\")\n    ..."
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Drain orders-api-7", "bin": 0 },
+        { "text": "Reassign the double-booked couriers", "bin": 0 },
+        { "text": "Backwards-clock guard in the ID generator", "bin": 1 },
+        { "text": "Fencing tokens on assignments", "bin": 1 },
+        { "text": "Three time sources and an offset alert", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Contain and repair customer impact now; fix the assumptions properly later."
+        },
+        "wrong": {
+          "body": "Tonight: isolate the host and fix the assignments. Next week: code and config changes."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this incident?",
+      "options": [
+        { "text": "Wall clocks can go backwards; design for it", "correct": true },
+        { "text": "Durations and leases belong on the monotonic clock", "correct": true },
+        { "text": "Leases need fencing for correctness", "correct": true },
+        { "text": "NTP keeps every clock exactly right", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Time is an input that can be wrong. Code that depends on it must defend itself."
+        },
+        "wrong": {
+          "body": "Clocks jump, durations need monotonic time, and leases need fencing. NTP isn't perfect."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "1.9% checkouts failed 8 s; 37 double assignments"] },
+          { "cells": ["Trigger", "clock stepped back 8.2 s on one host"] },
+          { "cells": ["Causes", "no backwards guard, wall-clock lease, no fencing"] },
+          { "cells": ["Fixes", "guard, monotonic leases, fencing, 3 sources"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "A clock stepped back 8 s, so the ID generator replayed old IDs.",
+        "The dispatch leader timed its lease with the wall clock and overstayed it.",
+        "Without fencing, two leaders assigned the same couriers.",
+        "Guard against backwards clocks, time leases monotonically, fence writes, use several time sources."
+      ]
+    }
+  ]
+}

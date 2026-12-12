@@ -1,0 +1,228 @@
+{
+  "description": "Incident: a chef's follower count explodes after a TV appearance, and one post buries every feed update behind millions of fan-out jobs. Find why and fix it.",
+  "overview": [
+    "Saturday, 20:30. Restaurants report that their Kitchen Stories posts are taking twenty-five minutes to appear in followers' feeds, and the queue age alarm from the async unit is firing for the feed fan-out workers. The workers are healthy and busy, the feed cache is up, and the number of posts is normal for a Saturday. Something is clogging the pipeline.",
+    "In this incident you will trace the backlog to a single post. Chef Rosa appeared on a television cooking show that afternoon and her follower count jumped from forty thousand to almost three million in a few hours. The news feed lesson's hybrid design should have treated her as a huge account and merged her posts at read time. But the follower counts used to make that choice were recalculated once a night, so at 20:05 the system still believed she had forty thousand followers and fanned her new post out on write: three million feed updates, placed on the same queue as every other restaurant's posts.",
+    "As the on-call engineer you will stop the flood, let the backlog drain and get ordinary posts moving again. Then you will fix the causes with ideas from across the course: decide fan-out with a live follower count at the moment of posting, cap how much fan-out one post may create, isolate large fan-outs on their own queue so they can't starve the rest, and alert on queue age per kind of work. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Saturday, 20:30.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Feed fan-out oldest job over 20 minutes",
+        "service": "feed-fanout",
+        "time": "Sat 20:30",
+        "detail": "posts appearing in feeds 25 min late"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The fan-out queue's depth since 20:00.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "jobs waiting (thousands)", "tint": "wrong", "values": [2, 2, 2900, 2600, 2300, 2000] }],
+        "x_labels": ["19:50", "20:00", "20:05", "20:15", "20:25", "20:35"],
+        "caption": "feed-fanout queue"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The queue jumped by about 2.9 million jobs in one step at 20:05. What does that suggest?",
+      "options": [
+        "One event created millions of jobs at once",
+        "Workers suddenly slowed down",
+        "Many restaurants posted at once"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A step change points at one source, not a gradual rise in traffic." },
+        "wrong": { "body": "Normal posting rises gradually. A single step means one huge burst." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The fan-out log at 20:05.",
+      "visual": {
+        "template": "log",
+        "title": "feed-fanout",
+        "lines": [
+          { "time": "20:05:02", "text": "post p_120044 by chef:rosa" },
+          { "time": "20:05:02", "text": "followers (nightly count): 41,200 → fan-out on write" },
+          { "time": "20:05:09", "level": "warn", "text": "enqueued 2,914,380 feed updates" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why was Chef Rosa's post fanned out on write?",
+      "options": [
+        "The decision used last night's follower count of 41,200, below the 1M threshold",
+        "The hybrid design was turned off",
+        "She asked for it"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Her real count was 2.9 million. A stale number made the wrong choice." },
+        "wrong": { "body": "The threshold worked, but on a count that was hours out of date." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Ordinary restaurants' posts were delayed because they wait in the same queue behind Chef Rosa's jobs.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "A shared queue is first in, first out. One huge burst delays everyone behind it." },
+        "wrong": { "title": "It's true", "body": "With one queue, ordinary posts wait behind 2.9 million jobs." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the fastest safe mitigation?",
+      "options": [
+        "Flag Chef Rosa as a pull account and drop her remaining fan-out jobs",
+        "Add 10 times more workers",
+        "Delete her post"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Readers will now merge her posts at read time, so the queued jobs aren't needed." },
+        "wrong": { "body": "Switch her to pull and discard the jobs. Scaling workers also floods the feed cache." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "After the switch, followers who hadn't received the post yet will still see it.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Their feed now pulls her recent posts at read time and merges them in." },
+        "wrong": { "title": "It's true", "body": "Pull accounts are merged in on read, so nobody misses the post." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "After the mitigation at 20:41, the queue drains in minutes.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "jobs waiting (thousands)", "tint": "right", "values": [1950, 12, 3, 2, 2] }],
+        "x_labels": ["20:40", "20:42", "20:45", "20:50", "21:00"],
+        "caption": "feed-fanout queue"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "build",
+      "prompt": "Fix each cause.",
+      "slots": ["stale follower count", "one post, millions of jobs", "shared queue"],
+      "tray": [
+        { "text": "Read a live follower count when the post is published" },
+        { "text": "Switch to pull above a fan-out cap per post" },
+        { "text": "Put large fan-outs on their own queue" },
+        { "text": "Recount followers twice a night" },
+        { "text": "Limit chefs' follower counts" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Decide on fresh data, cap the blast, and isolate the big work." },
+        "wrong": { "body": "Live counts, a fan-out cap and a separate queue for large fan-outs." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Why a separate queue for large fan-outs, even with a cap?",
+      "options": [
+        "So any big burst can't delay ordinary posts: a bulkhead",
+        "Queues are cheaper when separate",
+        "Large fan-outs need different code"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Bulkheads from the resilience unit: separate pools for separate kinds of work." },
+        "wrong": { "body": "Isolate work so one kind can't starve another." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which alerts would have pointed at the cause sooner?",
+      "options": [
+        { "text": "Jobs enqueued by a single post above a limit", "correct": true },
+        { "text": "Queue age per queue", "correct": true },
+        { "text": "Follower growth for an account far above normal", "correct": true },
+        { "text": "CPU on the feed workers", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The workers looked healthy throughout. Alert on the work, not the machines." },
+        "wrong": { "body": "Burst size, queue age and unusual follower growth. CPU looked fine." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Flag Chef Rosa as a pull account", "bin": 0 },
+        { "text": "Drop her queued fan-out jobs", "bin": 0 },
+        { "text": "Live follower count at publish time", "bin": 1 },
+        { "text": "Separate queue for large fan-outs", "bin": 1 },
+        { "text": "Alert on per-post fan-out size", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Unblock feeds tonight, then fix the design." },
+        "wrong": { "body": "Tonight: switch her to pull and clear the jobs. Then the structural fixes." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "The lesson is that fan-out on write was the wrong design.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The hybrid was right. It made a decision on stale data, with no limit or isolation." },
+        "wrong": { "title": "It's false", "body": "The design was sound. Stale inputs and a missing cap were the problem." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "posts up to 36 min late, 20:05–20:42"] },
+          { "cells": ["Trigger", "2.9M-follower post fanned out on write"] },
+          { "cells": ["Causes", "nightly follower count, no cap, shared queue"] },
+          { "cells": ["Fixes", "live count, fan-out cap, separate queue, alerts"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "A stale follower count sent a huge account down the fan-out-on-write path.",
+        "2.9 million jobs in a shared queue delayed every other post.",
+        "Switching her to pull and dropping the jobs cleared the backlog.",
+        "Decide on live data, cap fan-out per post, and isolate big work."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,281 @@
+{
+  "description": "Incident: sponsored-click counts jump after a routine upgrade and restaurants' budgets run out by lunch. Trace it to a restart without state and fix it.",
+  "overview": [
+    "Thursday, 11:20. Restaurants start calling support: their daily budget for sponsored listings, which normally lasts until evening, has already run out. The clicks dashboard shows a sudden jump in billed clicks at about half past ten, but traffic and orders look completely normal. Restaurants are being charged for clicks that never happened.",
+    "In this incident you will follow the evidence to the sponsored-clicks stream job built in this unit. At 10:30 it was upgraded to a new version. The new version could not load the old version's saved state, so the engineer started it without state and, to avoid losing data, reset its input offsets to the start of the day. The job then reprocessed every click since midnight from empty counts. That alone would have been harmless if its output were absolute values per window, as the exactly-once lesson recommended. But this sink added each window's increment to a running total, so every click from midnight to 10:30 was billed a second time within a few minutes.",
+    "As the on-call engineer you will stop the overcharging quickly, then restore correct totals using the nightly batch count of raw clicks, which reconciles the stream as you learned to do. Finally, you will fix the causes with ideas from this unit and earlier ones: upgrades that carry state across versions, absolute upserts instead of increments, a job that refuses to start without state unless told to, and an alert that compares stream and batch totals during the day. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Thursday, 11:20.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Sponsored budgets exhausted early",
+        "service": "ads-billing",
+        "time": "Thu 11:20",
+        "detail": "212 restaurants out of budget before lunch"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Billed clicks jumped at 10:30. Orders and app traffic didn't change.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "billed clicks", "tint": "wrong", "values": [10, 12, 14, 62, 18, 19] },
+          { "label": "app sessions", "tint": "muted", "values": [10, 12, 14, 16, 18, 19] }
+        ],
+        "x_labels": ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"],
+        "caption": "thousands per half hour"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Billed clicks jumped while sessions didn't. What does that suggest?",
+      "options": ["A counting problem, not real traffic", "A bot attack", "A marketing campaign"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Real clicks would come with real sessions. Look at the pipeline."
+        },
+        "wrong": {
+          "body": "Real traffic would raise sessions too. Something counted clicks twice."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The job's deploy log from 10:30.",
+      "visual": {
+        "template": "log",
+        "title": "clicks-job",
+        "lines": [
+          { "time": "10:31", "text": "deploy v14 → v15" },
+          { "time": "10:32", "level": "error", "text": "restore failed: state schema changed" },
+          { "time": "10:34", "level": "warn", "text": "starting WITHOUT state (manual flag)" },
+          { "time": "10:34", "level": "warn", "text": "offsets reset to 00:00 to avoid gaps" },
+          { "time": "10:34", "text": "processing 2.1M events from 00:00" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The billing sink adds each window's new clicks to a running total.",
+      "visual": {
+        "template": "code",
+        "title": "billing sink",
+        "language": "sql",
+        "code": "UPDATE budgets\nSET spent_clicks = spent_clicks + :delta\nWHERE restaurant = :r;"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why did reprocessing from midnight bill the morning's clicks again?",
+      "options": [
+        "Clicks since midnight were added to totals that already included them",
+        "The new version counts each click twice",
+        "The log duplicated events"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Fresh state, old offsets, and an incrementing sink: every replayed click was added again."
+        },
+        "wrong": {
+          "body": "The replay re-sent increments for clicks already billed, and the sink added them."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "If the sink had written absolute counts per window, the replay would have been harmless.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Recomputed windows would overwrite the same values. Absolute upserts are idempotent."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Writing “window 08:00 = 412” twice gives 412. Adding 412 twice doesn't."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "What's the first thing to do?",
+      "options": [
+        "Pause ads billing so restaurants stop being charged",
+        "Delete the clicks topic",
+        "Roll back the job and replay from midnight again"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Good call",
+          "body": "Stop the harm first. Correct totals can be worked out after."
+        },
+        "wrong": {
+          "body": "Stop charging first. Another replay into the same sink would add the clicks a third time."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Where do the correct totals for today come from?",
+      "options": [
+        "A batch count of raw click events since midnight",
+        "Halving every total",
+        "The stream job's current state"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The raw events are the truth. Halving would be wrong for clicks after 10:34, which were billed once."
+        },
+        "wrong": {
+          "body": "Recount from the raw events, as reconciliation does. Guessing a factor isn't safe."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "order",
+      "prompt": "Put the recovery in order.",
+      "items": [
+        "Pause ads billing",
+        "Count today's clicks from raw events in batch",
+        "Set each restaurant's spent clicks to the batch total",
+        "Restart the job, writing absolute counts",
+        "Resume billing and refund overcharges"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Stop, recount, correct, fix the sink, then resume and refund."
+        },
+        "wrong": {
+          "body": "Pause, recount from raw events, correct totals, fix the job, then resume and refund."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "build",
+      "prompt": "Fix each cause.",
+      "slots": ["incrementing sink", "state lost on upgrade", "slow detection"],
+      "tray": [
+        { "text": "Upsert absolute counts per window" },
+        { "text": "Migrate state across versions; refuse stateless starts" },
+        { "text": "Compare stream and batch totals every hour" },
+        { "text": "Never upgrade the job" },
+        { "text": "Bigger budget per restaurant" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Idempotent output, state that survives upgrades, and an independent check."
+        },
+        "wrong": {
+          "body": "Absolute upserts, state migration with a guard, and frequent reconciliation."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "Starting without state but from the latest offsets would have been safe.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "No double counting, but clicks that arrived while the job was down would be skipped and never billed."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "It would undercount instead: clicks during the restart would never be counted."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it today, or plan it for next week?",
+      "bins": [{ "icon": "siren", "label": "today" }, { "icon": "calendar", "label": "next week" }],
+      "items": [
+        { "text": "Pause billing and correct totals", "bin": 0 },
+        { "text": "Refund overcharged restaurants", "bin": 0 },
+        { "text": "Change the sink to absolute upserts", "bin": 1 },
+        { "text": "Hourly stream vs batch check", "bin": 1 },
+        { "text": "Block stateless restarts by default", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Fix the money today; fix the system carefully next." },
+        "wrong": {
+          "body": "Today: stop charges, correct and refund. Next week: the engineering fixes."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this job?",
+      "options": [
+        { "text": "Outputs should be safe to write twice", "correct": true },
+        { "text": "State and offsets must move together", "correct": true },
+        { "text": "Anything billed needs an independent check", "correct": true },
+        { "text": "Never reset offsets under any circumstances", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Resetting offsets is fine when the output is idempotent and state matches."
+        },
+        "wrong": {
+          "body": "Resets can be safe with idempotent output. The other three are the real lessons."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "00:00–10:30 clicks billed twice; 212 budgets"] },
+          { "cells": ["Trigger", "stateless restart with offsets reset to 00:00"] },
+          { "cells": ["Causes", "incrementing sink, no state migration, no check"] },
+          { "cells": ["Fixes", "absolute upserts, state guard, hourly reconciliation"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "A restart with empty state reprocessed every click since midnight.",
+        "The sink added increments, so every replayed click was billed twice.",
+        "Correct totals came from a batch recount of raw events.",
+        "Write absolute values, keep state with offsets, reconcile often."
+      ]
+    }
+  ]
+}

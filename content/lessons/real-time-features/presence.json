@@ -1,0 +1,279 @@
+{
+  "description": "Show who is online: heartbeats with timeouts, last seen times, telling only the people who care, and keeping flaky connections from making status flicker.",
+  "overview": [
+    "Restaurants want to see whether their regular couriers are online right now, and customers in a chat want to know if the courier is there to read their message. That small green dot is called presence. It looks trivial, but it is the failure detection problem from the coordination unit applied to millions of phones, and it has to be cheap because every connected device takes part.",
+    "A device is online while its heartbeats keep arriving. The WebSocket connection from the chat lesson already sends regular pings, so the presence service records the time of the last one, and if nothing arrives for a while the device is marked offline. A closed connection is a clearer signal, but phones often vanish without closing anything, so the timeout is what you rely on. Like any failure detector, a short timeout is quick but wrong more often, and a long one is accurate but slow.",
+    "The expensive part is telling others. If every status change were broadcast to everyone, a single courier going through a tunnel would wake up millions of devices. You will send presence only to those who are currently looking at that person, using pub/sub subscriptions that come and go as screens open and close. You will also stop a flaky connection from flickering between online and offline, and decide when a vague “last seen 5 minutes ago” is more useful than a precise dot."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Presence: is this person online right now?",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "courier", "label": "Sam · online", "tint": "right" },
+          { "icon": "courier", "label": "Priya · 5 min ago", "tint": "muted" },
+          { "icon": "courier", "label": "Leo · offline", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Each connected device sends a heartbeat every 20 seconds. The service stores the time of the last one.",
+      "visual": {
+        "template": "code",
+        "title": "presence store",
+        "language": "text",
+        "code": "SET presence:courier:812 1731601420\n    EX 60\n# expires if no heartbeat for 60 s"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why can't presence rely on the connection closing?",
+      "options": [
+        "Phones often lose signal or get killed without closing anything",
+        "Connections never close",
+        "Closing is too slow"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Silence looks the same whether the phone died or just entered a lift. A timeout catches it."
+        },
+        "wrong": { "body": "Many disconnects are silent. Only missing heartbeats reveal them." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "What does each heartbeat timeout give you?",
+      "pairs": [
+        { "left": "10 seconds", "right": "Quick, but flickers on brief signal loss" },
+        { "left": "60 seconds", "right": "Balanced for most screens" },
+        { "left": "10 minutes", "right": "Steady, but online long after leaving" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "The same trade-off as any failure detector: speed against false alarms."
+        },
+        "wrong": { "body": "Shorter timeouts react faster and are wrong more often." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "When a user closes the app normally, the device should send an explicit offline message.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Use clear signals when you get them; the timeout is the fallback."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "A clean goodbye updates status at once. Timeouts handle the rest."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Telling others is the expensive part. Send changes only to those currently looking.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "p", "icon": "heartbeat", "label": "presence service", "x": 0.08, "y": 0.5 },
+          {
+            "id": "t",
+            "icon": "topic",
+            "label": "courier:812",
+            "x": 0.45,
+            "y": 0.5,
+            "tint": "accent",
+            "caption": "presence topic"
+          },
+          { "id": "a", "icon": "phone", "label": "customer in chat", "x": 0.88, "y": 0.15 },
+          { "id": "b", "icon": "restaurant", "label": "restaurant screen", "x": 0.88, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "p", "to": "t" },
+          { "from": "t", "to": "a" },
+          { "from": "t", "to": "b" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why not push every status change to all of a courier's past contacts?",
+      "options": [
+        "Most aren't looking, and statuses change constantly; it's mostly wasted messages",
+        "Contacts don't want to know",
+        "It's not possible"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Subscribe when a screen opens, unsubscribe when it closes."
+        },
+        "wrong": {
+          "body": "Only open screens need updates. Everyone else can read status on demand."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A restaurant opens its couriers screen with 30 couriers. How does it get their current status?",
+      "options": [
+        "Fetch all 30 statuses once, then subscribe to changes",
+        "Wait for each courier's next change",
+        "Poll every courier every second"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Snapshot, then live updates: the usual pattern for live screens."
+        },
+        "wrong": { "body": "Read the current state once, then subscribe for changes." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "A courier on a patchy network flickers between online and offline.",
+      "visual": {
+        "template": "log",
+        "title": "presence:courier:812",
+        "lines": [
+          { "time": "19:40:00", "text": "online" },
+          { "time": "19:40:12", "level": "warn", "text": "offline" },
+          { "time": "19:40:15", "text": "online" },
+          { "time": "19:40:31", "level": "warn", "text": "offline" },
+          { "time": "19:40:33", "text": "online" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How do you stop the flicker?",
+      "options": [
+        "Show online at once, but wait a grace period before showing offline",
+        "Hide presence for this courier",
+        "Send heartbeats every second"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A short reconnect within the grace period never shows as offline."
+        },
+        "wrong": {
+          "body": "Delay going offline. Brief drops disappear, real departures still show."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "“Last seen 5 minutes ago” is often more useful than a precise online dot.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It's honest about uncertainty, and cheap: no live updates needed."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "A last-seen time needs no subscriptions and is rarely misleading."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A courier has two phones, one online and one off. What's their status?",
+      "options": ["Online: any device online means online", "Offline", "Half online"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Track presence per device, then combine per person." },
+        "wrong": { "body": "Presence is per device, combined per person: any online device wins." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which keep presence cheap at scale?",
+      "options": [
+        { "text": "Expiring keys instead of explicit offline writes", "correct": true },
+        { "text": "Subscriptions only from open screens", "correct": true },
+        { "text": "A grace period before going offline", "correct": true },
+        { "text": "Broadcasting every change to all users", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Most of the cost is fan-out, so keep it to those who are watching."
+        },
+        "wrong": {
+          "body": "Expiry, targeted subscriptions and debouncing. Never broadcast to everyone."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Live dot, or last seen time?",
+      "bins": [
+        { "icon": "circle-dot", "label": "live dot" },
+        { "icon": "clock", "label": "last seen" }
+      ],
+      "items": [
+        { "text": "Courier in an open chat", "bin": 0 },
+        { "text": "Courier on the dispatch map", "bin": 0 },
+        { "text": "Restaurant's list of past couriers", "bin": 1 },
+        { "text": "Customer profile seen by support", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Live where someone is acting on it now; last seen everywhere else."
+        },
+        "wrong": { "body": "Use live status where decisions are being made right now." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Presence has been tuned at huge scale.",
+      "visual": {
+        "template": "fact",
+        "company": "Slack",
+        "icon": "circle-dot",
+        "text": "Slack changed its real-time API so that clients subscribe to presence only for the users they are currently showing, instead of receiving status changes for everyone in a large workspace."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Presence is failure detection: heartbeats plus a timeout.",
+        "Expiring keys mark devices offline without extra writes.",
+        "Push changes only to screens that are watching; snapshot then subscribe.",
+        "Use a grace period against flicker, and last seen where it's enough."
+      ]
+    }
+  ]
+}

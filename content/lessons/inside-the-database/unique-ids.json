@@ -1,0 +1,344 @@
+{
+  "description": "Generate unique IDs across many machines: why auto-increment breaks with shards, random UUIDs, ticket servers, Snowflake IDs, UUIDv7 and base62 short codes.",
+  "overview": [
+    "On a single database, giving each new order an ID is trivial: an auto-incrementing column hands out 1, 2, 3 and so on. In the sharding lessons Dashbite split its orders across many databases, and the trivial answer stopped working. Two shards counting on their own both produce order 1001. This lesson is about producing IDs that are unique across many machines, and choosing the right kind for each job.",
+    "You will compare the main approaches. Random UUIDs need no coordination at all and can even be generated on a phone that is offline, but they are long and, as you saw in the indexes lesson, their randomness scatters inserts across a B-tree. A ticket server hands out numbers from one central counter, which is simple but puts a single dependency in front of every insert. Snowflake-style IDs pack a timestamp, a machine number and a per-millisecond sequence into 64 bits, so they are unique without coordination and sort roughly by creation time. UUIDv7 brings the same time-first idea to the standard UUID format.",
+    "Time-based IDs depend on clocks, and you will see the first hint of a problem the next unit takes seriously: a clock that jumps backwards can produce duplicates. Finally you will build short, readable codes for Dashbite's promo links with base62 encoding, work out how many characters they need, and match each kind of ID to the job it suits."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Each shard used to number its own orders. With 16 shards, the same ID appears 16 times.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          {
+            "id": "a",
+            "icon": "shard",
+            "label": "shard 3",
+            "caption": "next id 1001",
+            "x": 0.12,
+            "y": 0.5,
+            "tint": "wrong"
+          },
+          {
+            "id": "b",
+            "icon": "shard",
+            "label": "shard 9",
+            "caption": "next id 1001",
+            "x": 0.5,
+            "y": 0.5,
+            "tint": "wrong"
+          },
+          {
+            "id": "c",
+            "icon": "shard",
+            "label": "shard 14",
+            "caption": "next id 1001",
+            "x": 0.88,
+            "y": 0.5,
+            "tint": "wrong"
+          }
+        ],
+        "edges": []
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The common ways to make IDs unique across machines.",
+      "visual": {
+        "template": "table",
+        "columns": ["Approach", "Coordination", "Sorted by time"],
+        "rows": [
+          { "cells": ["UUID v4 (random)", "none", "no"] },
+          { "cells": ["Ticket server", "central counter", "yes"] },
+          { "cells": ["Snowflake", "machine IDs only", "roughly"] },
+          { "cells": ["UUID v7", "none", "roughly"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "multi",
+      "prompt": "What's true of random UUIDs (v4)?",
+      "options": [
+        { "text": "Any machine, even an offline phone, can create one", "correct": true },
+        { "text": "Collisions are so unlikely they're ignored in practice", "correct": true },
+        { "text": "They're 128 bits, longer than a 64-bit number", "correct": true },
+        { "text": "They sort by creation time", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "No coordination and practically unique, but long and in random order."
+        },
+        "wrong": {
+          "body": "UUIDv4s are random: easy to create anywhere, practically unique, 128 bits, not time-ordered."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "Random UUIDs as primary keys make new rows land all over the B-tree index instead of at its end.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Each insert hits a random leaf page, so more pages must be in memory and more pages split."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Random keys scatter inserts across the index, unlike increasing keys that append at the end."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A ticket server keeps one central counter. To avoid a call per ID, servers grab blocks of 1,000.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "t",
+            "icon": "ticket",
+            "label": "ticket server",
+            "x": 0.15,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          {
+            "id": "a",
+            "icon": "server",
+            "label": "orders 1",
+            "caption": "ids 1001–2000",
+            "x": 0.82,
+            "y": 0.1
+          },
+          {
+            "id": "b",
+            "icon": "server",
+            "label": "orders 2",
+            "caption": "ids 2001–3000",
+            "x": 0.82,
+            "y": 0.9
+          }
+        ],
+        "edges": [{ "from": "t", "to": "a" }, { "from": "t", "to": "b" }]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What's the main risk of a ticket server?",
+      "options": [
+        "Every insert depends on one service, so it must be highly available",
+        "It produces duplicate IDs",
+        "Its IDs are too long"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Blocks of IDs soften it, but if the ticket server is down for long, nobody can get new IDs."
+        },
+        "wrong": { "body": "IDs are unique and short. The risk is the central dependency." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Snowflake-style IDs pack three parts into 64 bits, with the time first.",
+      "visual": {
+        "template": "table",
+        "columns": ["Bits", "Part", "Gives"],
+        "rows": [
+          { "cells": ["41", "milliseconds since a start date", "about 69 years"] },
+          { "cells": ["10", "machine ID", "1,024 machines"] },
+          { "cells": ["12", "sequence within the ms", "4,096 IDs per ms"] }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why can two machines create Snowflake IDs at the same millisecond without clashing?",
+      "options": [
+        "Each has its own machine ID inside the ID",
+        "They check with each other first",
+        "The sequence is random"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Different machine bits make the IDs different. Only machine IDs need to be assigned once."
+        },
+        "wrong": {
+          "body": "The 10 machine bits differ, so same-millisecond IDs from two machines can't match."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Because the time comes first, what do Snowflake IDs give Dashbite?",
+      "options": [
+        "Newer orders have bigger IDs, so inserts append and IDs sort by time",
+        "IDs that hide when an order was placed",
+        "IDs that never need an index"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Index-friendly appends and “newest first” by ID. Note that anyone can read the time from an ID."
+        },
+        "wrong": {
+          "body": "Time-first means IDs roughly follow creation time: good for indexes and sorting."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "If a machine's clock jumps back by a second, a Snowflake generator can repeat IDs unless it detects this and waits.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The same milliseconds come round again with the same machine ID. Good generators refuse to run backwards. The next unit looks at clocks closely."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Reusing past timestamps can reproduce old IDs. Generators must detect backwards clocks."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "UUIDv7 puts the same idea into the standard UUID format: a timestamp first, random bits after.",
+      "visual": {
+        "template": "code",
+        "title": "two UUIDv7s, a second apart",
+        "language": "text",
+        "code": "0195d6f2-41a0-7c3e-9b1d-5f2a0c9e7d41\n0195d6f2-4588-7a10-8e6c-1b7d3f0a2c95\n^^^^^^^^^^^^^^ timestamp prefix"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Promo links need short, readable codes. Base62 writes a number with 0–9, a–z and A–Z.",
+      "visual": {
+        "template": "steps",
+        "title": "a short link",
+        "in": { "icon": "hash", "label": "link id 125" },
+        "out": { "icon": "link", "label": "dshb.it/21" },
+        "steps": [
+          "Get a unique number for the link",
+          "Divide repeatedly by 62",
+          "Map each remainder to a character",
+          "125 = 2 × 62 + 1 → \"21\""
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Dashbite expects up to 50 billion promo links. How many base62 characters are enough? (62⁶ ≈ 57 billion)",
+      "options": ["6", "4", "10"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "62⁶ ≈ 57 billion codes, just over 50 billion." },
+        "wrong": { "body": "62⁶ is about 57 billion, enough for 50 billion links." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "Encoding sequential numbers in base62 lets anyone guess other valid promo links.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "dshb.it/21 is followed by dshb.it/22. For private links, use random codes and check for collisions."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Sequential IDs give sequential codes. Use random codes where guessing matters."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "match",
+      "prompt": "Match each need to a kind of ID.",
+      "pairs": [
+        { "left": "Order IDs across shards, sortable by time", "right": "Snowflake or UUIDv7" },
+        { "left": "Idempotency key made on an offline phone", "right": "Random UUID" },
+        { "left": "Short public promo link", "right": "Base62 code" },
+        {
+          "left": "Gapless invoice numbers per restaurant",
+          "right": "A counter row updated in the transaction"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each kind of ID trades coordination, length, order and gaps differently."
+        },
+        "wrong": {
+          "body": "Sorted and distributed: Snowflake/UUIDv7. Offline: random UUID. Short: base62. Gapless: a transactional counter."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Accountants want invoice numbers with no gaps. Why can't Snowflake IDs do that?",
+      "options": [
+        "They skip numbers whenever a millisecond or machine is unused",
+        "They repeat numbers",
+        "They're too short"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Gapless numbering needs one counter, updated inside the same transaction as the invoice."
+        },
+        "wrong": {
+          "body": "Snowflake IDs are unique but full of gaps. Gapless needs a single transactional counter."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "The 64-bit layout comes from a company that outgrew its database's counters.",
+      "visual": {
+        "template": "fact",
+        "company": "Twitter",
+        "icon": "book-open",
+        "text": "Twitter announced Snowflake in 2010, when it moved tweets off a single MySQL counter. Its IDs combine a timestamp, a worker number and a sequence in 64 bits."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Per-shard auto-increment produces duplicates; IDs need a global scheme.",
+        "Random UUIDs need no coordination but scatter index inserts.",
+        "Snowflake and UUIDv7 put time first: unique, compact and roughly sorted.",
+        "Base62 makes short codes; pick the ID kind that fits each job."
+      ]
+    }
+  ]
+}

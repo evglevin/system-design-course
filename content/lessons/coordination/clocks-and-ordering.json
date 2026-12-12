@@ -1,0 +1,307 @@
+{
+  "description": "Why machine clocks can't order events across servers: drift and NTP jumps, monotonic clocks, Lamport clocks, hybrid logical clocks and TrueTime.",
+  "overview": [
+    "Clocks have come up again and again in this course. Last-writer-wins trusted timestamps and silently dropped writes. Snowflake IDs could repeat if a clock ran backwards. Leases depend on how long a second really is. This lesson takes clocks seriously, because the simple belief that every server knows the time is behind a surprising number of distributed systems bugs.",
+    "You will start with physical clocks. Every server's clock drifts a little, and a time service such as NTP keeps nudging it back towards the correct time, sometimes by jumping it forwards or even backwards. Two servers' clocks can easily disagree by several milliseconds, so timestamps from different machines cannot reliably say which of two close events happened first. You will learn to separate the wall clock, which tells the time of day, from the monotonic clock, which only moves forward and is the right tool for timeouts and durations.",
+    "Then you will order events without trusting clocks at all. A Lamport clock is just a counter passed along with every message, and it guarantees that if one event caused another, the cause gets the smaller number. Hybrid logical clocks combine that guarantee with timestamps that stay close to real time, which is why several modern databases use them. Finally you will see how Google's Spanner goes the other way, measuring its clock uncertainty precisely and waiting it out before confirming a commit."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Every server's clock drifts. A time service such as NTP corrects it, sometimes by jumping.",
+      "visual": {
+        "template": "log",
+        "title": "orders-db-2 clock",
+        "lines": [
+          { "time": "09:00", "level": "info", "text": "offset from NTP: +0.4 ms" },
+          { "time": "12:00", "level": "info", "text": "offset from NTP: +6.8 ms (drifting)" },
+          { "time": "12:00", "level": "warn", "text": "slewing clock back gradually" },
+          {
+            "time": "15:31",
+            "level": "error",
+            "text": "offset 1.2 s after VM migration: stepped back"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Server A logs an order update at 19:00:00.120. Server B logs a cancellation at 19:00:00.118. Their clocks can differ by 10 ms. Which came first?",
+      "options": ["You can't tell from these timestamps", "The cancellation", "The update"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "2 ms apart with up to 10 ms of skew: either order is possible."
+        },
+        "wrong": {
+          "body": "The gap is smaller than the possible clock difference, so the timestamps can't decide it."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "A server's wall clock can move backwards.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "NTP corrections, VM migrations and manual changes can all step it back. Code that assumes otherwise breaks."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Corrections can step the wall clock back, sometimes by seconds."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Most systems offer two clocks for different jobs.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Wall clock",
+            "items": [{ "icon": "calendar", "label": "time of day" }],
+            "text": "Can jump. Use for timestamps people read."
+          },
+          {
+            "label": "Monotonic clock",
+            "items": [{ "icon": "timer", "label": "time elapsed" }],
+            "text": "Never goes back. Use for durations and timeouts."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A latency metric showed negative durations after an NTP correction. The fix is one line.",
+      "visual": {
+        "template": "code",
+        "title": "timing.py",
+        "language": "python",
+        "code": "# wrong: wall clock can jump\nstart = time.time()\n# right: only moves forward\nstart = time.monotonic()\ncall_payments()\nelapsed = time.monotonic() - start"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "match",
+      "prompt": "Which clock for each job?",
+      "pairs": [
+        { "left": "A 300 ms timeout", "right": "Monotonic" },
+        { "left": "The time printed on a receipt", "right": "Wall clock" },
+        { "left": "Which of two servers' events came first", "right": "Neither: a logical clock" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Durations need monotonic time; humans need wall time; ordering across machines needs logic."
+        },
+        "wrong": {
+          "body": "Durations: monotonic. Human-facing times: wall. Cross-server order: logical clocks."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A Lamport clock is a counter. Each event increments it; each message carries it; a receiver jumps past any larger value it sees.",
+      "visual": {
+        "template": "steps",
+        "title": "Lamport clock rules",
+        "in": { "icon": "server", "label": "each node" },
+        "out": { "icon": "list-ordered", "label": "causal order" },
+        "steps": [
+          "Before each event, add 1 to your counter",
+          "Send your counter with every message",
+          "On receive: counter = max(yours, theirs) + 1"
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Checkout sends “order placed” to dispatch. Dispatch's counter jumps ahead, so its response is numbered after the cause.",
+      "visual": {
+        "template": "table",
+        "columns": ["Node", "Event", "Clock"],
+        "rows": [
+          { "cells": ["checkout", "order placed, send", "5"] },
+          { "cells": ["dispatch", "own event earlier", "2"] },
+          { "cells": ["dispatch", "receive (max(2,5)+1)", "6"] },
+          { "cells": ["dispatch", "assign courier", "7"] }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "What does a Lamport clock guarantee?",
+      "options": [
+        "If event A caused event B, A's number is smaller",
+        "If A's number is smaller, A happened first in real time",
+        "Numbers match the wall clock"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Causes always come before effects. The reverse doesn't hold."
+        },
+        "wrong": { "body": "It only promises that causes get smaller numbers than their effects." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "If event X has Lamport number 4 and event Y has 9, then X caused Y.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "They may be unrelated and concurrent. Version vectors, from the write conflicts lesson, can tell concurrency apart."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "A smaller number doesn't prove a causal link. Concurrent events get numbers too."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Hybrid logical clocks combine both: a physical timestamp plus a counter that preserves cause and effect.",
+      "visual": {
+        "template": "table",
+        "columns": ["Clock", "Close to real time", "Respects causality"],
+        "rows": [
+          { "cells": ["Wall clock", "yes", "no"] },
+          { "cells": ["Lamport", "no", "yes"] },
+          { "cells": ["Hybrid logical", "yes", "yes"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "right" }]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Why would a distributed database version its writes with hybrid logical clocks?",
+      "options": [
+        "Versions sort roughly by real time without ever putting an effect before its cause",
+        "They need no network",
+        "They remove the need for NTP"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Humans can read them as times, and causal order is never broken by skew."
+        },
+        "wrong": {
+          "body": "They give near-real-time timestamps that still never order an effect before its cause."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Where can trusting wall clocks across servers go wrong?",
+      "options": [
+        { "text": "Last-writer-wins keeping the older write", "correct": true },
+        { "text": "Time-based IDs repeating after a jump back", "correct": true },
+        { "text": "Sorting logs from many servers into one timeline", "correct": true },
+        { "text": "Showing a customer when their order was placed", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Ordering and uniqueness break with skew. Showing an approximate time is fine."
+        },
+        "wrong": {
+          "body": "Anything that orders or de-duplicates by wall time across machines is at risk. Display times are fine."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A Snowflake generator sees the clock jump back 2 seconds. What should it do?",
+      "options": [
+        "Refuse to issue IDs until the clock passes its last timestamp",
+        "Keep issuing with the new time",
+        "Reset the sequence and continue"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Waiting (or failing loudly) is better than issuing IDs that already exist."
+        },
+        "wrong": { "body": "Reusing old timestamps can repeat IDs. Wait until time catches up." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Lamport clocks: put these events in an order consistent with cause and effect.",
+      "items": [
+        "Customer taps “Place order”",
+        "Checkout sends “order placed”",
+        "Dispatch receives it",
+        "Dispatch assigns a courier"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each effect comes after its cause, so it gets a bigger Lamport number."
+        },
+        "wrong": {
+          "body": "Tap, send, receive, assign: each step causes the next, and numbers grow along that chain."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "true_false",
+      "statement": "Keeping all servers on NTP removes clock skew entirely.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "NTP shrinks skew to milliseconds, not to zero, and network delays limit how precise it can be."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "NTP keeps clocks close, typically within milliseconds, never identical."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "One database solved this with hardware and patience.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Spanner's TrueTime, described in 2012, uses GPS receivers and atomic clocks to bound clock uncertainty to a few milliseconds. Each commit waits out that uncertainty, so timestamp order matches real order."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Clocks drift, skew and jump, even backwards.",
+        "Use monotonic clocks for durations and timeouts.",
+        "Lamport clocks order causes before effects without trusting time.",
+        "Hybrid logical clocks add near-real time; TrueTime waits out uncertainty."
+      ]
+    }
+  ]
+}

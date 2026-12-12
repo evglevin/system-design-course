@@ -1,0 +1,257 @@
+{
+  "description": "Decide when a silent machine is dead: heartbeats and timeouts, adaptive detectors, gossip membership, indirect probes and Merkle-tree repair.",
+  "overview": [
+    "Leader elections, leases, registries and failover all rest on one judgement: this machine has stopped working. But in a distributed system nobody can see another machine directly. All a node ever observes is that messages from a peer have stopped arriving. The peer might have crashed, it might be paused, it might be overloaded, or the network between them might be broken. From the outside, these look the same.",
+    "In this lesson you will build failure detection for Dashbite's clusters and face its central trade-off. Heartbeats with a short timeout notice real failures fast but also accuse healthy nodes during a garbage-collection pause or a network blip, causing needless and sometimes harmful failovers. A long timeout is calmer but leaves customers waiting on a dead node. Adaptive detectors improve on fixed timeouts by learning each peer's normal rhythm and reporting a level of suspicion rather than a yes or no.",
+    "As clusters grow to hundreds of nodes, every node heartbeating every other node stops scaling, so you will meet gossip: each node regularly shares what it knows with a few random peers, and news spreads through the whole cluster in a handful of rounds. You will see how indirect probes avoid blaming a node for your own bad connection. Finally you will revisit the background sync from the quorums lesson and see how Merkle trees let two replicas find the few keys where they differ without comparing millions of them."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "When a node goes quiet, its peers can't tell why.",
+      "visual": {
+        "template": "grid",
+        "columns": 4,
+        "items": [
+          { "icon": "server-crash", "label": "crashed" },
+          { "icon": "hourglass", "label": "paused" },
+          { "icon": "gauge", "label": "overloaded" },
+          { "icon": "unplug", "label": "network cut" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Nodes send heartbeats every second. Silence for longer than the timeout means “presumed dead”. The timeout is a trade-off.",
+      "visual": {
+        "template": "table",
+        "columns": ["Timeout", "Real failure found", "False alarms"],
+        "rows": [
+          { "cells": ["2 s", "fast", "often (pauses, blips)"] },
+          { "cells": ["10 s", "moderate", "rare"] },
+          { "cells": ["60 s", "slow", "almost never"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A database cluster uses a 2-second timeout. Garbage-collection pauses sometimes last 3 seconds. What happens?",
+      "options": [
+        "Healthy primaries are declared dead, causing needless failovers",
+        "Nothing; pauses don't affect heartbeats",
+        "Failures are detected faster with no downside"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each false alarm triggers a failover, which can lose recent writes and cause the very outage it was meant to prevent." },
+        "wrong": { "body": "A paused node sends no heartbeats. A timeout shorter than its pauses accuses it wrongly." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "A well-tuned failure detector can be both very fast and never wrong.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Silence is ambiguous. Faster detection always means more false suspicions." },
+        "wrong": { "title": "It's false", "body": "Crashed and slow look identical for a while. Speed and accuracy trade against each other." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Adaptive detectors learn each peer's normal heartbeat rhythm and report how suspicious the current silence is.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "suspicion", "tint": "warn", "values": [0, 0, 0.5, 2, 5, 9] },
+          { "label": "threshold", "tint": "muted", "values": [8, 8, 8, 8, 8, 8] }
+        ],
+        "x_labels": ["0 s", "1 s", "2 s", "3 s", "4 s", "5 s"],
+        "caption": "seconds since last heartbeat"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "A link between two regions has jittery latency, so heartbeats arrive unevenly. Why does an adaptive detector help?",
+      "options": [
+        "It expects more variation from that peer, so normal jitter doesn't look like failure",
+        "It ignores that peer entirely",
+        "It makes heartbeats arrive on time"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Suspicion is measured against the peer's own history, so a noisy link gets more patience." },
+        "wrong": { "body": "It learns what's normal for each peer and only grows suspicious when silence is unusual for that peer." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "With 500 nodes, everyone heartbeating everyone means about 250,000 messages a second. Gossip spreads the same news far more cheaply.",
+      "visual": {
+        "template": "steps",
+        "title": "one gossip round",
+        "in": { "icon": "server", "label": "every node" },
+        "out": { "icon": "users", "label": "news spreads" },
+        "steps": [
+          "Bump your own heartbeat counter",
+          "Pick a few random peers",
+          "Exchange membership tables with them",
+          "Keep the higher counter for each node"
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Each round, everyone who knows some news tells one random peer. Roughly how many rounds until 1,000 nodes all know?",
+      "options": ["About 10 to 15", "About 1,000", "About 500"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The number who know roughly doubles each round, and 2¹⁰ ≈ 1,000, plus a few rounds to reach stragglers." },
+        "wrong": { "body": "Like a rumour, it roughly doubles each round: about log₂(1,000) ≈ 10 rounds, plus a few." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "With gossip, the messages each node sends per second stay about the same as the cluster grows.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Each node talks to a fixed few peers per round. Only the number of rounds grows, slowly." },
+        "wrong": { "title": "It's true", "body": "Fan-out per node is fixed, so per-node load doesn't grow with cluster size." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Before accusing B, node A asks two other nodes to try reaching B for it.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a", "icon": "server", "label": "A", "x": 0.1, "y": 0.5 },
+          { "id": "c", "icon": "server", "label": "C", "x": 0.5, "y": 0.05 },
+          { "id": "d", "icon": "server", "label": "D", "x": 0.5, "y": 0.95 },
+          { "id": "b", "icon": "server", "label": "B", "x": 0.9, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "b", "style": "dashed", "tint": "wrong", "label": "no reply" },
+          { "from": "a", "to": "c", "label": "ping B?" },
+          { "from": "a", "to": "d", "label": "ping B?" },
+          { "from": "c", "to": "b", "tint": "right" },
+          { "from": "d", "to": "b", "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "C and D both reach B. What does that tell A?",
+      "options": [
+        "B is alive; the problem is probably between A and B",
+        "B is dead",
+        "C and D are lying"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Indirect probes stop one node's bad link from getting a healthy peer removed." },
+        "wrong": { "body": "Others can reach B, so B is fine. A's own path to B is the likely problem." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which make false failure alarms less likely?",
+      "options": [
+        { "text": "Timeouts longer than normal pauses", "correct": true },
+        { "text": "Adaptive suspicion levels", "correct": true },
+        { "text": "Indirect probes through other nodes", "correct": true },
+        { "text": "Declaring a node dead after one missed heartbeat", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Patience, context and second opinions all reduce wrong accusations." },
+        "wrong": { "body": "Longer or adaptive timeouts and indirect probes help. One missed heartbeat is far too eager." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Back to the background sync from the quorums lesson. A Merkle tree hashes ranges of keys, then hashes those hashes up to one root.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "r", "icon": "hash", "label": "root", "x": 0.5, "y": 0.05, "tint": "wrong" },
+          { "id": "l", "icon": "hash", "label": "keys a–m", "x": 0.2, "y": 0.5, "tint": "right" },
+          { "id": "rr", "icon": "hash", "label": "keys n–z", "x": 0.8, "y": 0.5, "tint": "wrong" },
+          { "id": "x", "icon": "hash", "label": "n–s", "x": 0.62, "y": 0.95, "tint": "right" },
+          { "id": "y", "icon": "hash", "label": "t–z", "x": 0.95, "y": 0.95, "tint": "wrong" }
+        ],
+        "edges": [
+          { "from": "r", "to": "l" },
+          { "from": "r", "to": "rr", "tint": "wrong" },
+          { "from": "rr", "to": "x" },
+          { "from": "rr", "to": "y", "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Two replicas with a million keys differ in three of them. How do Merkle trees find them cheaply?",
+      "options": [
+        "Compare roots, then follow only the branches whose hashes differ",
+        "Send all million keys and compare",
+        "Compare the replicas' key counts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Matching hashes rule out whole ranges at once. Only a few branches are explored." },
+        "wrong": { "body": "Equal hashes mean equal ranges. Descend only where hashes differ." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "match",
+      "prompt": "Match each tool to its job.",
+      "pairs": [
+        { "left": "Heartbeat timeout", "right": "Notice a silent peer" },
+        { "left": "Gossip", "right": "Spread membership news cheaply" },
+        { "left": "Indirect probe", "right": "Get a second opinion before accusing" },
+        { "left": "Merkle tree", "right": "Find which keys two replicas disagree on" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Detect, spread, confirm, repair." },
+        "wrong": { "body": "Timeouts detect, gossip spreads, probes confirm, Merkle trees find differences." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "One database uses nearly all of these together.",
+      "visual": {
+        "template": "fact",
+        "company": "Apache Cassandra",
+        "icon": "book-open",
+        "text": "Cassandra nodes gossip every second, judge failures with an adaptive phi accrual detector, and use Merkle trees during repair to find data that differs between replicas."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Crashed, paused and cut-off nodes all look like silence.",
+        "Short timeouts detect fast but accuse healthy nodes; adaptive detectors help.",
+        "Gossip spreads membership in a few rounds at constant cost per node.",
+        "Indirect probes avoid false blame; Merkle trees find differing keys cheaply."
+      ]
+    }
+  ]
+}

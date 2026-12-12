@@ -1,0 +1,269 @@
+{
+  "description": "See what production is doing: metrics vs logs, RED and USE, percentiles instead of averages, structured logs, request IDs and keeping log costs sane.",
+  "overview": [
+    "Every incident in this course started with someone looking at a graph or a log line and noticing that something was wrong. This unit is about building those graphs and logs on purpose, so Dashbite finds problems before customers report them. It starts with the two oldest tools: metrics and logs.",
+    "Metrics are numbers measured over time, such as requests per second, error rate or queue depth. They are cheap to store, which is why you met them in the time-series lesson, and they answer “is something wrong, and since when?” Logs are records of individual events with all their detail, and they answer “what exactly happened to this order?” You will use two checklists to decide which metrics every service and every resource needs, RED and USE, and learn why averages hide the slow requests your customers feel, while percentiles such as p99 show them.",
+    "Logs only help if you can search them. You will turn free-text messages into structured logs with fields, and pass a request ID through every service so one customer's journey can be found across the whole system. You will also respect the limits from the time-series lesson: labels like order IDs belong in logs, not metric labels. Finally you will keep logging affordable at Dashbite's volume, with sensible levels and sampling, and practise the usual investigation: from a metric that looks wrong, to the logs that explain it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Metrics tell you that something is wrong. Logs tell you what happened.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Metrics",
+            "items": [{ "icon": "metrics", "label": "numbers over time" }],
+            "text": "Cheap, aggregated, great for graphs and alerts."
+          },
+          {
+            "label": "Logs",
+            "items": [{ "icon": "log", "label": "individual events" }],
+            "text": "Detailed, expensive, great for one request's story."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Two checklists cover the basics: RED for every service, USE for every resource.",
+      "visual": {
+        "template": "table",
+        "columns": ["Checklist", "Measure"],
+        "rows": [
+          { "cells": ["RED (services)", "Rate, Errors, Duration"] },
+          { "cells": ["USE (resources)", "Utilization, Saturation, Errors"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "RED metric for a service, or USE metric for a resource?",
+      "bins": [
+        { "icon": "service", "label": "RED" },
+        { "icon": "cpu", "label": "USE" }
+      ],
+      "items": [
+        { "text": "Checkout requests per second", "bin": 0 },
+        { "text": "Checkout 5xx per second", "bin": 0 },
+        { "text": "Checkout latency", "bin": 0 },
+        { "text": "Database CPU busy %", "bin": 1 },
+        { "text": "Connection pool waiters", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "RED describes what callers experience; USE describes how hard a resource is working." },
+        "wrong": { "body": "Rate, errors and duration of requests are RED. Busy %, waiting work and resource errors are USE." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Checkout's average latency is 120 ms. The percentiles tell a different story.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "average", "value": 120 },
+          { "label": "p50", "value": 80 },
+          { "label": "p95", "value": 400 },
+          { "label": "p99", "value": 2100, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "What does a p99 of 2,100 ms mean?",
+      "options": [
+        "1 request in 100 takes 2.1 s or longer",
+        "99 requests in 100 take 2.1 s",
+        "The average is 2.1 s"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "99% are faster, 1% are slower. At Dashbite's volume, that's thousands of slow checkouts an hour." },
+        "wrong": { "body": "p99 is the value 99% of requests are faster than. The slowest 1% take 2.1 s or more." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "To get the fleet's p99, average the p99 of each of the 40 servers.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Percentiles don't average. Record latency histograms on each server, add them up, then compute the percentile." },
+        "wrong": { "title": "It's false", "body": "Averaging percentiles gives a meaningless number. Combine histograms, then compute p99." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A structured log line has fields you can search and count, not just a sentence.",
+      "visual": {
+        "template": "code",
+        "title": "checkout log",
+        "language": "json",
+        "code": "{\"ts\": \"2026-03-06T19:02:11Z\",\n \"level\": \"error\",\n \"msg\": \"payment declined\",\n \"request_id\": \"req_7c1e\",\n \"order_id\": \"ord_981\",\n \"psp_code\": \"insufficient_funds\",\n \"duration_ms\": 412}"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why log fields instead of a sentence like “payment for 981 declined after 412ms”?",
+      "options": [
+        "You can filter and count by any field, such as psp_code",
+        "Fields make logs smaller than sentences",
+        "Sentences can't be stored"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "“How many declines per code in the last hour?” becomes a query, not a regular expression." },
+        "wrong": { "body": "The point is querying: fields can be filtered, grouped and counted." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The gateway gives each request an ID, and every service includes it in its logs and passes it on.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "g", "icon": "gateway", "label": "gateway", "x": 0.06, "y": 0.5 },
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.38, "y": 0.5 },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.68, "y": 0.1 },
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.68, "y": 0.9 },
+          { "id": "l", "icon": "log", "label": "logs", "x": 0.95, "y": 0.5, "tint": "accent" }
+        ],
+        "edges": [
+          { "from": "g", "to": "c", "label": "req_7c1e" },
+          { "from": "c", "to": "p" },
+          { "from": "c", "to": "o" },
+          { "from": "p", "to": "l", "style": "dashed" },
+          { "from": "o", "to": "l", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "Which are safe labels on checkout's error-rate metric?",
+      "options": [
+        { "text": "endpoint", "correct": true },
+        { "text": "status code", "correct": true },
+        { "text": "region", "correct": true },
+        { "text": "order_id", "correct": false },
+        { "text": "customer_id", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Labels with a few values are fine. IDs create a series per order or customer, the cardinality trap from the time-series lesson." },
+        "wrong": { "body": "Keep metric labels low-cardinality. Order and customer IDs belong in logs." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Metric or log?",
+      "bins": [
+        { "icon": "metrics", "label": "metric" },
+        { "icon": "log", "label": "log" }
+      ],
+      "items": [
+        { "text": "5xx responses per minute", "bin": 0 },
+        { "text": "Queue depth", "bin": 0 },
+        { "text": "Why order 981 failed", "bin": 1 },
+        { "text": "A stack trace", "bin": 1 },
+        { "text": "Which promo code a customer tried", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Counts over time are metrics; details about one event are logs." },
+        "wrong": { "body": "Rates and depths are metrics. Reasons, stack traces and per-customer details are logs." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Match each log level to when to use it.",
+      "pairs": [
+        { "left": "error", "right": "A request failed and someone may need to act" },
+        { "left": "warn", "right": "Unexpected, but handled" },
+        { "left": "info", "right": "Normal, notable events" },
+        { "left": "debug", "right": "Detail for developers, off in production" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Consistent levels make filtering useful." },
+        "wrong": { "body": "Errors need attention, warnings were handled, info is routine, debug is for development." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Logs cost money to ship, index and keep. Dashbite's volume grew faster than its traffic.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "logs (TB/day)", "tint": "wrong", "values": [0.4, 0.6, 0.9, 1.4, 2.1] },
+          { "label": "orders (×10k/day)", "tint": "muted", "values": [40, 48, 55, 61, 66] }
+        ],
+        "x_labels": ["Jan", "Feb", "Mar", "Apr", "May"]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "How should Dashbite cut log costs without losing what matters?",
+      "options": [
+        "Keep every error, sample routine success logs, and turn off debug in production",
+        "Delete all logs after an hour",
+        "Log only on Mondays"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Errors are rare and precious; a 1% sample of successes still shows patterns." },
+        "wrong": { "body": "Keep the rare, valuable lines and sample the repetitive ones." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "A dashboard shows checkout errors rising. Investigate.",
+      "items": [
+        "See the error-rate metric jump at 19:02",
+        "Split it by endpoint and status code",
+        "Search error logs for that endpoint since 19:02",
+        "Pick one failing request ID",
+        "Follow that ID through every service's logs"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Metrics narrow down when and where; logs explain why." },
+        "wrong": { "body": "Start with the metric, narrow it, then go to logs and follow one request." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "A famous short list of what to measure first.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Google's Site Reliability Engineering book names four golden signals to monitor for any user-facing system: latency, traffic, errors and saturation."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Metrics show what's wrong and since when; logs show what happened.",
+        "Track RED for services and USE for resources, with percentiles, not averages.",
+        "Structured logs and request IDs make one request findable everywhere.",
+        "Keep IDs out of metric labels, and sample routine logs to control cost."
+      ]
+    }
+  ]
+}

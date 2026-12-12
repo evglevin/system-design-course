@@ -1,0 +1,262 @@
+{
+  "description": "Process events as they arrive: unbounded streams, stateless and stateful steps, local state stores backed by the log, joins, and batch and streaming together.",
+  "overview": [
+    "The nightly batch job from the last lesson tells restaurants how they did yesterday. Restaurants now want something different: a live view of how many orders are waiting, how long the kitchen is taking right now, and a warning when a dish is suddenly being refunded. Waiting until morning is no use. Stream processing runs the same kind of computation continuously, on events as they arrive in the log.",
+    "The input to a stream job never ends, so the job never finishes. Some steps are stateless, such as filtering out test orders or converting currencies, and can run on any machine. Others are stateful, such as counting open orders per kitchen, and must remember something between events. Like a consumer group, a stream job splits the work by partition, and each task keeps the state for its own keys in a local store. That state is also written to a changelog topic in the log, so if a machine dies, another can rebuild its state by replaying the changelog and carry on.",
+    "You will build a live kitchen dashboard as a chain of stream steps, join order events with the latest menu data, and see what happens to state during a failure. Finally, you will compare two ways of running batch and streaming together. In the lambda architecture, a batch layer and a speed layer compute the same results with separate code. In the kappa architecture, one streaming job handles everything, and reprocessing means replaying the log."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Batch reads a finished dataset. A stream never ends, so the job never finishes.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Batch",
+            "items": [{ "icon": "archive", "label": "yesterday's files" }],
+            "text": "Bounded input. Runs, finishes, writes results."
+          },
+          {
+            "label": "Stream",
+            "tint": "accent",
+            "items": [{ "icon": "log", "label": "order events" }],
+            "text": "Unbounded input. Results update as events arrive."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The live kitchen dashboard as a chain of steps.",
+      "visual": {
+        "template": "steps",
+        "title": "open orders per kitchen",
+        "in": { "icon": "log", "label": "order events" },
+        "out": { "icon": "dashboard", "label": "kitchen board" },
+        "steps": ["Filter out test orders", "Key by kitchen", "Count open orders", "Publish changes"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Stateless or stateful?",
+      "bins": [
+        { "icon": "filter", "label": "stateless" },
+        { "icon": "memory", "label": "stateful" }
+      ],
+      "items": [
+        { "text": "Drop test orders", "bin": 0 },
+        { "text": "Convert foreign card amounts to euros", "bin": 0 },
+        { "text": "Count open orders per kitchen", "bin": 1 },
+        { "text": "Spot a customer's third refund today", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stateless steps look at one event. Stateful ones remember earlier events." },
+        "wrong": { "body": "If the step needs earlier events to decide, it's stateful." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Like a consumer group, the job splits by partition. Each task keeps its keys' state in a local store, backed up to a changelog topic.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "p", "icon": "log", "label": "orders-3", "x": 0.08, "y": 0.5 },
+          { "id": "t", "icon": "cpu", "label": "task 3", "x": 0.4, "y": 0.5, "tint": "accent" },
+          { "id": "s", "icon": "disk", "label": "local store", "x": 0.4, "y": 0.05 },
+          { "id": "c", "icon": "log", "label": "changelog", "x": 0.85, "y": 0.05 },
+          { "id": "o", "icon": "dashboard", "label": "kitchen board", "x": 0.85, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "p", "to": "t" },
+          { "from": "t", "to": "s", "both": true },
+          { "from": "s", "to": "c", "style": "dashed" },
+          { "from": "t", "to": "o" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why keep state locally instead of calling a shared database for every event?",
+      "options": [
+        "Local reads take microseconds; a network call per event would cap throughput",
+        "Shared databases can't store counts",
+        "Local state is never lost"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Thousands of events a second can't each wait for a round trip." },
+        "wrong": { "body": "It's about speed. Local state can be lost, which is why it's backed by a changelog." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Task 3's machine dies. How does its replacement get the counts back?",
+      "options": [
+        "Replay the changelog topic into a new local store",
+        "Start all counts from zero",
+        "Ask the kitchens"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A compacted changelog holds the latest value per key, so replay is quick." },
+        "wrong": { "body": "The changelog is the backup. Replaying it rebuilds the local store." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "The changelog topic should use compaction.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Only the latest count per kitchen matters, so compaction keeps it small." },
+        "wrong": { "title": "It's true", "body": "It holds current state per key, which is exactly what compaction keeps." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Joins: enrich each order event with the latest menu data, held as a table built from a compacted topic.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "o", "icon": "log", "label": "order events", "caption": "stream", "x": 0.08, "y": 0.15 },
+          { "id": "m", "icon": "log", "label": "menu topic", "caption": "compacted", "x": 0.08, "y": 0.85 },
+          { "id": "t", "icon": "table", "label": "menu table", "x": 0.4, "y": 0.85 },
+          { "id": "j", "icon": "merge", "label": "join on dish", "x": 0.65, "y": 0.15, "tint": "accent" },
+          { "id": "r", "icon": "event", "label": "enriched orders", "x": 0.92, "y": 0.15 }
+        ],
+        "edges": [
+          { "from": "o", "to": "j" },
+          { "from": "m", "to": "t" },
+          { "from": "t", "to": "j", "style": "dashed" },
+          { "from": "j", "to": "r" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "For the join to work locally, how must both topics be partitioned?",
+      "options": [
+        "By the same key, into the same number of partitions",
+        "Randomly",
+        "One partition each"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Then each task has the orders and the menu rows for the same dishes." },
+        "wrong": { "body": "Co-partition them: same key, same partition count, so matching rows meet in one task." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "A stream job's results can change after they are first published.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Each new event updates the count. Consumers should treat results as current, not final." },
+        "wrong": { "title": "It's true", "body": "Results update continuously. There's no final answer for an endless input." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Two ways to run batch and streaming together.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Lambda",
+            "items": [
+              { "icon": "archive", "label": "batch layer" },
+              { "icon": "zap", "label": "speed layer" }
+            ],
+            "text": "Same results, two codebases, merged when read."
+          },
+          {
+            "label": "Kappa",
+            "tint": "accent",
+            "items": [{ "icon": "log", "label": "one stream job" }],
+            "text": "Reprocess by replaying the log into a new job."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "What is the lambda architecture's biggest cost?",
+      "options": [
+        "The same logic is written and maintained twice, and the two can disagree",
+        "It can't handle late events",
+        "It needs no batch jobs"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Two implementations drift. Kappa avoids that by using one, if the log keeps enough history." },
+        "wrong": { "body": "Two codebases for one answer is the cost, and they drift apart." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Dashbite fixes a bug in its kappa-style stream job. How does it correct past results?",
+      "options": [
+        "Run the fixed job from the start of the log into new output, then switch",
+        "Edit the old output by hand",
+        "It can't"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The same rebuild you used for read models in the last unit." },
+        "wrong": { "body": "Replay the log through the fixed job into a new output, then switch readers." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which features need stream processing rather than a nightly batch?",
+      "options": [
+        { "text": "Live open-orders count per kitchen", "correct": true },
+        { "text": "Alert when a dish's refunds spike", "correct": true },
+        { "text": "Surge pricing from current demand", "correct": true },
+        { "text": "Last month's tax report", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Streaming fits anything that must react within seconds." },
+        "wrong": { "body": "Live counts, spikes and surge pricing need seconds. Tax reports can wait." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Streaming at very large scale.",
+      "visual": {
+        "template": "fact",
+        "company": "Uber",
+        "icon": "zap",
+        "text": "Uber has written about using Apache Flink for real-time features such as computing marketplace demand and supply in each area, processing streams of trip and location events from Kafka within seconds."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Streams never end; results update as events arrive.",
+        "Stateful tasks keep local state backed by a compacted changelog.",
+        "Joins need both inputs partitioned by the same key.",
+        "Lambda runs two codebases; kappa reprocesses by replaying the log."
+      ]
+    }
+  ]
+}

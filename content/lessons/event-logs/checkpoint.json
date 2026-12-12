@@ -1,0 +1,286 @@
+{
+  "description": "Checkpoint for the Event logs unit: partitioned logs, event sourcing, CQRS and read models, ledgers, reconciliation and deterministic engines.",
+  "overview": [
+    "This checkpoint covers the Event logs unit in nineteen questions. It starts inside the log: what a partition and an offset are, which ordering a key gives you, how many consumers in a group can share the work, what a rebalance redelivers, and how the producer's acks setting and the topic's retention affect what survives.",
+    "The middle section builds on the log. You will decide what becomes an event and what stays a rejected command, fix a mistake without editing history, add snapshots, and read old event formats. Then you will build read models from events, make them safe against redelivery, hide their lag from the person who just placed an order, and rebuild one from scratch.",
+    "The final questions are about money and speed. You will post balanced ledger entries, choose how to store amounts, correct a wrong commission and stop double posts. You will handle a payment that timed out and sort reconciliation mismatches. Last, you will keep a single-threaded dispatch engine deterministic and decide how its standby takes over. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "Order events are keyed by order ID. What ordering is guaranteed?",
+      "options": [
+        "Events for the same order are in order",
+        "All events in the topic are in one order",
+        "Nothing at all"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One key maps to one partition, and each partition is in order." },
+        "wrong": { "body": "Ordering holds within a partition, so within one key." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "A topic has 6 partitions. How many consumers in one group can do useful work?",
+      "options": ["6", "12", "As many as you add"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each partition has one reader per group. Extra consumers sit idle." },
+        "wrong": { "body": "At most one consumer per partition in a group, so 6." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "After a rebalance, a partition's new owner starts from the last committed offset, so some events may be processed twice.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Work done after the last commit is redone. Consumers must be idempotent." },
+        "wrong": { "title": "It's true", "body": "Only committed offsets survive the handover, so uncommitted work repeats." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each producer setting to its risk.",
+      "pairs": [
+        { "left": "acks=0", "right": "Lost without anyone knowing" },
+        { "left": "acks=1", "right": "Lost if the leader dies before copying" },
+        { "left": "acks=all", "right": "Slower writes" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The more replicas you wait for, the safer and slower each write." },
+        "wrong": { "body": "0 can silently lose, 1 loses on leader crash, all costs latency." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A topic holds each restaurant's current opening hours. Which retention fits?",
+      "options": [
+        "Compaction: keep the newest event per restaurant",
+        "Delete everything after 7 days",
+        "Delete each event once it's read"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A compacted topic always holds the current value for each key." },
+        "wrong": { "body": "Current state per key calls for compaction." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "In an event-sourced order, how is the current status found?",
+      "options": [
+        "By folding the order's events in order",
+        "By reading a status column",
+        "By reading the last event only"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "State is derived from events, possibly starting from a snapshot." },
+        "wrong": { "body": "Events are the truth; state comes from applying them all in order." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "A rejected command still leaves an event in the order's stream.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Events record what happened. A rejected request didn't change anything." },
+        "wrong": { "title": "It's false", "body": "Commands are checked first; only accepted ones become events." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "OrderPlaced gains a field. What happens to the old events?",
+      "options": [
+        "They stay as they are and are upcast when read",
+        "They are rewritten in place",
+        "They are deleted"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "History stays immutable. Code translates old versions on the way in." },
+        "wrong": { "body": "Never rewrite events. Translate old versions to the new shape when reading." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Where does each job belong in CQRS?",
+      "pairs": [
+        { "left": "Checking a cancel is allowed", "right": "Write side" },
+        { "left": "Kitchen's list of open orders", "right": "Read model" },
+        { "left": "Order events", "right": "Event log" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Rules on the write side, views in read models, the log between them." },
+        "wrong": { "body": "The write side decides, the log records, read models answer queries." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A read model does `count += 1` per event. How do you make it safe against redelivery?",
+      "options": [
+        "Save the last applied offset in the same transaction as the count",
+        "Commit offsets every second",
+        "Use acks=all"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Then an event already counted can be recognised and skipped." },
+        "wrong": { "body": "Store the offset with the update atomically so repeats are detected." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Rebuild a buggy read model.",
+      "items": [
+        "Deploy the fix writing to a new copy",
+        "Replay events from the start",
+        "Wait until the new copy catches up",
+        "Switch reads to it",
+        "Drop the old copy"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The old copy keeps serving until the new one is ready." },
+        "wrong": { "body": "Build beside the old one, catch up, switch reads, then remove the old." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "An order payment of 2450 cents is split: restaurant 1960, courier 300. What must the third line be for the entry to balance?",
+      "options": ["Dashbite commission +190", "Dashbite commission −190", "No third line"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "−2450 + 1960 + 300 + 190 = 0." },
+        "wrong": { "body": "The lines must sum to zero: −2450 + 1960 + 300 + 190." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which are good ledger practices?",
+      "options": [
+        { "text": "Store integer cents with a currency", "correct": true },
+        { "text": "Fix mistakes with reversing entries", "correct": true },
+        { "text": "Use the event ID as a unique key", "correct": true },
+        { "text": "Store amounts as floats for precision", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Floats round. Integer minor units add exactly." },
+        "wrong": { "body": "Integers, reversals and unique keys. Never floats for money." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A charge request times out. What should Dashbite do?",
+      "options": [
+        "Mark it unknown and check its status with the provider",
+        "Mark it failed and charge again without a key",
+        "Mark it succeeded"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A timeout tells you nothing about the result. Look it up." },
+        "wrong": { "body": "Unknown is the honest state. Check before retrying, and retry only with the same key." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Fix automatically, or review by hand?",
+      "bins": [
+        { "icon": "bot", "label": "automatic" },
+        { "icon": "user", "label": "human review" }
+      ],
+      "items": [
+        { "text": "Manual refund missing from the ledger", "bin": 0 },
+        { "text": "Charge that settles the next day", "bin": 0 },
+        { "text": "Amounts differ for no known reason", "bin": 1 },
+        { "text": "Provider charge with no reference", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Known patterns get automated. Anything unexplained gets a person." },
+        "wrong": { "body": "Automate known categories; send unexplained differences to review." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "multi",
+      "prompt": "Which would break a deterministic dispatch engine?",
+      "options": [
+        { "text": "Calling now() inside the logic", "correct": true },
+        { "text": "Querying a database inside the loop", "correct": true },
+        { "text": "Breaking ties with random()", "correct": true },
+        { "text": "Using a timestamp the sequencer put in the input", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything not in the log can differ on replay." },
+        "wrong": { "body": "Clocks, randomness and outside reads change on replay. Logged timestamps don't." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "true_false",
+      "statement": "A hot standby engine already has the primary's state when it takes over.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "It applied the same inputs in the same order all along." },
+        "wrong": { "title": "It's true", "body": "Same log, same deterministic logic, same state." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "Consumers keep being removed with “poll interval exceeded”. What's the likely cause?",
+      "options": [
+        "Each batch takes longer to process than the poll deadline",
+        "Too few partitions",
+        "acks=1 on the producer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Shrink batches or move slow work off the loop, as in the rebalancing storm." },
+        "wrong": { "body": "Slow batches miss the deadline, the member is evicted, and the group rebalances." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which fixes stop a rebalancing storm from coming back?",
+      "options": [
+        { "text": "Move slow work to a separate job queue", "correct": true },
+        { "text": "Use cooperative rebalancing", "correct": true },
+        { "text": "Alert on rebalance rate", "correct": true },
+        { "text": "Reset offsets to the latest", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Skipping to the latest would just lose events." },
+        "wrong": { "body": "Keep the loop fast, rebalance cooperatively and alert. Resetting offsets loses data." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Event logs, covered",
+      "points": [
+        "Partitions keep per-key order; groups resume from committed offsets.",
+        "Event sourcing stores facts; read models are rebuilt from them.",
+        "Ledgers balance every entry and reconciliation checks them against reality.",
+        "Deterministic engines replay a log to recover and to run a standby."
+      ]
+    }
+  ]
+}

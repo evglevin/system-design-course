@@ -1,0 +1,295 @@
+{
+  "description": "Let customers, couriers and restaurants message each other: storage per conversation, ordering with sequence numbers, delivery and read receipts, and syncing devices.",
+  "overview": [
+    "Customers can now message their courier and the restaurant about an order: “the doorbell doesn't work”, “can you add extra chilli?”. Chat looks simple, but it pulls together much of this course. Messages must arrive quickly over live connections, survive server failures, appear in the same order for everyone, and show up on a customer's phone and laptop alike.",
+    "This lesson builds Dashbite chat on ideas you already have. Each conversation is the unit of storage and ordering, and its ID is the partition key, so one conversation's messages live together and can be read in one range scan. Rather than trusting clocks to order messages, which the coordination unit showed you cannot do, each message gets the next sequence number in its conversation. Clients send each message with an ID they generate, so a retry after a dropped connection does not create a duplicate.",
+    "Delivery runs over the WebSocket connections from the APIs unit. A chat server stores the message first and then pushes it to the other participants' connections, falling back to a push notification for anyone who is offline. You will add delivered and read receipts, and sync across devices with a cursor per device: each device remembers the last sequence number it has, and on reconnect asks for everything after it. Finally, you will decide what to do with group chats, where fan-out returns in a smaller form."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Every order gets a conversation between customer, courier and restaurant.",
+      "visual": {
+        "template": "log",
+        "title": "conversation order-5501",
+        "lines": [
+          { "time": "19:44", "text": "customer: the doorbell doesn't work" },
+          { "time": "19:44", "text": "courier: ok, I'll call when outside" },
+          { "time": "19:52", "text": "courier: outside now" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "What's the best partition key for messages?",
+      "options": ["Conversation ID", "Message ID", "Sender ID"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A conversation is always read together, so keep it in one partition."
+        },
+        "wrong": { "body": "Messages are read per conversation. Partition by conversation ID." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Order messages with a sequence number per conversation, not with timestamps.",
+      "visual": {
+        "template": "table",
+        "columns": ["conversation", "seq", "sender", "text"],
+        "rows": [
+          { "cells": ["order-5501", "1", "customer", "the doorbell doesn't work"] },
+          { "cells": ["order-5501", "2", "courier", "ok, I'll call when outside"] },
+          { "cells": ["order-5501", "3", "courier", "outside now"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why not order by the timestamp each phone attaches?",
+      "options": [
+        "Phone clocks differ and jump, so replies could appear before questions",
+        "Timestamps take too much space",
+        "Phones don't have clocks"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The clocks lesson again: one place assigns order, the conversation's partition."
+        },
+        "wrong": { "body": "Clocks across devices disagree. A per-conversation counter doesn't." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Sequence numbers only need to be unique and increasing within one conversation.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "No global counter needed. Each conversation's partition hands out its own."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Order matters only inside a conversation, so a local counter is enough."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "The courier's connection drops while sending. The app retries. How do you avoid a duplicate message?",
+      "options": [
+        "The app sends a client-generated message ID; the server ignores repeats",
+        "The server compares message text",
+        "Retries are not allowed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "An idempotency key from the async unit. “ok” twice is a real possibility, so text won't do."
+        },
+        "wrong": {
+          "body": "Use a client-generated ID as an idempotency key, so retries are harmless."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Delivery: store first, then push to online participants; offline ones get a notification.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "phone", "label": "customer", "x": 0.05, "y": 0.5 },
+          {
+            "id": "s",
+            "icon": "server",
+            "label": "chat server",
+            "x": 0.35,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "d", "icon": "database", "label": "messages", "x": 0.35, "y": 0.05 },
+          {
+            "id": "k",
+            "icon": "courier",
+            "label": "courier",
+            "x": 0.9,
+            "y": 0.15,
+            "caption": "online"
+          },
+          {
+            "id": "r",
+            "icon": "restaurant",
+            "label": "restaurant",
+            "x": 0.9,
+            "y": 0.85,
+            "muted": true,
+            "caption": "offline"
+          }
+        ],
+        "edges": [
+          { "from": "c", "to": "s", "label": "WebSocket" },
+          { "from": "s", "to": "d", "label": "1. store" },
+          { "from": "s", "to": "k", "label": "2. push" },
+          { "from": "s", "to": "r", "style": "dashed", "label": "notification" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The customer's connection is on chat server 3; the courier's is on server 7. How does server 3 reach the courier?",
+      "options": [
+        "Publish to the conversation's channel; server 7 is subscribed for the courier",
+        "Server 3 opens a WebSocket to the courier",
+        "It can't"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Publish-subscribe between servers, like the live updates lesson."
+        },
+        "wrong": {
+          "body": "Servers share messages through pub/sub. Whoever holds the courier's connection delivers."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Receipts are just more small messages.",
+      "visual": {
+        "template": "states",
+        "states": [
+          { "id": "s", "label": "sent" },
+          { "id": "d", "label": "delivered" },
+          { "id": "r", "label": "read", "tint": "right" }
+        ],
+        "current": "d",
+        "transitions": [
+          { "from": "s", "to": "d", "label": "device acks seq" },
+          { "from": "d", "to": "r", "label": "opened conversation" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Storing “read” on every message is a lot of writes. What's cheaper?",
+      "options": [
+        "Store each participant's last read sequence number for the conversation",
+        "Store a read flag per message per person",
+        "Don't support read receipts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "One number per person: everything at or below it has been read."
+        },
+        "wrong": {
+          "body": "Sequence numbers let one value per person mark everything up to it as read."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Multiple devices: each remembers the last sequence it has, and asks for what's newer on reconnect.",
+      "visual": {
+        "template": "table",
+        "columns": ["Device", "Last seq", "On reconnect fetch"],
+        "rows": [
+          { "cells": ["phone", "3", "nothing new"] },
+          { "cells": ["laptop", "1", "seq 2 and 3"] }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "With per-device cursors, a laptop offline for a day misses messages sent while it was off.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "On reconnect it asks for everything after its cursor, a single range read."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "The cursor tells the server exactly what the laptop is missing."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A group chat for a restaurant's 40 staff. One message must reach everyone. What returns?",
+      "options": [
+        "Fan-out: one message delivered to 40 connections",
+        "Nothing changes",
+        "Sharding by message"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Store once, fan out the push. Cap group sizes so fan-out stays small."
+        },
+        "wrong": { "body": "The message is stored once and pushed to each member: fan-out." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which design choices did chat borrow from earlier units?",
+      "options": [
+        { "text": "Partitioning by conversation ID", "correct": true },
+        { "text": "Idempotency keys for retries", "correct": true },
+        { "text": "Pub/sub between WebSocket servers", "correct": true },
+        { "text": "Two-phase commit for every message", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Chat is mostly existing building blocks, combined carefully."
+        },
+        "wrong": { "body": "Partitioning, idempotency and pub/sub. Messages don't need 2PC." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Large chat systems store messages like this.",
+      "visual": {
+        "template": "fact",
+        "company": "Discord",
+        "icon": "message",
+        "text": "Discord has written about storing messages partitioned by channel and time bucket, with message IDs that sort by time, so loading a channel's recent history is a single read from one partition."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Partition messages by conversation; order them with per-conversation sequence numbers.",
+        "Client message IDs make retries safe.",
+        "Store first, push via pub/sub, notify offline participants.",
+        "Receipts and device sync use sequence cursors."
+      ]
+    }
+  ]
+}

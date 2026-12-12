@@ -1,0 +1,284 @@
+{
+  "description": "Store what happened instead of just the latest state: events as the source of truth, folding them into state, snapshots, changing event formats, and when not to.",
+  "overview": [
+    "Most of Dashbite stores the current state of things: an order row says its status is delivered, and the history of how it got there is gone, or scattered across logs. You have already seen systems that keep the history instead. A database's write-ahead log records every change, replicas rebuild state by replaying it, and a partitioned log keeps events in order per key. Event sourcing takes that idea into the application itself.",
+    "In this lesson the order is stored as a list of events: placed, paid, accepted by the kitchen, picked up, delivered, refunded. The current state is not stored at all; it is computed by folding the events in order. That makes some questions trivial that are very hard with a state table, such as what the order looked like at 19:42, or how often kitchens reject orders after accepting them. It also makes some things harder. Replaying thousands of events on every read is slow, so you will add snapshots. Events are permanent, so you will learn to change their format without rewriting history. And you will see that commands, which ask for something, must be checked before they become events, which say that it happened.",
+    "Event sourcing is powerful but it is not a default. The lesson ends with where it pays off at Dashbite, such as orders and money, and where a plain table is the better answer."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A state table keeps only the latest values. How the order got there is lost.",
+      "visual": {
+        "template": "table",
+        "columns": ["order_id", "status", "total"],
+        "rows": [{ "cells": ["5501", "refunded", "€0.00"] }]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Event sourcing stores what happened, in order. The events are the source of truth.",
+      "visual": {
+        "template": "log",
+        "title": "order 5501",
+        "lines": [
+          { "time": "19:31", "text": "OrderPlaced total=€24.50" },
+          { "time": "19:31", "text": "PaymentCaptured €24.50" },
+          { "time": "19:33", "text": "KitchenAccepted" },
+          { "time": "19:52", "text": "CourierPickedUp courier=812" },
+          { "time": "20:05", "level": "warn", "text": "OrderReportedMissing" },
+          { "time": "20:09", "text": "Refunded €24.50" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Current state is computed by folding the events, one at a time, from the start.",
+      "visual": {
+        "template": "code",
+        "title": "fold.py",
+        "language": "python",
+        "code": "def state(events):\n    order = Order()\n    for e in events:\n        order = order.apply(e)\n    return order"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "multi",
+      "prompt": "Which questions become easy when orders are event-sourced?",
+      "options": [
+        { "text": "What did order 5501 look like at 19:45?", "correct": true },
+        { "text": "How often do kitchens reject after accepting?", "correct": true },
+        { "text": "Who changed the total, and when?", "correct": true },
+        { "text": "Which restaurants are near me right now?", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "History, audit and past states come for free. Search still needs its own index."
+        },
+        "wrong": {
+          "body": "Events answer questions about history. Location search isn't one of them."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "To fix a wrong refund, you edit the Refunded event in place.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Events are facts and never change. Append a correcting event instead."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Events are immutable. A correction is a new event, so the history stays true."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "A command asks for something. Only after checking it against the current state does it become an event.",
+      "visual": {
+        "template": "steps",
+        "title": "handling a command",
+        "in": { "icon": "send", "label": "CancelOrder" },
+        "out": { "icon": "event", "label": "OrderCancelled" },
+        "steps": [
+          "Load the order's events",
+          "Fold them into state",
+          "Check the rules",
+          "Append the new event"
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A CancelOrder command arrives for an order whose events end with CourierPickedUp. Rules say no cancelling after pickup. What happens?",
+      "options": [
+        "The command is rejected and no event is written",
+        "OrderCancelled is appended anyway",
+        "The pickup event is deleted"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Commands can fail. Events only record what was allowed to happen."
+        },
+        "wrong": { "body": "The rules are checked first. A rejected command leaves no event." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Two servers handle commands for order 5501 at once. How do you stop both appending conflicting events?",
+      "options": [
+        "Append only if the stream is still at the version you read",
+        "Let both append, and sort it out later",
+        "Lock the whole event store"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Optimistic concurrency from the database unit: the second append fails and retries."
+        },
+        "wrong": {
+          "body": "Use an expected version, as with optimistic concurrency. The loser reloads and retries."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Long streams are slow to fold. A snapshot saves the state at some version, so you only replay events after it.",
+      "visual": {
+        "template": "bars",
+        "unit": "events replayed per read",
+        "values": [
+          { "label": "no snapshot", "value": 4200, "tint": "wrong" },
+          { "label": "snapshot every 100", "value": 60, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "If a snapshot is lost or wrong, it can be rebuilt from the events.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Snapshots are a cache. The events remain the source of truth."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "A snapshot is derived data, so replaying the events rebuilds it."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Event formats change, but old events stay. New code must read every version that was ever written.",
+      "visual": {
+        "template": "code",
+        "title": "upcasting",
+        "language": "python",
+        "code": "def upcast(e):\n    if e.type == \"OrderPlaced\" and e.v == 1:\n        # v1 had no currency field\n        return e.with_(currency=\"EUR\", v=2)\n    return e"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "OrderPlaced gets a new required `currency` field. What about the millions of old events?",
+      "options": [
+        "Leave them; translate old versions to the new shape when reading",
+        "Rewrite every old event",
+        "Delete events older than the change"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Upcasting on read keeps history intact. It's expand and contract for events."
+        },
+        "wrong": { "body": "History is immutable. Translate old versions as they're read." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "What does event sourcing make harder?",
+      "options": [
+        { "text": "Querying across many orders, like all late orders", "correct": true },
+        { "text": "Deleting personal data on request", "correct": true },
+        { "text": "Supporting every old event format forever", "correct": true },
+        { "text": "Knowing what happened to one order", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Cross-entity queries need read models, which is the next lesson."
+        },
+        "wrong": {
+          "body": "One order's history is easy. Cross-order queries, deletions and old formats are the costs."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Personal data in immutable events: encrypt it with a per-customer key, and delete the key when they ask to be forgotten.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Event",
+            "items": [{ "icon": "lock", "label": "address encrypted" }],
+            "text": "The event itself never changes."
+          },
+          {
+            "label": "Key store",
+            "tint": "accent",
+            "items": [{ "icon": "trash", "label": "key deleted" }],
+            "text": "Without the key, the address can't be read."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Event-source it, or use a plain table?",
+      "bins": [
+        { "icon": "log", "label": "event-source" },
+        { "icon": "table", "label": "plain table" }
+      ],
+      "items": [
+        { "text": "Order lifecycle", "bin": 0 },
+        { "text": "Wallet balance changes", "bin": 0 },
+        { "text": "A user's profile photo", "bin": 1 },
+        { "text": "Restaurant opening hours", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Use events where history and audit matter. Simple settings don't need them."
+        },
+        "wrong": {
+          "body": "Orders and money benefit from history. Photos and opening hours don't."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Developers use the same idea every day.",
+      "visual": {
+        "template": "fact",
+        "company": "Git",
+        "icon": "git-branch",
+        "text": "Git keeps a project's history as an append-only chain of commits, each pointing to its parent. You can check out the project as it was at any commit, and a mistake is usually undone with a new revert commit rather than by rewriting history."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Event sourcing stores events as truth; state is a fold of them.",
+        "Commands are checked first; appends use an expected version.",
+        "Snapshots speed up reads; old formats are upcast when read.",
+        "Use it where history matters, like orders and money, not everywhere."
+      ]
+    }
+  ]
+}

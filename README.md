@@ -1,7 +1,8 @@
 # System Design Course
 
-A free, interactive system design course: 57 short lessons in 7 units on caching, replication,
-sharding, queues, storage, APIs, resilience and distributed data. Every lesson follows
+A free, interactive system design course: 126 short lessons in 16 units, from caching, replication,
+sharding, queues, storage, APIs, resilience and distributed data to database internals, consensus,
+event logs, stream processing, location, real-time features and media. Every lesson follows
 Dashbite, a fictional food-delivery company, through the decisions and incidents that come with
 growth.
 

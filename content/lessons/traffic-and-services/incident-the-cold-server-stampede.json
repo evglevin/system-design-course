@@ -1,0 +1,294 @@
+{
+  "description": "Incident: autoscaling adds servers in the dinner rush, the balancer floods the cold newcomers, and scaling makes it worse. Diagnose it and fix it.",
+  "overview": [
+    "Friday, 18:47. Orders are climbing towards the dinner peak, CPU crosses its target, and the autoscaler does exactly what it was built to do: it adds twelve fresh API servers. Five minutes later latency has tripled, one request in eleven is failing, and the autoscaler is adding even more servers. Nothing was deployed, and the servers that were already running look fine.",
+    "In this incident you will follow the evidence from the alert to per-server error rates, the load balancer's log and the database's connection count. You will find three ideas from this unit and earlier ones colliding: a least-connections balancer that sees an empty server as the best choice, new servers whose local caches and connection pools are still cold, and a connection storm against the database as a dozen servers start at once. Failing readiness checks then take the newcomers out, which pushes CPU up on the rest and triggers yet more scaling.",
+    "As the on-call engineer you will choose a mitigation that stops the loop rather than feeding it, then design the lasting fix: servers that warm up before they report ready, a balancer that ramps traffic to newcomers slowly, a connection pooler in front of the database, and scaling that starts earlier so new capacity arrives before it is desperately needed. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Friday, 18:52, early in the dinner rush.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "API p99 latency 4.8 s, 9% errors",
+        "service": "api (eu-west)",
+        "time": "Fri 18:52",
+        "detail": "no deploys today; autoscaler active"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The autoscaler and the balancer have both been busy.",
+      "visual": {
+        "template": "log",
+        "title": "autoscaler + load balancer",
+        "lines": [
+          { "time": "18:47:02", "level": "info", "text": "cpu 71% > target 60%: +12 instances" },
+          { "time": "18:49:30", "level": "info", "text": "12 instances ready, added to balancer" },
+          { "time": "18:50:15", "level": "warn", "text": "api-31 /ready timeout, removed" },
+          { "time": "18:51:40", "level": "warn", "text": "7 new instances removed (unhealthy)" },
+          { "time": "18:52:05", "level": "info", "text": "cpu 84% > target 60%: +16 instances" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Splitting the error rate by server age shows where the failures are.",
+      "visual": {
+        "template": "table",
+        "columns": ["Servers", "p99 latency", "Errors"],
+        "rows": [
+          { "cells": ["30 running since noon", "180 ms", "1%"] },
+          { "cells": ["12 started at 18:49", "2.6 s", "31%"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "The balancer uses least connections. Why did the new servers get so many requests?",
+      "options": [
+        "They started with zero connections, so they looked like the best choice",
+        "Round robin favours new servers",
+        "Customers prefer new servers"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "To least connections, an empty server is the least busy one. Every new request went to the newcomers at once."
+        },
+        "wrong": {
+          "body": "Least connections sends work to the server with the fewest requests in flight. Brand-new servers have none."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "multi",
+      "prompt": "Why is a brand-new API server slow for its first minutes?",
+      "options": [
+        { "text": "Its local menu cache is empty, so every read misses", "correct": true },
+        { "text": "Its database connections are still being opened", "correct": true },
+        { "text": "The runtime hasn't optimised the hot code yet", "correct": true },
+        { "text": "New servers have slower CPUs", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Cold caches, cold pools and cold code all make the first requests slow."
+        },
+        "wrong": {
+          "body": "The hardware is the same. Caches, connection pools and compiled code all start cold."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Meanwhile, the database's connection count hit its limit as each new server opened its pool.",
+      "visual": {
+        "template": "line",
+        "series": [
+          {
+            "label": "db connections",
+            "tint": "wrong",
+            "values": [1500, 1510, 2000, 2000, 2000, 2000, 2000]
+          },
+          {
+            "label": "max allowed",
+            "tint": "muted",
+            "values": [2000, 2000, 2000, 2000, 2000, 2000, 2000]
+          }
+        ],
+        "x_labels": ["18:46", "18:47", "18:49", "18:50", "18:51", "18:52", "18:53"]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "30 servers already hold 50 connections each. 12 more start with 50 each. The database allows 2,000. What happens?",
+      "options": [
+        "2,100 are needed, so some connection attempts are refused",
+        "Everything fits with room to spare",
+        "The database adds capacity automatically"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "42 × 50 = 2,100 > 2,000. The last servers to start can't get connections and fail requests."
+        },
+        "wrong": { "body": "42 servers × 50 = 2,100 connections, over the 2,000 limit." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Put together, the system is feeding its own fire.",
+      "visual": {
+        "template": "steps",
+        "title": "the loop",
+        "in": { "icon": "gauge", "label": "CPU high" },
+        "out": { "icon": "fire", "label": "CPU higher" },
+        "steps": [
+          "Autoscaler adds cold servers",
+          "Balancer floods them; they fail /ready",
+          "Balancer removes them; old servers take it all",
+          "Database connections hit the limit"
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Letting the autoscaler add the 16 extra servers it wants will end the incident.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Sixteen more cold servers means more flooding and 800 more database connections. It feeds the loop."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "More cold servers repeat the problem and push the database further over its connection limit."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "What's the best immediate mitigation?",
+      "options": [
+        "Pause scale-out, cut each new server's pool size, and turn on the balancer's slow-start ramp",
+        "Restart all 42 servers at once",
+        "Switch off health checks"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Good call",
+          "body": "Stop adding cold servers, keep the database under its limit, and let newcomers take traffic gradually."
+        },
+        "wrong": {
+          "body": "A mass restart makes everything cold; no health checks sends traffic to broken servers. Break the loop gently."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "With slow start, a new server's share of traffic ramps up over three minutes instead of all at once.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "new server's share (%)", "tint": "right", "values": [0, 10, 25, 45, 70, 100] }
+        ],
+        "x_labels": ["0", "30 s", "1 min", "1.5 min", "2 min", "3 min"]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Pause scale-out", "bin": 0 },
+        { "text": "Enable slow start on the balancer", "bin": 0 },
+        { "text": "Warm caches before /ready passes", "bin": 1 },
+        { "text": "Put a connection pooler in front of the database", "bin": 1 },
+        { "text": "Scale out earlier, at a lower CPU target", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Config switches tonight; code and architecture changes calmly next week."
+        },
+        "wrong": {
+          "body": "Pausing scaling and slow start are quick settings. Warm-up, pooling and scaling policy are planned work."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "build",
+      "prompt": "Design how a new API server should join the fleet.",
+      "slots": ["before ready", "first minutes", "database"],
+      "tray": [
+        { "text": "Preload hot menus, then pass /ready" },
+        { "text": "Slow-start ramp over 3 min" },
+        { "text": "Shared connection pooler" },
+        { "text": "Take full traffic immediately" },
+        { "text": "Open 200 connections at boot" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Warm up first, ramp traffic gradually, and share a bounded pool of database connections."
+        },
+        "wrong": {
+          "body": "Warm before ready, ramp traffic slowly, and use a pooler so new servers can't overload the database."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this incident?",
+      "options": [
+        {
+          "text": "Readiness should mean ready for full traffic, including warm caches",
+          "correct": true
+        },
+        { "text": "Least connections needs a ramp for new servers", "correct": true },
+        { "text": "Scaling out also scales load on shared dependencies", "correct": true },
+        { "text": "Autoscaling makes headroom unnecessary", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "New capacity has a warm-up cost, and it lands on everything the servers depend on."
+        },
+        "wrong": {
+          "body": "Warm before ready, ramp new servers, remember shared dependencies, and keep headroom."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "9% of requests failed for 14 min"] },
+          { "cells": ["Trigger", "scale-out of 12 servers at peak"] },
+          { "cells": ["Cause", "cold servers flooded; DB connection limit"] },
+          { "cells": ["Fixes", "warm-up, slow start, pooler, earlier scaling"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Least connections sent all new requests to empty, cold servers.",
+        "Cold caches, pools and code made them fail readiness, which fed more scaling.",
+        "Pausing scale-out and slow start broke the loop.",
+        "Warm before ready, ramp traffic, pool database connections, scale earlier."
+      ]
+    }
+  ]
+}

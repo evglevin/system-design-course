@@ -1,0 +1,236 @@
+{
+  "description": "Incident: receipts stop arriving and others arrive twice, while the consumer group rebalances endlessly. Find the slow batch behind the storm and fix it.",
+  "overview": [
+    "Tuesday, 12:40, just as the lunch rush starts. Customers report that receipts have stopped arriving, and the few that do arrive come two or three times. The receipts consumer group reads order events from the log you studied in this unit, and its lag is climbing steeply. Nothing has crashed. Every consumer is running, using plenty of CPU, and yet the group makes almost no progress.",
+    "In this incident you will follow the evidence from a lag graph to the group's logs, where the same message repeats every few minutes: a member left the group and a rebalance began. The cause turns out to be a release that morning which started rendering a PDF for each receipt. Each batch of events now takes longer to process than the group allows between polls, so the coordinator decides the consumer is dead and gives its partitions to someone else. That member then fetches the same large batch, misses the same deadline and is thrown out in turn. Each rebalance redelivers events whose offsets were never committed, which explains the duplicate receipts.",
+    "As the on-call engineer you will stop the storm with a configuration change, then fix it properly using what you learned about partitioned logs, idempotent consumers and backlogs: smaller batches, slow work moved off the polling loop, rebalances that don't stop the whole group, and alerts on rebalance rate as well as lag. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Tuesday, 12:40, the lunch rush.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Receipts consumer lag above 15 minutes",
+        "service": "receipts",
+        "time": "Tue 12:40",
+        "detail": "customers report missing and duplicate receipts"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Lag has climbed since late morning. Every consumer is up and busy.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "lag (minutes)", "tint": "wrong", "values": [0, 0, 1, 4, 9, 16] }],
+        "x_labels": ["10:40", "11:00", "11:20", "11:40", "12:00", "12:40"],
+        "caption": "receipts group lag"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "The group's log repeats the same pattern every few minutes.",
+      "visual": {
+        "template": "log",
+        "title": "receipts group",
+        "lines": [
+          { "time": "12:31:02", "level": "warn", "text": "member r-3 left: poll interval exceeded" },
+          { "time": "12:31:02", "level": "warn", "text": "rebalance started; all partitions revoked" },
+          { "time": "12:31:09", "text": "rebalance complete; r-1 takes orders-7" },
+          { "time": "12:37:44", "level": "warn", "text": "member r-1 left: poll interval exceeded" },
+          { "time": "12:37:44", "level": "warn", "text": "rebalance started; all partitions revoked" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "What does “poll interval exceeded” mean?",
+      "options": [
+        "The consumer took too long between polls, so the group assumed it was stuck",
+        "The network dropped the consumer",
+        "The log ran out of events"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The group allows a maximum time between polls, five minutes here. Missing it looks like a dead member." },
+        "wrong": { "body": "Consumers must poll again within a deadline. Too slow, and the group removes them." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A release at 10:50 added a PDF receipt to every email.",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Before", "After"],
+        "rows": [
+          { "cells": ["Events per poll", "500", "500"] },
+          { "cells": ["Time per event", "40 ms", "800 ms"] },
+          { "cells": ["Time per batch", "20 s", "400 s"] },
+          { "cells": ["Max poll interval", "300 s", "300 s"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why doesn't the partition move to a healthy consumer and recover?",
+      "options": [
+        "Every consumer gets the same 500-event batch and misses the same deadline",
+        "Only one consumer has the PDF library",
+        "The partition is corrupted"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The problem moves with the work. Each new owner fails the same way." },
+        "wrong": { "body": "All consumers run the same code on the same batch size, so all of them time out." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "During each rebalance, consumers that were working fine also pause.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "With eager rebalancing every partition is revoked and reassigned, so the whole group stops." },
+        "wrong": { "title": "It's true", "body": "Eager rebalancing revokes all partitions from everyone, not just the slow member's." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why are some customers getting the same receipt two or three times?",
+      "options": [
+        "Each batch was sent but its offsets were never committed, so the next owner resends it",
+        "The email provider duplicates messages",
+        "Customers placed several orders"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "At-least-once delivery. The receipts were sent; the commit after the batch never happened." },
+        "wrong": { "body": "Uncommitted work is redelivered after a rebalance, and email sending wasn't idempotent." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "What's the fastest safe mitigation?",
+      "options": [
+        "Cut events per poll from 500 to 50 and redeploy the config",
+        "Add more consumers",
+        "Reset the group's offsets to the latest"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "50 × 800 ms is 40 s, well within the deadline. The group stabilises and lag falls." },
+        "wrong": { "body": "More consumers rebalance just the same. Skipping to latest loses receipts. Shrink the batch." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "With smaller batches the rebalances stop and lag drains.",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "lag (minutes)", "tint": "right", "values": [16, 18, 11, 5, 1, 0] }],
+        "x_labels": ["12:40", "12:50", "13:00", "13:10", "13:20", "13:30"],
+        "caption": "after the 12:48 config change"
+      }
+    },
+    {
+      "id": "s11",
+      "type": "build",
+      "prompt": "Fix the receipts consumer properly.",
+      "slots": ["slow PDF work", "duplicate emails", "whole-group pauses"],
+      "tray": [
+        { "text": "Move rendering to a separate job queue" },
+        { "text": "Send each receipt with an idempotency key" },
+        { "text": "Use cooperative rebalancing" },
+        { "text": "Raise the poll interval to an hour" },
+        { "text": "Turn off offset commits" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Keep the polling loop fast, make sends idempotent, and only move partitions that must move." },
+        "wrong": { "body": "Move slow work off the loop, key each send, and rebalance cooperatively." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "Raising the max poll interval to an hour would be a good permanent fix.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It would hide slowness and mean a truly stuck consumer holds its partitions for an hour." },
+        "wrong": { "title": "It's false", "body": "A long deadline delays detecting a stuck consumer. Keep processing fast instead." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which alerts would have caught this earlier?",
+      "options": [
+        { "text": "Rebalances per hour above normal", "correct": true },
+        { "text": "Consumer lag in minutes", "correct": true },
+        { "text": "Batch processing time near the poll deadline", "correct": true },
+        { "text": "CPU above 90%", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The busy CPU looked healthy. Lag and rebalance rate told the real story." },
+        "wrong": { "body": "Watch lag, rebalance rate and batch time. Busy CPUs looked normal throughout." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Do it today, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "today" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Cut batch size to 50", "bin": 0 },
+        { "text": "Tell support about duplicate receipts", "bin": 0 },
+        { "text": "Move PDF rendering to a job queue", "bin": 1 },
+        { "text": "Switch to cooperative rebalancing", "bin": 1 },
+        { "text": "Add rebalance-rate alert", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stabilise and communicate now; redesign carefully afterwards." },
+        "wrong": { "body": "Today: shrink batches and tell support. Next week: the structural fixes and alerts." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "receipts up to 18 min late; 9,400 duplicates"] },
+          { "cells": ["Trigger", "PDF rendering made batches take 400 s"] },
+          { "cells": ["Causes", "slow work in poll loop, eager rebalances, unkeyed sends"] },
+          { "cells": ["Fixes", "small batches, job queue, cooperative rebalancing, keys"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Slow batches missed the poll deadline, so consumers were evicted.",
+        "Each rebalance paused the group and redelivered uncommitted events.",
+        "Small batches stopped the storm; slow work moved to a job queue.",
+        "Alert on rebalance rate and lag, and make side effects idempotent."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "description": "Incident: after a search speed-up, some restaurants vanish for customers just across the street. Trace it to a single-cell search and fix the boundary bug.",
+  "overview": [
+    "Monday morning. Dashbite's restaurant support team has a pile of complaints from the weekend. A ramen bar on one side of a busy road says its orders fell by half on Saturday, and its owner can see customers in the flats opposite ordering from somewhere further away. Several other restaurants report the same thing. Nothing is down, and search response times have never been better.",
+    "In this incident you will follow the evidence to a change shipped on Friday afternoon. To speed up the home screen, the search team started caching nearby results per geohash cell, as the cells lesson suggested. While doing it, they simplified the query to fetch only the customer's own cell, reasoning that cells were already about the size of the search radius. Customers near the edge of a cell stopped seeing restaurants a few metres away in the next cell, even while far-away restaurants in their own cell still appeared. Because it only affected places near cell boundaries, the overall numbers barely moved.",
+    "As the on-call engineer you will confirm the cause with a customer and a restaurant on either side of a boundary, roll back, and then fix the search properly using what this unit taught: search the neighbouring cells, filter by exact distance, and test the edges explicitly. You will also look at why monitoring missed it, and add a check that notices when a restaurant suddenly disappears from searches it used to appear in. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Monday, 09:15.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev3",
+        "title": "Restaurants report sharp drop in orders",
+        "service": "restaurant-search",
+        "time": "Mon 09:15",
+        "detail": "38 restaurants, all since Friday evening"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The ramen bar's weekend, against the previous weekend.",
+      "visual": {
+        "template": "bars",
+        "unit": "orders",
+        "values": [
+          { "label": "last Saturday", "value": 210 },
+          { "label": "this Saturday", "value": 96, "tint": "wrong" },
+          { "label": "last Sunday", "value": 180 },
+          { "label": "this Sunday", "value": 84, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Friday's release notes for search.",
+      "visual": {
+        "template": "log",
+        "title": "deploys",
+        "lines": [
+          { "time": "Fri 16:40", "text": "search v52: cache nearby results per geohash cell" },
+          { "time": "Fri 16:40", "text": "search v52: query only the customer's cell (cells ≈ radius)" },
+          { "time": "Fri 16:55", "text": "p95 latency 180 ms → 35 ms" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "What did “query only the customer's cell” break?",
+      "options": [
+        "Customers near a cell edge stopped seeing restaurants just over the boundary",
+        "Caching made results stale",
+        "Nothing; cells match the radius"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A cell the size of the radius only works if you search its neighbours too." },
+        "wrong": { "body": "Cells have edges. Without neighbours, nearby places across a boundary disappear." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Support reproduces it with a customer and the restaurant 52 metres away.",
+      "visual": {
+        "template": "table",
+        "columns": ["Place", "Geohash", "Distance"],
+        "rows": [
+          { "cells": ["customer, flats", "eycs21", "—"] },
+          { "cells": ["ramen bar, opposite", "eyckrc", "52 m"] },
+          { "cells": ["pizza place, shown", "eycs2w", "4.1 km"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Because the two geohashes start eyck and eycs, the places must be far apart.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Different prefixes only mean different cells. Points either side of a boundary can be metres apart." },
+        "wrong": { "title": "It's false", "body": "A boundary can run down the middle of a street. Prefixes don't measure distance." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why didn't overall search metrics catch it?",
+      "options": [
+        "Only customers near boundaries were affected, and they still got some results",
+        "Search metrics were turned off",
+        "Nobody searched over the weekend"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Average results per search dipped slightly. Faster responses even looked like a win." },
+        "wrong": { "body": "Most searches looked fine, and every search still returned results." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "What's the fastest safe mitigation?",
+      "options": [
+        "Roll back to search v51",
+        "Shrink cells to 1 km",
+        "Clear the cache"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "v51 searched neighbours. Slower, but correct, while the fix is built." },
+        "wrong": { "body": "Smaller cells make the edge problem worse, and clearing the cache changes nothing. Roll back." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "build",
+      "prompt": "Build the corrected search.",
+      "slots": ["which cells", "which results", "what to cache"],
+      "tray": [
+        { "text": "The customer's cell and its 8 neighbours" },
+        { "text": "Only those within the exact radius" },
+        { "text": "Each cell's restaurant list" },
+        { "text": "Only the customer's cell" },
+        { "text": "Each customer's exact position" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cache per cell, combine nine cached cells, then filter by real distance." },
+        "wrong": { "body": "Nine cells, exact distance filtering, and a cache entry per cell, not per customer." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "Caching per cell still works when each search reads nine cells.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Each cell's list is shared by everyone nearby, so nine cache hits are still cheap." },
+        "wrong": { "title": "It's true", "body": "Cell entries are reused by all neighbours. The hit rate stays high." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "Which tests would have caught the bug before release?",
+      "options": [
+        { "text": "A customer and restaurant either side of a cell boundary", "correct": true },
+        { "text": "A boundary where the prefix changes early, like eyck/eycs", "correct": true },
+        { "text": "Comparing results with a brute-force distance check", "correct": true },
+        { "text": "A load test of search latency", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Edge cases and a simple reference implementation catch geometry bugs." },
+        "wrong": { "body": "Boundary cases and a brute-force comparison. Latency tests can't see missing results." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Which metric would have caught it within hours?",
+      "options": [
+        "Impressions per restaurant, alerting on a sudden drop compared with last week",
+        "Average search latency",
+        "Total searches per minute"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Restaurants losing half their impressions overnight is a loud signal." },
+        "wrong": { "body": "Watch what restaurants experience: how often each one appears in searches." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it today, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "today" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Roll back to v51", "bin": 0 },
+        { "text": "Contact the 38 affected restaurants", "bin": 0 },
+        { "text": "Ship neighbour search with per-cell caching", "bin": 1 },
+        { "text": "Add boundary tests and brute-force comparison", "bin": 1 },
+        { "text": "Alert on impression drops per restaurant", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Restore and communicate now; fix and guard properly next." },
+        "wrong": { "body": "Today: roll back and talk to restaurants. Next week: the real fix, tests and alert." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "This was the engineer's fault for not knowing about cell edges.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Blameless: the review, tests and monitoring all let it through. Fix those." },
+        "wrong": { "title": "It's false", "body": "Postmortems are blameless. Ask why the review, tests and alerts didn't catch it." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "2.5 days; 38 restaurants lost ~half their orders"] },
+          { "cells": ["Trigger", "search queried only the customer's cell"] },
+          { "cells": ["Causes", "no boundary tests, no per-restaurant metric"] },
+          { "cells": ["Fixes", "8 neighbours + exact distance, tests, impression alert"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Searching one cell hid restaurants just over its boundary.",
+        "Nearby points can have different prefixes; always search neighbours.",
+        "Filter by exact distance, and cache per cell, not per customer.",
+        "Test boundaries and alert on per-restaurant impression drops."
+      ]
+    }
+  ]
+}

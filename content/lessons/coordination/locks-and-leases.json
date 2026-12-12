@@ -1,0 +1,340 @@
+{
+  "description": "Make sure only one worker does a job: distributed locks with leases, pauses that outlive a lease, fencing tokens, and locks for efficiency vs correctness.",
+  "overview": [
+    "Every night at two o'clock Dashbite pays its restaurants and couriers. The payout job runs on a fleet of identical workers for resilience, but it must run on exactly one of them, or someone gets paid twice. The obvious tool is a distributed lock: the first worker to grab it does the job, and the others stand by. This lesson shows why that is harder than it sounds.",
+    "A lock held by a crashed worker must not block the job forever, so distributed locks are leases: they expire unless renewed. You will build one with a single atomic command, then watch it fail in a way that surprises most engineers. A worker grabs the lease, pauses for forty seconds in a garbage collection or a stalled virtual machine, and wakes up still believing it holds a lock that expired and was handed to someone else fifteen seconds ago. Checking the lock just before writing does not help, because the pause can strike between the check and the write.",
+    "The fix you met in the CAP lesson returns in full: fencing tokens. The lock service hands out a number that grows with every grant, every write carries it, and the system receiving the writes rejects any token older than the newest it has seen. You will also learn to ask first what a lock is for. If it only saves duplicate work, a simple lock is fine. If correctness depends on it, you need a consensus-backed lock, fencing, and ideally an operation that is idempotent anyway."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The nightly payout job runs on several workers for resilience, but only one may pay.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "a", "icon": "worker", "label": "worker A", "x": 0.1, "y": 0.1 },
+          { "id": "b", "icon": "worker", "label": "worker B", "x": 0.1, "y": 0.9 },
+          { "id": "l", "icon": "key", "label": "payout lock", "x": 0.5, "y": 0.5, "tint": "accent" },
+          { "id": "p", "icon": "bank", "label": "bank transfers", "x": 0.9, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "l", "tint": "right", "label": "holds" },
+          { "from": "b", "to": "l", "style": "dashed", "tint": "muted", "label": "waits" },
+          { "from": "a", "to": "p" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "First ask what the lock protects.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Efficiency",
+            "items": [{ "icon": "refresh", "label": "no repeat work" }],
+            "text": "Two holders waste effort. Annoying, harmless."
+          },
+          {
+            "label": "Correctness",
+            "tint": "wrong",
+            "items": [{ "icon": "payment", "label": "no double effects" }],
+            "text": "Two holders pay twice. Not acceptable."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Would two holders at once only waste work, or cause real harm?",
+      "bins": [
+        { "icon": "refresh", "label": "wasted work" },
+        { "icon": "fire", "label": "real harm" }
+      ],
+      "items": [
+        { "text": "Rebuilding the sitemap", "bin": 0 },
+        { "text": "Warming the menu cache", "bin": 0 },
+        { "text": "Paying restaurants", "bin": 1 },
+        { "text": "Assigning a courier to an order", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Efficiency locks can be simple. Correctness locks need everything in this lesson."
+        },
+        "wrong": {
+          "body": "Duplicate rebuilds just waste time. Duplicate payments and assignments hurt people."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A simple lock: set the key only if absent, with an expiry, in one atomic command.",
+      "visual": {
+        "template": "code",
+        "title": "acquire the payout lock",
+        "language": "text",
+        "code": "SET lock:payout worker-A NX PX 30000\n→ OK    (A holds it for 30 s)\nSET lock:payout worker-B NX PX 30000\n→ nil   (already held)"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why does the lock expire after 30 seconds unless renewed?",
+      "options": [
+        "So a crashed holder can't block the job forever",
+        "To save memory",
+        "Because keys can't live longer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A lock with an expiry is a lease. Without one, a crash would leave the job locked until someone noticed."
+        },
+        "wrong": {
+          "body": "Crashed holders never release locks. The expiry frees it automatically."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Then this happened one night.",
+      "visual": {
+        "template": "log",
+        "title": "payout workers",
+        "lines": [
+          { "time": "02:00:00", "level": "info", "text": "A acquires lease (30 s)" },
+          { "time": "02:00:05", "level": "warn", "text": "A pauses: 40 s garbage collection" },
+          { "time": "02:00:30", "level": "info", "text": "lease expires; B acquires it" },
+          { "time": "02:00:31", "level": "info", "text": "B starts paying restaurants" },
+          {
+            "time": "02:00:45",
+            "level": "error",
+            "text": "A wakes, continues paying (lease long gone)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What went wrong?",
+      "options": [
+        "A's lease expired during the pause, but A had no way to notice",
+        "The lock service gave two leases at once",
+        "B should have waited longer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "The lock worked as designed. A paused process doesn't know how much time has passed."
+        },
+        "wrong": {
+          "body": "Only one lease existed at any moment. A simply woke up assuming it still held one."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "If A checks that it still holds the lease just before each payment, the problem goes away.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The pause can happen right after the check and before the payment. The gap never closes."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "A pause between the check and the write brings the problem straight back."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Fencing tokens: each lease comes with a number that only grows. The payouts store remembers the highest it has seen and rejects older ones.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "l", "icon": "key", "label": "lock service", "x": 0.5, "y": 0.05 },
+          {
+            "id": "a",
+            "icon": "worker",
+            "label": "A, token 33",
+            "x": 0.1,
+            "y": 0.9,
+            "tint": "wrong"
+          },
+          {
+            "id": "b",
+            "icon": "worker",
+            "label": "B, token 34",
+            "x": 0.5,
+            "y": 0.9,
+            "tint": "right"
+          },
+          {
+            "id": "s",
+            "icon": "database",
+            "label": "payouts store",
+            "caption": "highest seen: 34",
+            "x": 0.9,
+            "y": 0.5
+          }
+        ],
+        "edges": [
+          { "from": "l", "to": "a", "style": "dashed" },
+          { "from": "l", "to": "b" },
+          { "from": "b", "to": "s", "tint": "right", "label": "ok" },
+          { "from": "a", "to": "s", "tint": "wrong", "label": "rejected" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "order",
+      "prompt": "Put fencing in order.",
+      "items": [
+        "The lock service grants A a lease with token 33",
+        "A pauses; its lease expires",
+        "B gets a lease with token 34 and writes with it",
+        "A wakes and writes with token 33",
+        "The store rejects 33, since it has seen 34"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "The resource itself refuses stale holders, so the pause no longer matters."
+        },
+        "wrong": { "body": "Token 33, pause, token 34 writes, stale 33 arrives, store rejects it." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "What does fencing need?",
+      "options": [
+        { "text": "Tokens that only increase, like an etcd revision", "correct": true },
+        { "text": "Every write carries its token", "correct": true },
+        { "text": "The resource checks and remembers the highest token", "correct": true },
+        { "text": "Perfectly synchronised clocks", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Fencing relies on ordering, not on clocks." },
+        "wrong": {
+          "body": "Increasing tokens, sent with every write and checked by the resource. No clocks required."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "The bank's API can't check fencing tokens. What's the best protection for payouts?",
+      "options": [
+        "Give each payout an idempotency key so a repeat does nothing",
+        "Use a longer lease",
+        "Run the job on one worker only"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "If a duplicate payment is harmless, two lock holders can't pay twice. Combine the lock with idempotency."
+        },
+        "wrong": {
+          "body": "Make the effect idempotent. One worker only brings back a single point of failure."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Dashbite sets the payout lease to 5 minutes to avoid expiring during pauses. What's the cost?",
+      "options": [
+        "If the holder crashes, the job waits up to 5 minutes before anyone takes over",
+        "Nothing",
+        "Locks with long leases can't be renewed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Long leases mean slow recovery; short ones expire during pauses. Fencing makes short leases safe."
+        },
+        "wrong": {
+          "body": "The trade-off is recovery time: a crashed holder blocks the job until the lease runs out."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each lock to where it belongs.",
+      "pairs": [
+        { "left": "Avoid rebuilding the sitemap twice", "right": "Single Redis key with a TTL" },
+        { "left": "Only one dispatch leader", "right": "Consensus-backed lease + fencing" },
+        {
+          "left": "Pay each restaurant exactly once",
+          "right": "Lease + fencing + idempotency keys"
+        }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Match the strength of the lock to the harm of getting it wrong."
+        },
+        "wrong": {
+          "body": "Cheap locks for efficiency; consensus and fencing for correctness; idempotency for money."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "A lock on a single Redis node is fine when two holders would only waste some work.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "If the node fails over and the lock is briefly lost, the worst case is duplicate effort."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "For efficiency locks, rare double holders are acceptable, so a simple lock is enough."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Fencing is part of a well-known lock service's design.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Google's Chubby lock service, described in a 2006 paper, hands lock holders a “sequencer” that servers can check before acting, so requests from a holder that lost its lock are refused."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Distributed locks are leases: they expire so crashes can't block forever.",
+        "A paused holder can act after its lease expired; checking first doesn't help.",
+        "Fencing tokens let the resource reject stale holders.",
+        "Simple locks for efficiency; consensus, fencing and idempotency for correctness."
+      ]
+    }
+  ]
+}

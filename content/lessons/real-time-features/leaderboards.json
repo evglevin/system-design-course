@@ -1,0 +1,298 @@
+{
+  "description": "Rank thousands of couriers live: sorted sets for scores and ranks, updates that stay idempotent, scaling past one node, approximate ranks and weekly resets.",
+  "overview": [
+    "Dashbite is running a weekly challenge for couriers: points for each delivery, bonus points for busy hours and good ratings, and prizes for the top hundred in each city. Every courier wants to see the top of the leaderboard and their own rank, and both change with every delivery. Sorting a table of fifty thousand couriers on every app open is far too slow, and an index on score answers the top hundred but not a single courier's rank.",
+    "This lesson uses a data structure that answers both: the sorted set, built into Redis and similar key-value stores. Adding to a courier's score, reading the top hundred and finding any courier's rank each take a few microseconds, because the set keeps members ordered by score at all times. You will design the keys, decide how ties are broken, and make score updates safe against the duplicate delivery events you have seen throughout this course.",
+    "A single sorted set holds millions of members comfortably, but you will also see what to do if a leaderboard outgrows one node. Splitting it by city keeps most questions on one shard, while splitting one huge board across shards makes the top hundred easy to merge but an exact rank expensive, so an approximate rank is often the honest answer. Finally, you will reset the board each week without losing history, by giving each week its own key, and keep the database as the source of truth from which any board can be rebuilt."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Two questions every courier asks, both after every delivery.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Top 100",
+            "items": [{ "icon": "trophy", "label": "who's winning" }],
+            "text": "Same for everyone in the city."
+          },
+          {
+            "label": "My rank",
+            "tint": "accent",
+            "items": [{ "icon": "medal", "label": "where am I" }],
+            "text": "Different for every courier."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "An index on `score` answers the top 100 quickly. Why not a courier's rank?",
+      "options": [
+        "Rank means counting everyone above them, which scans part of the index",
+        "Indexes can't sort numbers",
+        "Ranks change too slowly"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A courier ranked 30,000th means counting 29,999 rows on every request."
+        },
+        "wrong": { "body": "Rank is a count of higher scores, which a B-tree can't give cheaply." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "A sorted set keeps members ordered by score, and answers rank queries directly.",
+      "visual": {
+        "template": "code",
+        "title": "weekly board",
+        "language": "text",
+        "code": "ZINCRBY lb:porto:2026-w46 15 courier:812\nZREVRANGE lb:porto:2026-w46 0 99 WITHSCORES\nZREVRANK lb:porto:2026-w46 courier:812\n→ 41"
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "Finding one courier's rank in a sorted set takes about the same time whether they're 1st or 30,000th.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It's built on a skip list that tracks spans, so rank is logarithmic, not a scan."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Rank lookups are logarithmic in the set's size, wherever the member is."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Two couriers both have 980 points. Who should rank higher?",
+      "options": [
+        "Whoever reached it first, encoded into the score",
+        "Whoever has the larger courier ID",
+        "It doesn't matter"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "For example, score = points × 10¹⁰ − timestamp. Write the rule down."
+        },
+        "wrong": {
+          "body": "Pick a fair, stable tie-break, such as earliest to reach the score, and put it in the score."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "DeliveryCompleted events are delivered at least once. How do you avoid adding points twice?",
+      "options": [
+        "Record each awarded delivery ID and only increment if it's new, atomically",
+        "Increment on every event",
+        "Recompute the board nightly only"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "An idempotency check and the increment in one atomic step, for example in a script."
+        },
+        "wrong": {
+          "body": "Increments aren't idempotent. Check the delivery ID first, in the same atomic step."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "The database stays the source of truth. The sorted set is a fast view that can be rebuilt.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "e", "icon": "event", "label": "deliveries", "x": 0.08, "y": 0.5 },
+          {
+            "id": "d",
+            "icon": "database",
+            "label": "points ledger",
+            "caption": "source of truth",
+            "x": 0.45,
+            "y": 0.15
+          },
+          {
+            "id": "z",
+            "icon": "trophy",
+            "label": "sorted set",
+            "caption": "fast view",
+            "x": 0.45,
+            "y": 0.85,
+            "tint": "accent"
+          },
+          { "id": "a", "icon": "phone", "label": "courier app", "x": 0.9, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "e", "to": "d" },
+          { "from": "e", "to": "z" },
+          { "from": "z", "to": "a" },
+          { "from": "d", "to": "z", "style": "dashed", "label": "rebuild" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Prizes are paid on the final ranking. Where should that ranking come from?",
+      "options": [
+        "Recomputed from the points ledger after the week closes",
+        "Whatever the sorted set shows at midnight",
+        "Couriers' screenshots"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Money comes from the source of truth, like reconciliation in the event logs unit."
+        },
+        "wrong": { "body": "Pay from the ledger. The sorted set is for display." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Splitting boards by city keeps each one small, and most questions stay on one shard.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "trophy", "label": "lb:lisbon" },
+          { "icon": "trophy", "label": "lb:porto" },
+          { "icon": "trophy", "label": "lb:madrid" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A national board is split across 4 shards by courier ID. How do you get the national top 100?",
+      "options": [
+        "Take each shard's top 100 and merge them",
+        "Read one shard",
+        "Read every member of every shard"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The true top 100 must be in the shards' top 100s. 400 items to merge."
+        },
+        "wrong": {
+          "body": "Merge each shard's top 100. Anyone in the overall top 100 is in their shard's top 100."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "And a courier's exact national rank?",
+      "options": [
+        "Count higher scores on every shard and add them, which costs a query per shard",
+        "Their rank on their own shard",
+        "It's impossible"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Possible, but every rank lookup becomes a scatter-gather."
+        },
+        "wrong": { "body": "Each shard counts scores above theirs, and the counts are added." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "“Top 8%” is often a better answer than an exact rank of 31,442.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A precomputed score distribution gives a good estimate cheaply, and it's what couriers care about."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Far down the board, an approximate percentile is cheap and just as useful."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "How do you reset the board every Monday?",
+      "options": [
+        "Give each week its own key and expire old keys after a while",
+        "Delete every member at midnight",
+        "Subtract last week's points"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A new key starts empty; last week's stays readable for a while."
+        },
+        "wrong": { "body": "Key by week. No mass delete, and history remains." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which make the courier leaderboard robust?",
+      "options": [
+        { "text": "Idempotent point awards", "correct": true },
+        { "text": "A ledger the board can be rebuilt from", "correct": true },
+        { "text": "A key per city and week", "correct": true },
+        { "text": "Paying prizes from the sorted set's numbers", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "The fast view is for display; money comes from the ledger."
+        },
+        "wrong": {
+          "body": "Idempotency, a rebuildable view and per-week keys. Pay from the ledger."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Redis has this structure built in.",
+      "visual": {
+        "template": "fact",
+        "company": "Redis",
+        "icon": "trophy",
+        "text": "Redis sorted sets are implemented with a skip list and a hash table, so ZADD, ZINCRBY and ZRANK run in logarithmic time. Leaderboards are one of the most common uses that Redis documents."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Sorted sets give top-k and any member's rank in logarithmic time.",
+        "Encode tie-breaks in the score; make point awards idempotent.",
+        "Split boards by city; merge shard top lists; estimate distant ranks.",
+        "Key boards by week, and keep a ledger as the source of truth."
+      ]
+    }
+  ]
+}

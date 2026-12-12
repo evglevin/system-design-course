@@ -1,6 +1,6 @@
 {
   "title": "System design",
-  "subtitle": "Learn the building blocks of large systems by keeping one fast-growing app alive: caches, replicas, queues, storage, APIs, resilience and distributed data.",
+  "subtitle": "Learn the building blocks of large systems by keeping one fast-growing app alive: caches, replicas, queues, storage, APIs, resilience, distributed data, databases, coordination, streams and real-time features.",
   "company": "Dashbite",
   "units": [
     {
@@ -107,6 +107,138 @@
         { "id": "30f3d2cd-3b9d-4efd-ba05-6058466e1deb", "slug": "sagas-and-compensation", "title": "Sagas and compensation", "kind": "lesson", "screens": 18, "icon": "workflow" },
         { "id": "8f982299-a00e-4958-912c-896299c4ff7f", "slug": "incident-one-courier-two-orders", "title": "Incident: One courier, two orders", "kind": "incident", "screens": 16, "icon": "siren" },
         { "id": "e0aeae72-3132-4596-8476-a4cf97be9fca", "slug": "checkpoint", "title": "Checkpoint: Distributed data", "kind": "checkpoint", "screens": 19, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "traffic-and-services",
+      "title": "Traffic and services",
+      "goal": "Spread Dashbite's traffic across many servers and services: load balancers, stateless servers, service discovery, API styles, authentication and encryption.",
+      "lessons": [
+        { "id": "04df1d88-8f36-4f6b-9aa7-08354ab52cf1", "slug": "load-balancing", "title": "Load balancing", "kind": "lesson", "screens": 17, "icon": "lb" },
+        { "id": "dafdac4d-2e01-4472-b460-965bc9d3379c", "slug": "stateless-services", "title": "Stateless services", "kind": "lesson", "screens": 17, "icon": "server" },
+        { "id": "39c851d7-a63f-4321-81e6-1b861b711a52", "slug": "service-discovery", "title": "Service discovery", "kind": "lesson", "screens": 17, "icon": "compass" },
+        { "id": "6bce9d0a-577f-4b9c-8bb1-c20f13615b0b", "slug": "api-styles", "title": "REST, gRPC and GraphQL", "kind": "lesson", "screens": 17, "icon": "plug" },
+        { "id": "c47a24c7-6562-4b01-bd4c-90d481bd7298", "slug": "authentication-and-authorization", "title": "Authentication and authorization", "kind": "lesson", "screens": 18, "icon": "user-check" },
+        { "id": "599eea25-d181-40ef-ab31-643ad045267d", "slug": "encryption-and-secrets", "title": "Encryption and secrets", "kind": "lesson", "screens": 17, "icon": "lock" },
+        { "id": "803ab1a0-aec5-4a2c-9a02-9e5cb4d8538d", "slug": "incident-the-cold-server-stampede", "title": "Incident: The cold server stampede", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "0500d9bd-7d22-4fa8-8f5c-fc26b38c47f6", "slug": "checkpoint", "title": "Checkpoint: Traffic and services", "kind": "checkpoint", "screens": 19, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "running-in-production",
+      "title": "Running in production",
+      "goal": "See what Dashbite is doing in production and change it safely: metrics, logs, traces, SLOs, alerts and deployments.",
+      "lessons": [
+        { "id": "6dae3e4b-b8e0-4505-9791-c4612088dd2a", "slug": "metrics-and-logs", "title": "Metrics and logs", "kind": "lesson", "screens": 17, "icon": "metrics" },
+        { "id": "5e8201d2-5607-4e5e-84f0-37ee560ab963", "slug": "distributed-tracing", "title": "Distributed tracing", "kind": "lesson", "screens": 17, "icon": "waypoints" },
+        { "id": "d74eba36-4ac3-49af-a1cd-44ea1ec11d19", "slug": "slos-and-error-budgets", "title": "SLOs and error budgets", "kind": "lesson", "screens": 17, "icon": "gauge" },
+        { "id": "9f229364-3535-47a6-a6bb-af348e90aead", "slug": "alerting", "title": "Alerting", "kind": "lesson", "screens": 17, "icon": "bell" },
+        { "id": "aeb24799-a3a4-4403-ac24-ee1967285037", "slug": "safe-deployments", "title": "Safe deployments", "kind": "lesson", "screens": 18, "icon": "rocket" },
+        { "id": "23bee25f-63d4-45c5-8188-a692248ec0e1", "slug": "incident-the-quiet-failure", "title": "Incident: The quiet failure", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "992292d3-b4b2-48ed-ac0f-608fc54511ac", "slug": "checkpoint", "title": "Checkpoint: Running in production", "kind": "checkpoint", "screens": 19, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "inside-the-database",
+      "title": "Inside the database",
+      "goal": "Look inside the databases Dashbite depends on: data models, indexes, storage engines, transactions, concurrency control and unique IDs.",
+      "lessons": [
+        { "id": "023171a2-c6c3-4cbd-a5ef-3ea817f02161", "slug": "data-modeling", "title": "Data modelling", "kind": "lesson", "screens": 17, "icon": "table" },
+        { "id": "f7ed7936-3468-46c9-a842-ed1f09542968", "slug": "indexes", "title": "How indexes work", "kind": "lesson", "screens": 18, "icon": "index" },
+        { "id": "b0fa70b8-9ecd-4552-a23b-702103f37c6d", "slug": "storage-engines", "title": "Storage engines", "kind": "lesson", "screens": 18, "icon": "disk" },
+        { "id": "7a4bed8a-a67b-48a2-b922-0984067d3baa", "slug": "transactions-and-isolation", "title": "Transactions and isolation", "kind": "lesson", "screens": 18, "icon": "layers" },
+        { "id": "a0e2570d-b6df-46d2-8175-4f06fede74d1", "slug": "concurrency-control", "title": "Concurrency control", "kind": "lesson", "screens": 18, "icon": "lock" },
+        { "id": "75564edc-1aed-4fbe-aac3-1f0886be00b2", "slug": "unique-ids", "title": "Unique IDs", "kind": "lesson", "screens": 18, "icon": "hash" },
+        { "id": "c866102e-510c-4f3d-a942-13f3bf60686c", "slug": "incident-the-oversold-deal", "title": "Incident: The oversold deal", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "3db05e80-6dc5-4dd8-988f-6c5727a13c3d", "slug": "checkpoint", "title": "Checkpoint: Inside the database", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "coordination",
+      "title": "Coordination",
+      "goal": "Get many machines to agree: leader election and consensus, coordination services, locks and leases, failure detection, clocks and two-phase commit.",
+      "lessons": [
+        { "id": "07c35589-3ec8-4c13-8fcc-34b93023dece", "slug": "leader-election-and-consensus", "title": "Leader election and consensus", "kind": "lesson", "screens": 17, "icon": "crown" },
+        { "id": "231c326e-a64c-4469-9741-1098541e244c", "slug": "coordination-services", "title": "Coordination services", "kind": "lesson", "screens": 17, "icon": "network" },
+        { "id": "470d19db-3d92-4ba4-a6a4-89464bd6759a", "slug": "locks-and-leases", "title": "Distributed locks and leases", "kind": "lesson", "screens": 17, "icon": "key" },
+        { "id": "6ad94d42-a8ea-4ff1-bad3-45c209bb87ba", "slug": "failure-detection", "title": "Failure detection and gossip", "kind": "lesson", "screens": 17, "icon": "heartbeat" },
+        { "id": "d25c28c4-0b40-4c57-852c-cd2b54b15c37", "slug": "clocks-and-ordering", "title": "Clocks and ordering", "kind": "lesson", "screens": 18, "icon": "clock" },
+        { "id": "e2e29b61-cc74-403a-a1b2-285cc197e816", "slug": "two-phase-commit", "title": "Two-phase commit", "kind": "lesson", "screens": 17, "icon": "handshake" },
+        { "id": "2a77095d-ede4-48b5-959c-7c0c1ba198aa", "slug": "incident-the-clock-that-jumped-back", "title": "Incident: The clock that jumped back", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "b6be14e0-7674-4986-8e39-11e104bb34b8", "slug": "checkpoint", "title": "Checkpoint: Coordination", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "event-logs",
+      "title": "Event logs",
+      "goal": "Treat Dashbite's history as a log: partitioned logs, event sourcing, CQRS, ledgers, reconciliation and deterministic engines.",
+      "lessons": [
+        { "id": "aed7bf48-5adf-4e7f-9e01-7a37d78b7918", "slug": "partitioned-logs", "title": "Inside a partitioned log", "kind": "lesson", "screens": 17, "icon": "list-ordered" },
+        { "id": "9831265e-0ca5-47f8-a2d9-9d61db862443", "slug": "event-sourcing", "title": "Event sourcing", "kind": "lesson", "screens": 17, "icon": "log" },
+        { "id": "4fd6ff23-ac7e-4564-b006-a8579455fcd4", "slug": "cqrs-and-read-models", "title": "CQRS and read models", "kind": "lesson", "screens": 16, "icon": "split" },
+        { "id": "85145fe6-3762-4ff8-863e-6200acb39d1a", "slug": "ledgers", "title": "Ledgers", "kind": "lesson", "screens": 16, "icon": "ledger" },
+        { "id": "ebc225d4-87da-4e9f-b7ee-6ba7c4d39594", "slug": "reconciliation", "title": "Reconciliation", "kind": "lesson", "screens": 16, "icon": "git-compare" },
+        { "id": "057d5118-189b-4fdb-803e-35e9caa102c0", "slug": "deterministic-engines", "title": "Deterministic engines", "kind": "lesson", "screens": 16, "icon": "cpu" },
+        { "id": "30aa9598-194f-4462-b9e3-573d598739f9", "slug": "incident-the-rebalancing-storm", "title": "Incident: The rebalancing storm", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "7edad3a4-3cdf-4766-80bd-80e86da6782f", "slug": "checkpoint", "title": "Checkpoint: Event logs", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "data-processing",
+      "title": "Data processing",
+      "goal": "Turn billions of Dashbite events into numbers people trust: batch and stream jobs, windows and late events, exactly-once results, sketches and analytical stores.",
+      "lessons": [
+        { "id": "ad5d91f6-e60f-4f71-a41e-56ae0e4a7cb1", "slug": "batch-processing", "title": "Batch processing", "kind": "lesson", "screens": 16, "icon": "boxes" },
+        { "id": "223df324-c1dc-47c0-a164-3b85fcadf55b", "slug": "stream-processing", "title": "Stream processing", "kind": "lesson", "screens": 16, "icon": "activity" },
+        { "id": "f8f073e5-8fa1-490c-b8f9-8d9b0c703015", "slug": "windows-and-late-events", "title": "Windows and late events", "kind": "lesson", "screens": 16, "icon": "timer" },
+        { "id": "9133164b-5a57-4ba2-a714-78268b602417", "slug": "exactly-once-processing", "title": "Exactly-once processing", "kind": "lesson", "screens": 16, "icon": "check" },
+        { "id": "2e88aaa4-8d29-461b-8b4c-dbc04aca573a", "slug": "approximate-counting", "title": "Approximate counting", "kind": "lesson", "screens": 16, "icon": "sigma" },
+        { "id": "002603bf-3837-461b-8803-08433cba41c7", "slug": "analytical-databases", "title": "Analytical databases", "kind": "lesson", "screens": 16, "icon": "chart-column" },
+        { "id": "a8b4a6f7-9d05-4b97-9084-8c45f9ad7c57", "slug": "incident-the-double-counted-dashboard", "title": "Incident: The double-counted dashboard", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "aaa72438-0971-417f-862f-beb27dfda32b", "slug": "checkpoint", "title": "Checkpoint: Data processing", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "location",
+      "title": "Location",
+      "goal": "Find what's nearby and keep it moving: geohashes, quadtrees and cells, live courier locations, routing and arrival times.",
+      "lessons": [
+        { "id": "e45e42b7-7066-4bea-a09e-6b1f1320f1e9", "slug": "geohashes", "title": "Geohashes", "kind": "lesson", "screens": 16, "icon": "map-pin" },
+        { "id": "3749bbab-2f86-4aa7-90a9-8c10b4b3ff9b", "slug": "quadtrees-and-cells", "title": "Quadtrees and cells", "kind": "lesson", "screens": 16, "icon": "grid" },
+        { "id": "0ed234fa-1aee-4cf9-a4e6-7369034761b8", "slug": "live-locations", "title": "Live locations", "kind": "lesson", "screens": 16, "icon": "navigation" },
+        { "id": "53b03c34-ed65-4936-9327-5faa0117b975", "slug": "routing-and-etas", "title": "Routing and ETAs", "kind": "lesson", "screens": 16, "icon": "route" },
+        { "id": "c9c4e1c7-d1ae-40c4-9e1e-791c35a96d62", "slug": "incident-restaurants-across-the-street", "title": "Incident: Restaurants across the street", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "237454a6-332a-460a-8ca4-b1e101283b95", "slug": "checkpoint", "title": "Checkpoint: Location", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "real-time-features",
+      "title": "Real-time features",
+      "goal": "Build the social and real-time parts of Dashbite: feeds, chat, presence, notifications, leaderboards and autocomplete.",
+      "lessons": [
+        { "id": "60e69206-5e5d-46a6-85dd-50cda696daef", "slug": "news-feeds", "title": "News feeds", "kind": "lesson", "screens": 16, "icon": "newspaper" },
+        { "id": "1862750f-3a98-451d-9df8-9ce840fe9583", "slug": "chat", "title": "Chat", "kind": "lesson", "screens": 16, "icon": "message" },
+        { "id": "a0690b40-3d86-4ff5-a3ae-864b57d222fa", "slug": "presence", "title": "Presence", "kind": "lesson", "screens": 16, "icon": "wifi" },
+        { "id": "b198cd8b-9e39-459f-aa8a-339dfc36497f", "slug": "notifications", "title": "Notifications", "kind": "lesson", "screens": 16, "icon": "bell-ring" },
+        { "id": "fa144c13-0a0b-4891-baa3-a5e34ef4d4d0", "slug": "leaderboards", "title": "Leaderboards", "kind": "lesson", "screens": 16, "icon": "trophy" },
+        { "id": "0fb3559d-945c-4944-a749-1d92997554e0", "slug": "autocomplete", "title": "Autocomplete", "kind": "lesson", "screens": 16, "icon": "search" },
+        { "id": "8065f202-041e-4fb2-893e-4f70982e8e13", "slug": "incident-the-celebrity-post", "title": "Incident: The celebrity post", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "b71d4364-95a8-4ca2-a952-788720a75da7", "slug": "checkpoint", "title": "Checkpoint: Real-time features", "kind": "checkpoint", "screens": 20, "icon": "building" }
+      ]
+    },
+    {
+      "slug": "files-and-media",
+      "title": "Files and media",
+      "goal": "Handle big files at Dashbite's scale: large uploads, deduplication and sync, video pipelines, erasure coding, object storage internals and web crawling.",
+      "lessons": [
+        { "id": "cd4aa87d-13a0-4a23-b3d0-6e127d72bd55", "slug": "large-uploads", "title": "Large uploads", "kind": "lesson", "screens": 16, "icon": "upload" },
+        { "id": "217be67f-6929-43fd-9648-d1f573598d2c", "slug": "deduplication-and-sync", "title": "Deduplication and sync", "kind": "lesson", "screens": 16, "icon": "fingerprint" },
+        { "id": "04e8246d-1cd6-42c3-91f2-f5b6ad67a331", "slug": "video-pipelines", "title": "Video pipelines", "kind": "lesson", "screens": 16, "icon": "video" },
+        { "id": "43339a4c-2fe6-48df-bdce-98e6ef0e3275", "slug": "erasure-coding", "title": "Erasure coding", "kind": "lesson", "screens": 16, "icon": "shield" },
+        { "id": "7c9b18b4-f4a4-4043-b61b-63e2a05ee22f", "slug": "inside-object-storage", "title": "Inside object storage", "kind": "lesson", "screens": 16, "icon": "bucket" },
+        { "id": "85ed0601-09b8-48f7-a668-dac91a6aa844", "slug": "web-crawling", "title": "Web crawling", "kind": "lesson", "screens": 16, "icon": "bot" },
+        { "id": "38699588-6ba7-4305-90f3-9ee415ae12ae", "slug": "incident-the-runaway-storage-bill", "title": "Incident: The runaway storage bill", "kind": "incident", "screens": 16, "icon": "siren" },
+        { "id": "11004f48-490d-4565-848c-be8d090fd204", "slug": "checkpoint", "title": "Checkpoint: Files and media", "kind": "checkpoint", "screens": 20, "icon": "building" }
       ]
     }
   ]

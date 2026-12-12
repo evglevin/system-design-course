@@ -1,0 +1,249 @@
+{
+  "description": "Shape data for correctness and speed: normalisation, when to denormalise, snapshots vs references, documents, and modelling NoSQL tables from queries.",
+  "overview": [
+    "In the storage unit you chose which kind of database fits each kind of Dashbite data. This unit goes inside those databases, and it starts with the decision that shapes everything else: how the data is laid out. A good model makes common queries fast and bad states impossible. A poor one makes every feature a fight with your own tables.",
+    "You will begin with normalisation, the relational habit of storing each fact exactly once and linking related rows with keys. It means a restaurant can rename itself by changing one row instead of thousands. You will also meet an important exception: some facts must be copied on purpose. An order must keep the price the customer actually paid, even after the menu changes, because that is a snapshot of history rather than a duplicate.",
+    "Then you will relax the rules deliberately. When the home screen needs ratings and review counts for fifty restaurants thousands of times a second, joining four tables every time is too slow, so you will denormalise: copy the numbers onto the restaurant row and keep them up to date. You will compare embedding related data inside a single document with referencing it from elsewhere, and finish with the way key-value and wide-column stores are modelled, starting from the queries rather than the entities, with partition and sort keys like the ones you met earlier."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite's first orders table copied restaurant details into every row.",
+      "visual": {
+        "template": "table",
+        "columns": ["order", "restaurant", "restaurant address", "dish"],
+        "rows": [
+          { "cells": ["981", "Pho 24", "12 Rua Augusta", "pho bo"] },
+          { "cells": ["982", "Pho 24", "12 Rua Augusta", "bun cha"] },
+          { "cells": ["983", "Pho 24", "12 R. Augusta", "pho ga"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "multi",
+      "prompt": "What goes wrong when restaurant details are repeated in every order row?",
+      "options": [
+        { "text": "Renaming the restaurant means updating thousands of rows", "correct": true },
+        { "text": "Copies drift apart, like the misspelt address", "correct": true },
+        { "text": "Storage is wasted on repeated text", "correct": true },
+        { "text": "Orders can no longer be read", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Repeated facts are expensive to change and easy to get inconsistent." },
+        "wrong": { "body": "Duplicated facts cost storage, make updates huge, and drift out of sync." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Normalised: each fact is stored once, and rows point to each other with keys.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "r", "icon": "restaurant", "label": "restaurants", "x": 0.1, "y": 0.1 },
+          { "id": "d", "icon": "doc", "label": "dishes", "x": 0.1, "y": 0.9 },
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.55, "y": 0.1 },
+          { "id": "i", "icon": "list-ordered", "label": "order_items", "x": 0.55, "y": 0.9 },
+          { "id": "c", "icon": "user", "label": "customers", "x": 0.92, "y": 0.1 }
+        ],
+        "edges": [
+          { "from": "o", "to": "r", "label": "restaurant_id" },
+          { "from": "o", "to": "c", "label": "customer_id" },
+          { "from": "i", "to": "o" },
+          { "from": "i", "to": "d" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Pho 24 renames itself. In the normalised model, how many rows change?",
+      "options": ["One row in restaurants", "Every order it ever received", "Every dish it sells"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Orders point to the restaurant by ID, so the name lives in exactly one place." },
+        "wrong": { "body": "The name is stored once, in the restaurant's row. Everything else refers to it by ID." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "An order item should store the price the customer paid, not just a link to the dish's current price.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "That's a snapshot of history, not a duplicate. Receipts and refunds must use what was actually charged." },
+        "wrong": { "title": "It's true", "body": "Prices change. The order must remember what was paid at the time, even after the menu changes." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The home screen needs each restaurant's rating and review count. Normalised, that's a join and an aggregate per request.",
+      "visual": {
+        "template": "code",
+        "title": "home_feed.sql",
+        "language": "sql",
+        "code": "SELECT r.id, r.name,\n       AVG(v.stars), COUNT(v.id)\nFROM restaurants r\nLEFT JOIN reviews v\n  ON v.restaurant_id = r.id\nWHERE r.city_id = 7\nGROUP BY r.id, r.name\nLIMIT 50;"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "This query runs 20,000 times a second and scans millions of reviews. What's the usual fix?",
+      "options": [
+        "Store rating and review_count on the restaurant row and update them on each review",
+        "Remove ratings from the home screen",
+        "Normalise further"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "That's denormalisation: copy a derived value where it's read, and pay for it on writes." },
+        "wrong": { "body": "Precompute the numbers and keep them on the restaurant row. Reads become a simple lookup." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Normalising and denormalising trade work between writes and reads.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Normalised",
+            "items": [{ "icon": "check", "label": "write once" }, { "icon": "merge", "label": "join on read" }],
+            "text": "Correct by design; reads do the work."
+          },
+          {
+            "label": "Denormalised",
+            "items": [{ "icon": "copy", "label": "copy on write" }, { "icon": "zap", "label": "fast reads" }],
+            "text": "Reads are cheap; writes must update every copy."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "sort",
+      "prompt": "Keep it normalised, or denormalise it?",
+      "bins": [
+        { "icon": "check", "label": "normalised" },
+        { "icon": "copy", "label": "denormalise" }
+      ],
+      "items": [
+        { "text": "Customer's email address", "bin": 0 },
+        { "text": "Restaurant opening hours", "bin": 0 },
+        { "text": "Review count shown on every listing", "bin": 1 },
+        { "text": "Total spend shown on a busy dashboard", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Denormalise hot, derived values that are read far more than they change." },
+        "wrong": { "body": "Facts edited directly stay normalised. Hot derived numbers are worth copying." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A new review is saved. How should the restaurant's `review_count` stay correct?",
+      "options": [
+        "Increment it atomically in the same transaction, or from the change stream",
+        "Recount it once a year",
+        "Let the app calculate it on each phone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Either update both in one transaction, or derive it from change data capture as in the storage unit." },
+        "wrong": { "body": "Every denormalised copy needs a reliable update path: same transaction or a change stream." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "A document store can keep an order and its items together, read in one go.",
+      "visual": {
+        "template": "code",
+        "title": "orders/ord_981",
+        "language": "json",
+        "code": "{\"customer_id\": \"cust_481\",\n \"restaurant_id\": \"rest_42\",\n \"status\": \"delivered\",\n \"items\": [\n   {\"dish\": \"pho bo\", \"price\": 1250},\n   {\"dish\": \"spring rolls\", \"price\": 650}\n ]}"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Embed it in the document, or reference it by ID?",
+      "pairs": [
+        { "left": "An order's items", "right": "Embed: few, read together" },
+        { "left": "A restaurant's reviews", "right": "Reference: unbounded" },
+        { "left": "The customer on an order", "right": "Reference: shared, changes on its own" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Embed what is small, bounded and read together; reference what grows or is shared." },
+        "wrong": { "body": "Items are bounded and read with the order: embed. Reviews grow forever and customers are shared: reference." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "In key-value and wide-column stores you start from the queries. Each table is shaped to answer one of them in one read.",
+      "visual": {
+        "template": "table",
+        "columns": ["Query", "Partition key", "Sort key"],
+        "rows": [
+          { "cells": ["Customer's recent orders", "customer_id", "created_at"] },
+          { "cells": ["Restaurant's open orders", "restaurant_id", "status#time"] },
+          { "cells": ["Courier's deliveries today", "courier_id#date", "time"] }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "In this style of model, storing the same order in several tables, one per query, is normal.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Without joins, duplication is how you serve different queries. Each copy needs a reliable way to stay in sync." },
+        "wrong": { "title": "It's true", "body": "These stores can't join, so data is written once per access pattern." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A product manager asks for a new report on a key-value table: “orders by dish across all restaurants”. What's the honest answer?",
+      "options": [
+        "It needs a new table or index shaped for that query, or the warehouse",
+        "Just run a filter over the table",
+        "Key-value stores answer any query"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A query the model wasn't designed for means a full scan. Add an access path or use an analytical copy." },
+        "wrong": { "body": "Unplanned queries become full scans. Model a new access path, or answer it from the warehouse." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "The relational model is older than most of the systems that use it.",
+      "visual": {
+        "template": "fact",
+        "company": "IBM",
+        "icon": "book-open",
+        "text": "Edgar F. Codd, a researcher at IBM, published the relational model in 1970, describing data as tables of rows linked by keys, the basis of normalisation and SQL databases."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Normalise so each fact is stored once and updates touch one row.",
+        "Snapshots of history, like the price paid, are copies on purpose.",
+        "Denormalise hot derived values, with a reliable way to update them.",
+        "Embed small, bounded data; model NoSQL tables from the queries."
+      ]
+    }
+  ]
+}

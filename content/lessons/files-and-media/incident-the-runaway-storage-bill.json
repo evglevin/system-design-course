@@ -1,0 +1,238 @@
+{
+  "description": "Incident: the monthly storage bill has tripled, yet the media library hasn't grown. Find the hidden bytes in abandoned uploads, old versions and orphans.",
+  "overview": [
+    "Wednesday morning, the first working day of the month. Finance forwards the cloud bill with one line circled: object storage costs have tripled in three months. Dashbite's own dashboard says the media library has barely grown. The number of videos, photos and documents in the database is up eight percent. Nobody has an obvious explanation, and nothing is broken.",
+    "In this incident you will hunt for bytes that nobody can see, using what this unit taught about how object storage works inside. A storage inventory report shows three culprits. First, multipart uploads that were started and never completed, mostly from restaurants recording videos on weak Wi-Fi, whose parts are invisible in normal listings but billed. Second, versioning was turned on for the media bucket after an accidental deletion last quarter, with no rule to expire old versions, so every re-uploaded and deleted video kept all its earlier versions. Third, a bug in the video pipeline wrote renditions under a new random key on every retry, leaving objects that no database row refers to.",
+    "As the on-call engineer you will measure each culprit before deleting anything, because deleting the wrong bytes is far worse than paying for them. Then you will add the missing lifecycle rules, fix the pipeline to write deterministic keys, and build a regular job that reconciles the bucket against the database, as the event logs unit did for payments. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Wednesday, 09:30.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev3",
+        "title": "Object storage cost up 3× in 3 months",
+        "service": "media-storage",
+        "time": "Wed 09:30",
+        "detail": "media library in the database grew 8%"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Bytes billed against bytes the database knows about.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "billed storage (TB)", "tint": "wrong", "values": [210, 300, 440, 630] },
+          { "label": "media in database (TB)", "tint": "muted", "values": [200, 204, 209, 216] }
+        ],
+        "x_labels": ["Jul", "Aug", "Sep", "Oct"],
+        "caption": "media bucket"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Listing the bucket normally will show where the extra bytes are.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Incomplete uploads and older versions don't appear in a normal listing." },
+        "wrong": { "title": "It's false", "body": "A plain listing shows current versions of completed objects only." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The storage inventory report breaks it down.",
+      "visual": {
+        "template": "table",
+        "columns": ["Category", "TB", "Visible in listing?"],
+        "rows": [
+          { "cells": ["current objects in database", "216", "yes"] },
+          { "cells": ["incomplete multipart uploads", "118", "no"] },
+          { "cells": ["noncurrent versions", "205", "no"] },
+          { "cells": ["current objects not in database", "91", "yes"] }
+        ],
+        "highlight": [
+          { "row": 1, "tint": "wrong" },
+          { "row": 2, "tint": "wrong" },
+          { "row": 3, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Where do 118 TB of incomplete uploads come from?",
+      "options": [
+        "Uploads started on weak networks and never completed, with no rule to abort them",
+        "Completed videos stored twice",
+        "Thumbnails"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The large uploads lesson warned about this. The rule was never added." },
+        "wrong": { "body": "Abandoned multipart uploads keep their parts until aborted." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why 205 TB of noncurrent versions?",
+      "options": [
+        "Versioning was enabled with no rule to expire old versions",
+        "Versions are compressed badly",
+        "Delete markers are large"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Every overwrite and delete since July kept the old bytes." },
+        "wrong": { "body": "Versioning keeps everything forever unless a lifecycle rule expires it." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "And the 91 TB of objects that no database row refers to.",
+      "visual": {
+        "template": "log",
+        "title": "video-pipeline",
+        "lines": [
+          { "time": "Oct 12 19:02", "text": "chunk 7 → renditions/9f1c-random.mp4" },
+          { "time": "Oct 12 19:02", "level": "error", "text": "worker lost; retrying chunk 7" },
+          { "time": "Oct 12 19:03", "text": "chunk 7 → renditions/41aa-random.mp4" },
+          { "time": "Oct 12 19:03", "level": "warn", "text": "9f1c-random.mp4 left behind" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "What's the pipeline bug?",
+      "options": [
+        "Each retry writes to a new random key, so failed attempts leave orphans",
+        "Retries are too slow",
+        "Videos are transcoded too many times on purpose"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The video pipelines lesson used fixed paths per chunk so retries overwrite." },
+        "wrong": { "body": "Random keys per attempt leave a file behind for every failure." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Before deleting anything, what should you do?",
+      "options": [
+        "Sample each category and confirm nothing live depends on it",
+        "Delete everything not in the database at once",
+        "Turn off versioning first"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "Overpaying is recoverable. Deleting a live video isn't." },
+        "wrong": { "body": "Check first. A wrong deletion is far worse than a high bill." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "build",
+      "prompt": "Fix each source of hidden bytes.",
+      "slots": ["incomplete uploads", "old versions", "orphaned renditions"],
+      "tray": [
+        { "text": "Lifecycle rule: abort after 7 days" },
+        { "text": "Lifecycle rule: expire noncurrent versions after 30 days" },
+        { "text": "Deterministic keys, plus a bucket vs database check" },
+        { "text": "Turn off versioning" },
+        { "text": "Move everything to archive storage" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Keep versioning's protection, but bound how long it lasts." },
+        "wrong": { "body": "Abort rule, version expiry, and fixed keys with reconciliation." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Turning versioning off would be the best fix for the 205 TB.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Versioning was enabled to recover from accidents. Expiring old versions keeps that, cheaply." },
+        "wrong": { "title": "It's false", "body": "Keep the safety net; just put a time limit on it." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The orphan check: compare the bucket inventory with the database, like reconciliation.",
+      "visual": {
+        "template": "steps",
+        "title": "weekly orphan job",
+        "in": { "icon": "bucket", "label": "bucket inventory" },
+        "out": { "icon": "trash", "label": "orphans removed" },
+        "steps": ["Join inventory keys with database keys", "Keep objects older than 7 days not in the database", "Move them to a quarantine prefix", "Delete after 30 days in quarantine"]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Why quarantine orphans before deleting them?",
+      "options": [
+        "If the check was wrong, the files can be restored",
+        "Quarantine is cheaper",
+        "Deletes need approval"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A safety window for mistakes, like the grace period in garbage collection." },
+        "wrong": { "body": "Quarantine gives time to notice a wrong decision before it's permanent." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which alerts would have caught this months earlier?",
+      "options": [
+        { "text": "Billed bytes divided by bytes in the database", "correct": true },
+        { "text": "Size of incomplete multipart uploads", "correct": true },
+        { "text": "Objects found by the orphan check", "correct": true },
+        { "text": "Number of videos uploaded per day", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Uploads grew normally. The ratio of billed to known bytes is what moved." },
+        "wrong": { "body": "Watch the ratio, incomplete uploads and orphans. Upload counts looked normal." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "storage bill 3× for 3 months; no data loss"] },
+          { "cells": ["Causes", "no abort rule, no version expiry, random retry keys"] },
+          { "cells": ["Fixes", "lifecycle rules, fixed keys, weekly orphan job"] },
+          { "cells": ["Detection", "alert on billed vs known bytes"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Hidden bytes came from incomplete uploads, old versions and orphans.",
+        "Measure and sample before deleting; quarantine before removing.",
+        "Lifecycle rules abort uploads and expire old versions.",
+        "Deterministic keys and a bucket vs database check stop orphans."
+      ]
+    }
+  ]
+}

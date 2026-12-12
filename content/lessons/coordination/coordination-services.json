@@ -1,0 +1,311 @@
+{
+  "description": "Use etcd or ZooKeeper for the small decisions that must never disagree: leader election with leases, watched config, membership, and what not to store there.",
+  "overview": [
+    "Few teams should implement Raft themselves. Instead, Dashbite runs a coordination service, such as etcd or ZooKeeper: a small cluster of three or five nodes that uses consensus internally and offers a tiny, strongly consistent key-value store to everything else. You may already have relied on one without seeing it: many failover tools use one to agree on the new primary, and many service registries are built on one.",
+    "In this lesson you will learn the handful of features that make these stores useful for coordination. Keys can be tied to a lease that expires unless its owner keeps renewing it, so a crashed process's keys disappear on their own. Writes can be conditional on a key's current version, so only one of many contenders succeeds. Clients can watch a key and be told the moment it changes. You will combine these into leader election for Dashbite's dispatch service, live configuration that changes without a deploy, and a list of which workers are alive.",
+    "Just as important is what does not belong there. A coordination service makes every write wait for a majority, keeps its whole dataset small, and becomes a dependency of everything that uses it. You will keep courier pings and orders out of it, keep it off the hot path of customer requests by caching and watching rather than reading on every call, and decide what should still work while it is unavailable."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A coordination service is a small consensus cluster that offers a strongly consistent key-value store to everyone else.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "e",
+            "icon": "network",
+            "label": "etcd (3 nodes)",
+            "x": 0.5,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "d", "icon": "courier", "label": "dispatch", "x": 0.08, "y": 0.1 },
+          { "id": "db", "icon": "database", "label": "db failover", "x": 0.08, "y": 0.9 },
+          { "id": "g", "icon": "gateway", "label": "gateway config", "x": 0.92, "y": 0.1 },
+          { "id": "w", "icon": "worker", "label": "workers", "x": 0.92, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "d", "to": "e" },
+          { "from": "db", "to": "e" },
+          { "from": "g", "to": "e" },
+          { "from": "w", "to": "e" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A few features do most of the work.",
+      "visual": {
+        "template": "table",
+        "columns": ["Feature", "What it does"],
+        "rows": [
+          { "cells": ["Lease", "key vanishes unless its owner renews it"] },
+          { "cells": ["Compare-and-swap", "write only if the version matches"] },
+          { "cells": ["Watch", "get told when a key changes"] },
+          { "cells": ["Linearizable reads", "always see the latest committed value"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each job to the feature that makes it work.",
+      "pairs": [
+        { "left": "Only one dispatcher becomes leader", "right": "Compare-and-swap" },
+        { "left": "A crashed worker drops off the list", "right": "Lease" },
+        { "left": "Gateways pick up a new rate limit at once", "right": "Watch" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Most coordination patterns are built from these three pieces."
+        },
+        "wrong": {
+          "body": "One winner: compare-and-swap. Automatic cleanup: leases. Instant updates: watches."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Leader election for dispatch: create the leader key only if nobody holds it, tied to a 10-second lease.",
+      "visual": {
+        "template": "code",
+        "title": "dispatch/leader.py",
+        "language": "python",
+        "code": "lease = etcd.grant_lease(ttl=10)\nwon = etcd.create_if_absent(\n    \"/dispatch/leader\", my_id,\n    lease=lease)\nif won:\n    keep_renewing(lease)  # every 3 s\n    run_as_leader()\nelse:\n    watch(\"/dispatch/leader\")"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "order",
+      "prompt": "Follow dispatch leadership changing hands.",
+      "items": [
+        "Instance A creates the leader key and renews its lease",
+        "Instances B and C watch the key",
+        "A crashes and stops renewing",
+        "The lease expires and the key is deleted",
+        "B and C race to create it; B wins"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "No human and no extra monitor: the lease and the watch handle it."
+        },
+        "wrong": {
+          "body": "A holds the key, others watch, A dies, the lease expires, the next create wins."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "If the old leader is only paused, not dead, it might still believe it's leader after its lease has expired.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A long pause can outlast the lease. The next lesson shows how fencing tokens stop the old leader doing damage."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "A paused process doesn't notice time passing. That's why leases need fencing, next lesson."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Live configuration: gateways watch a key and apply new values within a second, with no deploy.",
+      "visual": {
+        "template": "log",
+        "title": "gateway-14",
+        "lines": [
+          { "time": "19:02:00", "level": "info", "text": "watch /config/ratelimit/partners" },
+          { "time": "19:30:12", "level": "info", "text": "changed: 600 → 300 req/min (rev 418)" },
+          { "time": "19:30:12", "level": "info", "text": "applied new partner rate limit" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Should each gateway read the rate limit from etcd on every request?",
+      "options": [
+        "No: keep it in memory and update it from a watch",
+        "Yes, to always have the latest value",
+        "Yes, but only for partner requests"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Reading per request would send millions of reads to a small cluster and put it on the critical path."
+        },
+        "wrong": {
+          "body": "Cache the value and let the watch push changes. The coordination service stays off the hot path."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Membership: each worker keeps a key alive with its lease. The list of keys is the list of live workers.",
+      "visual": {
+        "template": "table",
+        "columns": ["Key", "Lease", "State"],
+        "rows": [
+          { "cells": ["/workers/emails/w1", "renewed 1 s ago", "alive"] },
+          { "cells": ["/workers/emails/w2", "renewed 2 s ago", "alive"] },
+          { "cells": ["/workers/emails/w3", "expired", "removed"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "muted" }]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "Coordination service, or an ordinary database?",
+      "bins": [
+        { "icon": "network", "label": "coordination" },
+        { "icon": "database", "label": "database" }
+      ],
+      "items": [
+        { "text": "Which node is the dispatch leader", "bin": 0 },
+        { "text": "Partner rate-limit settings", "bin": 0 },
+        { "text": "Which email workers are alive", "bin": 0 },
+        { "text": "Every order and its status", "bin": 1 },
+        { "text": "Courier location history", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Small, critical, rarely changing data goes in the coordination service. Business data doesn't."
+        },
+        "wrong": {
+          "body": "Leaders, settings and membership are coordination data. Orders and locations are business data."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A team wants to store every order's status in etcd “for strong consistency”. What's the problem?",
+      "options": [
+        "Every write waits for a majority, and the store is meant to stay small",
+        "etcd can't store strings",
+        "Order statuses don't need consistency"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Coordination services are built for kilobytes of critical data and modest write rates, not an order table."
+        },
+        "wrong": {
+          "body": "It would overload a small consensus cluster that everything else depends on."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "The etcd cluster is unreachable for two minutes. What should keep working?",
+      "options": [
+        { "text": "Customers placing orders", "correct": true },
+        { "text": "Gateways using their cached config", "correct": true },
+        { "text": "The current dispatch leader, until its lease would expire", "correct": true },
+        { "text": "Electing a new leader", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Only changes in coordination stop. The request path must not depend on it."
+        },
+        "wrong": {
+          "body": "Orders and cached config continue; new elections and config changes wait."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "A coordination service with 3 nodes in 3 zones is a reason not to think about its failure.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It can still be overloaded, misconfigured or upgraded badly. Know what depends on it and what happens without it."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Redundancy doesn't remove bugs or overload. Plan for it being unavailable."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Why watch a key instead of polling it every second?",
+      "options": [
+        "Changes arrive immediately, without constant reads",
+        "Polling is not allowed",
+        "Watches work without a network"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "It's the long-polling idea from the live updates lesson, applied to configuration."
+        },
+        "wrong": {
+          "body": "A watch pushes the change when it happens, saving thousands of pointless reads."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which habits keep a coordination service healthy?",
+      "options": [
+        { "text": "Keep values small", "correct": true },
+        { "text": "Use watches and caches, not per-request reads", "correct": true },
+        { "text": "Run an odd number of nodes across zones", "correct": true },
+        { "text": "Share it with every team's high-volume data", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "A small, quiet, well-placed cluster is a reliable one."
+        },
+        "wrong": { "body": "Small values, watches, odd sizes across zones. Keep bulk data out." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Even large systems have moved this job around.",
+      "visual": {
+        "template": "fact",
+        "company": "Apache Kafka",
+        "icon": "book-open",
+        "text": "Kafka long relied on ZooKeeper for its cluster metadata, then built its own Raft-based mode, KRaft. Kafka 4.0, released in 2025, removed ZooKeeper support entirely."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Coordination services are small consensus clusters with a consistent key-value API.",
+        "Leases, compare-and-swap and watches give elections, membership and live config.",
+        "Keep them small and off the request path: cache values and watch for changes.",
+        "Business data and high-volume writes belong elsewhere."
+      ]
+    }
+  ]
+}

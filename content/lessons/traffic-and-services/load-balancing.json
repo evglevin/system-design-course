@@ -1,0 +1,259 @@
+{
+  "description": "Spread requests across many servers: layer 4 vs layer 7 load balancers, round robin and least connections, health checks, draining and redundancy.",
+  "overview": [
+    "Dashbite no longer runs on one application server. Dozens of identical copies of the API serve the apps, and something has to decide which copy handles each request. That something is a load balancer. You have already met it in passing: the API gateway sits behind one, and in the zones lesson it quietly routed around a failed zone. This lesson opens it up.",
+    "You will start with the two kinds you will meet in practice. A layer 4 balancer only sees connections, addresses and ports, so it is fast and simple. A layer 7 balancer understands HTTP, so it can route by path or header, terminate TLS and retry a failed request, at the cost of doing more work per request. Then you will compare the rules a balancer uses to pick a server: round robin, weighted round robin, least connections and hashing, and see why round robin struggles when some requests take a hundred times longer than others.",
+    "A load balancer is only as good as its picture of which servers are healthy, so you will design health checks that test whether a server can really serve, and drain connections gracefully before a deploy removes a server. Finally, because every request now passes through it, you will make sure the load balancer itself is never a single point of failure."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A load balancer gives clients one address and spreads their requests across many identical servers.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "c", "icon": "client", "label": "apps", "x": 0.08, "y": 0.5 },
+          { "id": "lb", "icon": "lb", "label": "load balancer", "x": 0.45, "y": 0.5, "tint": "accent" },
+          { "id": "a", "icon": "server", "label": "api 1", "x": 0.9, "y": 0.05 },
+          { "id": "b", "icon": "server", "label": "api 2", "x": 0.9, "y": 0.5 },
+          { "id": "d", "icon": "server", "label": "api 3", "x": 0.9, "y": 0.95 }
+        ],
+        "edges": [
+          { "from": "c", "to": "lb" },
+          { "from": "lb", "to": "a" },
+          { "from": "lb", "to": "b" },
+          { "from": "lb", "to": "d" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Balancers come in two kinds, named after the network layer they look at.",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "Layer 4", "Layer 7"],
+        "rows": [
+          { "cells": ["Sees", "IPs, ports, TCP", "HTTP paths, headers"] },
+          { "cells": ["Routes", "whole connections", "each request"] },
+          { "cells": ["TLS", "passes it through", "can end it"] },
+          { "cells": ["Cost", "very cheap", "more CPU per request"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Dashbite wants `/menus/*` sent to the menu servers and `/orders/*` to the order servers. Which balancer can do that?",
+      "options": ["A layer 7 balancer", "A layer 4 balancer", "Either one"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The path is inside the HTTP request. Only a layer 7 balancer reads it." },
+        "wrong": { "body": "A layer 4 balancer sees addresses and ports, not paths. Path routing needs layer 7." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The balancer needs a rule for picking a server. These are the common ones.",
+      "visual": {
+        "template": "table",
+        "columns": ["Rule", "Picks"],
+        "rows": [
+          { "cells": ["Round robin", "the next server in turn"] },
+          { "cells": ["Weighted", "bigger servers more often"] },
+          { "cells": ["Least connections", "the least busy server"] },
+          { "cells": ["Hash", "same key, same server"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Round robin hands out equal numbers of requests, not equal work. One slow export can pile up behind another.",
+      "visual": {
+        "template": "bars",
+        "unit": "requests in flight",
+        "values": [
+          { "label": "api 1", "value": 12 },
+          { "label": "api 2", "value": 64, "tint": "wrong" },
+          { "label": "api 3", "value": 15 },
+          { "label": "api 4", "value": 11 }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Dashbite's requests take anywhere from 5 ms to 2 s. Which rule keeps servers evenly busy?",
+      "options": ["Least connections", "Round robin", "Random"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "It sends new work to whoever has the fewest requests in flight, so a server stuck on slow requests gets fewer new ones." },
+        "wrong": { "body": "Round robin and random ignore how busy a server is. Least connections looks at requests in flight." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "match",
+      "prompt": "Match each situation to a rule.",
+      "pairs": [
+        { "left": "Identical servers, similar requests", "right": "Round robin" },
+        { "left": "Half the servers are twice as big", "right": "Weighted round robin" },
+        { "left": "Request times vary a lot", "right": "Least connections" },
+        { "left": "Each user's data is cached on one server", "right": "Hash by user" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pick the simplest rule that matches how your servers and requests differ." },
+        "wrong": { "body": "Equal work: round robin. Unequal servers: weights. Unequal requests: least connections. Affinity: hashing." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "With `hash(user) % N`, adding a fifth server keeps almost every user on the server they had before.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Changing N remaps about 80% of users. Balancers that hash use consistent hashing for the reason you saw in the sharding unit." },
+        "wrong": { "title": "It's false", "body": "Modulo hashing reshuffles most keys when N changes. Consistent hashing moves only a small share." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The balancer probes every server. Servers that fail the check stop getting traffic until they pass again.",
+      "visual": {
+        "template": "log",
+        "title": "load balancer",
+        "lines": [
+          { "time": "12:00:05", "level": "info", "text": "api 3 GET /ready → 200" },
+          { "time": "12:00:10", "level": "warn", "text": "api 3 GET /ready → timeout (1/3)" },
+          { "time": "12:00:20", "level": "warn", "text": "api 3 GET /ready → timeout (3/3)" },
+          { "time": "12:00:20", "level": "error", "text": "api 3 marked unhealthy, removed" },
+          { "time": "12:01:40", "level": "info", "text": "api 3 healthy again (2/2), added" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Which health check gives the balancer the most useful answer?",
+      "options": [
+        "`/ready`: checks the server can reach what it needs to serve",
+        "A ping that only proves the machine is on",
+        "A check that runs a full checkout with a real payment"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "This is the readiness check from the resilience unit. A ping misses a stuck app; a full checkout is slow and has side effects." },
+        "wrong": { "body": "Use a cheap readiness check. A ping proves too little, and a real checkout is too heavy and too risky." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "If the readiness check fails whenever the shared database is slow, the balancer may remove every server at once.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "A shared dependency makes all checks fail together. Most balancers then 'fail open' and keep sending traffic to all servers." },
+        "wrong": { "title": "It's true", "body": "When a shared dependency is slow, every server fails the same check. Keep checks about the server itself, and fail open." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Take api 2 out for a deploy without dropping requests.",
+      "items": [
+        "Mark api 2 as draining",
+        "The balancer stops sending it new requests",
+        "Requests already in flight finish",
+        "Stop and update api 2",
+        "Add it back once its readiness check passes"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Draining lets work in progress finish before the server goes away." },
+        "wrong": { "body": "Drain first, let in-flight requests finish, update, then return the server only once it's ready." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Every request now passes through the balancer, so it runs as a redundant pair or fleet behind one address.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "d", "icon": "globe", "label": "api.dashbite.com", "x": 0.08, "y": 0.5 },
+          { "id": "l1", "icon": "lb", "label": "lb A", "x": 0.48, "y": 0.1, "tint": "right" },
+          { "id": "l2", "icon": "lb", "label": "lb B", "x": 0.48, "y": 0.9, "tint": "right" },
+          { "id": "s", "icon": "server", "label": "api fleet", "x": 0.9, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "d", "to": "l1" },
+          { "from": "d", "to": "l2" },
+          { "from": "l1", "to": "s" },
+          { "from": "l2", "to": "s" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which of these keep the load balancer from being a single point of failure?",
+      "options": [
+        { "text": "Two or more balancer instances", "correct": true },
+        { "text": "Instances in different zones", "correct": true },
+        { "text": "A shared address that moves to a healthy instance", "correct": true },
+        { "text": "One very large balancer machine", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Redundancy, spread across zones, behind an address that can move. A big single box is still single." },
+        "wrong": { "body": "Run several instances in several zones behind a floating address or DNS. One big machine can still fail." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Layer 4 or layer 7?",
+      "bins": [
+        { "icon": "network", "label": "layer 4" },
+        { "icon": "browser", "label": "layer 7" }
+      ],
+      "items": [
+        { "text": "Forward raw TCP for a database proxy", "bin": 0 },
+        { "text": "Millions of connections at minimum cost", "bin": 0 },
+        { "text": "Send `/menus/*` to the menu service", "bin": 1 },
+        { "text": "Retry a request that got a 502", "bin": 1 },
+        { "text": "End TLS and add a request ID header", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Layer 4 moves bytes cheaply; layer 7 understands requests." },
+        "wrong": { "body": "Anything that needs paths, headers, retries or TLS is layer 7. Raw, cheap forwarding is layer 4." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Very large sites build their own layer 4 balancers in software.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Maglev, described in a 2016 paper, is Google's software network load balancer. It runs on ordinary servers and uses its own consistent hashing so connections stay on the same backend as machines come and go."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Layer 4 balancers route connections cheaply; layer 7 balancers understand HTTP.",
+        "Round robin shares requests, least connections shares work, hashing gives affinity.",
+        "Readiness checks and draining keep traffic away from servers that can't serve.",
+        "Run the balancer redundantly across zones so it isn't a single point of failure."
+      ]
+    }
+  ]
+}

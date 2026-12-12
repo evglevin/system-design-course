@@ -18,9 +18,9 @@ function icons(screen: Screen): string[] {
 }
 
 describe('track.json', () => {
-  it('has 57 lessons in 7 units', () => {
-    expect(track.units).toHaveLength(7)
-    expect(allLessons).toHaveLength(57)
+  it('has 126 lessons in 16 units', () => {
+    expect(track.units).toHaveLength(16)
+    expect(allLessons).toHaveLength(126)
   })
 
   it('ends every unit with an incident and a checkpoint', () => {
@@ -85,6 +85,11 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
             line.length,
             `${s.id}: code line too long for phones: ${line}`,
           ).toBeLessThanOrEqual(48)
+      }
+      if (s.type === 'match') {
+        // Grading compares positions, so two identical right-hand tiles can't be told apart.
+        const rights = s.pairs.map((p) => p.right)
+        expect(new Set(rights).size, `${s.id}: match answers must be unique`).toBe(rights.length)
       }
     }
     const words = file.overview.join(' ').split(/\s+/).length

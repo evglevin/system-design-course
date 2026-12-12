@@ -1,0 +1,244 @@
+{
+  "description": "Send push, SMS and email notifications reliably: channels and providers, user preferences, templates, deduplication, per-user limits and email deliverability.",
+  "overview": [
+    "Dashbite sends a lot of messages that are not chat: your order was accepted, your courier is two minutes away, a chef you follow posted a new dish, your weekly receipt. Each one goes out through a channel, such as a push notification to the app, an SMS, or an email, and each channel is run by an outside provider with its own rules, limits and failures. Getting a message to the right person once, at a sensible time, is harder than calling an API.",
+    "This lesson builds a notification service that the rest of Dashbite calls with an event and a user, and that decides everything else. It looks up the user's preferences and quiet hours, picks the channels, renders a template in the user's language, and puts the message on a queue per channel, so a slow SMS provider never delays push notifications. Workers send with retries and backoff from the APIs unit and an idempotency key per message, because the same order event may arrive twice.",
+    "You will also protect people from being flooded. A per-user limit, like the rate limiting you built earlier, stops a bug or an eager marketing campaign from sending fifty messages an hour, and related updates are merged into one. Finally, you will make sure email actually arrives: providers judge your domain by authentication records named SPF, DKIM and DMARC and by how many people mark your mail as spam, so transactional emails and marketing are sent separately to protect the ones that matter."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Many kinds of messages, several channels.",
+      "visual": {
+        "template": "table",
+        "columns": ["Message", "Channel", "Urgency"],
+        "rows": [
+          { "cells": ["Courier 2 min away", "push", "now"] },
+          { "cells": ["Order delayed 20 min", "push, then SMS", "now"] },
+          { "cells": ["Receipt", "email", "today"] },
+          { "cells": ["Chef posted a dish", "push", "whenever"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Services send an event; the notification service decides the rest.",
+      "visual": {
+        "template": "steps",
+        "title": "notification service",
+        "in": { "icon": "event", "label": "CourierNearby" },
+        "out": { "icon": "bell-ring", "label": "delivered" },
+        "steps": ["Check preferences and quiet hours", "Pick channels", "Render the template", "Queue per channel", "Send with retries"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why a separate queue for each channel?",
+      "options": [
+        "A slow or failing SMS provider can't delay push notifications",
+        "Queues are cheaper per channel",
+        "Providers require it"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Bulkheads from the resilience unit: one failing dependency doesn't drag down the rest." },
+        "wrong": { "body": "Isolating channels stops one provider's trouble from spreading." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Push goes through Apple's and Google's services, using a device token the app registers.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "w", "icon": "worker", "label": "push worker", "x": 0.08, "y": 0.5 },
+          { "id": "a", "icon": "cloud", "label": "APNs", "x": 0.5, "y": 0.15 },
+          { "id": "g", "icon": "cloud", "label": "FCM", "x": 0.5, "y": 0.85 },
+          { "id": "i", "icon": "phone", "label": "iPhone", "x": 0.92, "y": 0.15 },
+          { "id": "n", "icon": "smartphone", "label": "Android", "x": 0.92, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "w", "to": "a" },
+          { "from": "w", "to": "g" },
+          { "from": "a", "to": "i" },
+          { "from": "g", "to": "n" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "When the push service reports a device token as no longer valid, Dashbite should delete it.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The app was uninstalled or the token rotated. Keeping it wastes sends and can hurt your standing." },
+        "wrong": { "title": "It's true", "body": "Invalid tokens never work again. Clean them up." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "The OrderDelayed event is delivered twice. How do you avoid two texts?",
+      "options": [
+        "Give each notification an idempotency key, such as event ID plus channel",
+        "Hope it doesn't happen",
+        "Only send email"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "At-least-once delivery means duplicates. Record what was sent and skip repeats." },
+        "wrong": { "body": "Key each notification and skip ones already sent." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Preferences decide what's allowed.",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Customer 7731"],
+        "rows": [
+          { "cells": ["Order updates", "push + SMS"] },
+          { "cells": ["Chef posts", "push"] },
+          { "cells": ["Offers", "off"] },
+          { "cells": ["Quiet hours", "22:00–08:00"] }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "During quiet hours: send now, or hold until morning?",
+      "bins": [
+        { "icon": "send", "label": "send now" },
+        { "icon": "clock", "label": "hold" }
+      ],
+      "items": [
+        { "text": "Your courier is outside", "bin": 0 },
+        { "text": "Your order was cancelled", "bin": 0 },
+        { "text": "A chef you follow posted", "bin": 1 },
+        { "text": "Weekly offers", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Messages about an order in progress are exempt; everything else waits." },
+        "wrong": { "body": "Only time-critical messages about an active order break quiet hours." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A bug makes the feed service send “new post” notifications in a loop. What limits the damage?",
+      "options": [
+        "A per-user limit, such as 5 non-urgent notifications an hour",
+        "Nothing; trust the services",
+        "Turning off push for everyone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Rate limiting from the APIs unit, applied per recipient." },
+        "wrong": { "body": "Cap non-urgent messages per user, so no bug or campaign can flood people." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Three chefs a customer follows post within ten minutes. What's best?",
+      "options": [
+        "Merge them: “3 chefs you follow posted new dishes”",
+        "Send three separate notifications",
+        "Send none"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Wait briefly, collect related messages, and send one." },
+        "wrong": { "body": "Batch related, non-urgent notifications into one." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Email providers check that mail really comes from your domain.",
+      "visual": {
+        "template": "table",
+        "columns": ["Record", "What it proves"],
+        "rows": [
+          { "cells": ["SPF", "this server may send for dashbite"] },
+          { "cells": ["DKIM", "the message was signed by dashbite and not altered"] },
+          { "cells": ["DMARC", "what to do when SPF or DKIM fail, and reports"] }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Marketing emails get many spam complaints. Why send receipts from a separate subdomain and IP?",
+      "options": [
+        "So marketing's reputation can't push receipts into spam folders",
+        "Receipts are bigger",
+        "Subdomains are faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Providers judge senders by reputation. Keep important mail's reputation clean." },
+        "wrong": { "body": "Reputation is per sender. Isolate transactional mail from marketing." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which protect email deliverability?",
+      "options": [
+        { "text": "SPF, DKIM and DMARC records set up", "correct": true },
+        { "text": "An easy unsubscribe link in marketing mail", "correct": true },
+        { "text": "Removing addresses that bounce", "correct": true },
+        { "text": "Sending marketing to everyone, opted in or not", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Authenticate, respect consent, and keep your lists clean." },
+        "wrong": { "body": "Authentication, unsubscribe links and clean lists. Unwanted mail hurts reputation." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "The SMS provider returns errors for 5 minutes. What should SMS workers do?",
+      "options": [
+        "Retry with backoff, and fail over to a second provider if it continues",
+        "Drop the messages",
+        "Retry instantly in a tight loop"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Backoff and a circuit breaker, with a fallback provider for urgent messages." },
+        "wrong": { "body": "Back off, and switch providers for urgent messages if the outage persists." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Large senders built shared services for this.",
+      "visual": {
+        "template": "fact",
+        "company": "LinkedIn",
+        "icon": "megaphone",
+        "text": "LinkedIn has written about Air Traffic Controller, a central service that decides whether, when and through which channel each notification reaches a member, applying limits so people aren't overwhelmed."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "One notification service applies preferences, quiet hours and templates.",
+        "Queue per channel; send with retries, backoff and idempotency keys.",
+        "Limit per user and merge related messages.",
+        "SPF, DKIM, DMARC and separate senders protect email delivery."
+      ]
+    }
+  ]
+}

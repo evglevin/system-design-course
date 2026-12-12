@@ -1,0 +1,216 @@
+{
+  "description": "Keep money correct with a double-entry ledger: balanced entries, immutable records, balances as sums, reversing entries for corrections, and integer amounts.",
+  "overview": [
+    "Dashbite moves money every minute. A customer pays for an order, the restaurant earns its share, the courier earns a fee, Dashbite keeps a commission, and some days a refund sends part of it back. Today each service keeps its own balance column and updates it in place. When a restaurant says its weekly payout is wrong, nobody can show exactly how the number was reached.",
+    "This lesson replaces those balance columns with a ledger, the tool accountants have used for centuries. Every movement of money is recorded as an entry with at least two lines, money leaving one account and arriving in another, and the lines of each entry must add up to zero. Nothing is ever edited or deleted. A balance is not stored as truth; it is the sum of an account's lines, and any cached copy can be checked against that sum. It is event sourcing from earlier in this unit, applied to money, with one rule that catches a whole class of bugs.",
+    "You will record an order's payment as a balanced entry, fix a wrong commission with a reversing entry instead of an edit, and see why amounts are stored as whole cents, never as floating-point numbers. You will also use the idempotency keys from the async unit so a retried payment event cannot post twice, and keep a cached balance consistent with the entries for a fast wallet screen."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A balance column updated in place loses the story behind the number.",
+      "visual": {
+        "template": "code",
+        "title": "restaurant balance",
+        "language": "sql",
+        "code": "UPDATE restaurants\nSET balance = balance + 1960\nWHERE id = 42;\n-- why? from which order?"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Double entry: every movement takes money from one account and puts it in another. Each entry's lines sum to zero.",
+      "visual": {
+        "template": "table",
+        "columns": ["Entry 9001: order 5501", "Account", "Amount"],
+        "rows": [
+          { "cells": ["line 1", "customer card", "−2450"] },
+          { "cells": ["line 2", "restaurant 42", "+1960"] },
+          { "cells": ["line 3", "courier 812", "+300"] },
+          { "cells": ["line 4", "Dashbite commission", "+190"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A bug writes an entry with lines −2450, +1960, +300. What catches it?",
+      "options": [
+        "The ledger rejects it because the lines don't sum to zero",
+        "Nothing until the monthly audit",
+        "The restaurant notices"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "190 cents went nowhere. The zero-sum rule stops money appearing or vanishing." },
+        "wrong": { "body": "Enforce the zero-sum rule on every entry, and the missing 190 is caught on write." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A balance is the sum of an account's lines.",
+      "visual": {
+        "template": "code",
+        "title": "balance",
+        "language": "sql",
+        "code": "SELECT sum(amount)\nFROM ledger_lines\nWHERE account = 'restaurant:42';"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "In a correct ledger, the sum of every line in every account is zero.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Each entry sums to zero, so the whole ledger does too. It's a cheap check to run nightly." },
+        "wrong": { "title": "It's true", "body": "Every entry balances, so their total does too." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Lines are never edited. A mistake is fixed by posting a reversing entry, then the correct one.",
+      "visual": {
+        "template": "table",
+        "columns": ["Entry", "Restaurant 42", "Commission"],
+        "rows": [
+          { "cells": ["9001 order (wrong fee)", "+1960", "+190"] },
+          { "cells": ["9107 reverse 9001", "−1960", "−190"] },
+          { "cells": ["9108 order (agreed fee)", "+2010", "+140"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why reverse and repost instead of editing entry 9001?",
+      "options": [
+        "The history shows the mistake and its fix, and past reports stay true",
+        "Editing is slower",
+        "Databases can't update rows"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Last week's payout statement still matches the ledger. Auditors can see what changed." },
+        "wrong": { "body": "Edits rewrite history. Reversals keep every past statement explainable." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Never use floating point for money.",
+      "visual": {
+        "template": "code",
+        "title": "python",
+        "language": "python",
+        "code": ">>> 0.1 + 0.2\n0.30000000000000004\n>>> 10 + 20   # cents\n30"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "How should the ledger store €24.50?",
+      "options": [
+        "As 2450, an integer number of cents, with currency EUR",
+        "As the float 24.5",
+        "As the string “€24.50”"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Integers in the smallest unit add exactly. Store the currency next to them." },
+        "wrong": { "body": "Store whole minor units with a currency code. Floats round, strings can't be summed." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A 10% commission on 2455 cents is 245.5. What should happen to the half cent?",
+      "options": [
+        "Apply one written rounding rule, so the entry still sums to zero",
+        "Store 245.5",
+        "Drop it silently in each line"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Round once, and give the remainder to a named line. Every cent stays accounted for." },
+        "wrong": { "body": "Pick a rounding rule and keep the entry balanced. Dropped fractions add up across millions of orders." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "The ledger consumes PaymentCaptured events at least once. How do you stop a redelivered event posting twice?",
+      "options": [
+        "Give each entry a unique idempotency key, such as the event ID",
+        "Commit offsets faster",
+        "Check the balance looks right"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A unique constraint on the key turns the second post into a no-op." },
+        "wrong": { "body": "Use the event's ID as a unique key on the entry, as in the idempotency lesson." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Summing millions of lines is slow, so keep a cached balance, updated in the same transaction as the lines.",
+      "visual": {
+        "template": "code",
+        "title": "post an entry",
+        "language": "sql",
+        "code": "BEGIN;\nINSERT INTO ledger_lines ...;\nUPDATE balances\n  SET amount = amount + 1960,\n      version = version + 1\n  WHERE account = 'restaurant:42';\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "If the cached balance and the sum of lines disagree, trust the cached balance.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The lines are the truth. The cached balance is derived, so fix it from them and find the bug." },
+        "wrong": { "title": "It's false", "body": "The cache is derived data. The entries are the source of truth." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which ledger rules should the database itself enforce?",
+      "options": [
+        { "text": "Each entry's lines sum to zero", "correct": true },
+        { "text": "One entry per idempotency key", "correct": true },
+        { "text": "No updates or deletes on lines", "correct": true },
+        { "text": "Restaurants never have negative balances", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Negative balances can be legitimate, for example after a large refund." },
+        "wrong": { "body": "Enforce zero-sum, unique keys and append-only. Negative balances can be real." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Payment companies build on exactly this.",
+      "visual": {
+        "template": "fact",
+        "company": "Square",
+        "icon": "ledger",
+        "text": "Square's engineers have written about Books, an immutable double-entry accounting database they built to track money movements, where corrections are new entries and every balance can be traced back to the entries behind it."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Every entry moves money between accounts, and its lines sum to zero.",
+        "Lines are immutable; fix mistakes with reversing entries.",
+        "Store integer minor units and round with one written rule.",
+        "Idempotency keys stop double posts; cached balances follow the lines."
+      ]
+    }
+  ]
+}

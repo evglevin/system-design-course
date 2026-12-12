@@ -1,0 +1,256 @@
+{
+  "description": "What a database transaction really promises: ACID, the anomalies concurrent transactions cause, and read committed, snapshot and serializable isolation.",
+  "overview": [
+    "In the sagas lesson you coordinated work across services precisely because no single transaction could cover them. Inside one database, transactions can do a great deal, and Dashbite leans on them every second. But what they promise depends on settings most teams never look at. This lesson makes those promises explicit.",
+    "You will start with ACID. Atomicity means a transaction's changes all happen or none do. Consistency means the database's rules, such as constraints, hold afterwards. Isolation describes how much concurrent transactions can see of each other. Durability means a committed change survives a crash, thanks to the write-ahead log from the previous lesson. Atomicity and durability behave the way people expect. Isolation is where the surprises live.",
+    "When many transactions run at once, they can interfere in specific, named ways. You will meet dirty reads, non-repeatable reads, the lost update that makes two support agents' refunds add up to one, and write skew, where two transactions each check a rule, both pass, and together break it. Then you will match them to isolation levels: read committed, the default in many databases; snapshot isolation, where each transaction reads from a consistent moment in time; and serializable, where the result is as if transactions ran one at a time. Stronger levels cost throughput and sometimes abort transactions that your code must retry, so you will choose a level per job rather than one for everything."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "ACID names four promises a transaction can make.",
+      "visual": {
+        "template": "table",
+        "columns": ["Letter", "Promise"],
+        "rows": [
+          { "cells": ["Atomic", "all changes happen, or none do"] },
+          { "cells": ["Consistent", "constraints still hold afterwards"] },
+          { "cells": ["Isolated", "concurrent work doesn't interfere"] },
+          { "cells": ["Durable", "committed means kept, even after a crash"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Placing an order is several statements that must succeed or fail together.",
+      "visual": {
+        "template": "code",
+        "title": "place_order.sql",
+        "language": "sql",
+        "code": "BEGIN;\nINSERT INTO orders (...) VALUES (...);\nINSERT INTO order_items (...) VALUES (...);\nUPDATE promos SET uses = uses + 1\n  WHERE code = 'SPRING10';\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The server crashes after the order is inserted but before COMMIT. What's in the database after restart?",
+      "options": [
+        "Nothing from this transaction",
+        "The order without its items",
+        "Everything, because the first insert succeeded"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Atomicity: uncommitted changes are rolled back, so there's no half-placed order." },
+        "wrong": { "body": "Without COMMIT, nothing counts. Recovery throws the partial work away." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each Dashbite guarantee to its ACID letter.",
+      "pairs": [
+        { "left": "No order without its items", "right": "Atomic" },
+        { "left": "A confirmed order survives a power cut", "right": "Durable" },
+        { "left": "Quantity can never be negative", "right": "Consistent" },
+        { "left": "Two checkouts don't see each other's half-done work", "right": "Isolated" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Atomicity and durability are about failure; isolation is about concurrency." },
+        "wrong": { "body": "All-or-nothing is atomic, surviving crashes is durable, rules are consistency, concurrency is isolation." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Isolation is about what goes wrong when transactions overlap. These anomalies have names.",
+      "visual": {
+        "template": "table",
+        "columns": ["Anomaly", "What happens"],
+        "rows": [
+          { "cells": ["Dirty read", "see another's uncommitted change"] },
+          { "cells": ["Non-repeatable read", "same row, two different values"] },
+          { "cells": ["Lost update", "two read-modify-writes; one is lost"] },
+          { "cells": ["Write skew", "two valid changes break a rule together"] }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "A lost update: two support agents each add €5 credit to the same customer at the same moment.",
+      "visual": {
+        "template": "log",
+        "title": "customer 481 credit",
+        "lines": [
+          { "time": "10:00:00.010", "level": "info", "text": "agent A reads credit = 10" },
+          { "time": "10:00:00.012", "level": "info", "text": "agent B reads credit = 10" },
+          { "time": "10:00:00.020", "level": "info", "text": "agent A writes credit = 15" },
+          { "time": "10:00:00.025", "level": "error", "text": "agent B writes credit = 15 (A's +5 lost)" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the simplest fix for the lost credit?",
+      "options": [
+        "Let the database do it: `UPDATE ... SET credit = credit + 5`",
+        "Ask agents not to work at the same time",
+        "Read the credit twice before writing"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "An atomic update reads and writes in one step, so neither +5 can be lost." },
+        "wrong": { "body": "Move the arithmetic into the database: one atomic statement instead of read-then-write." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Isolation levels decide which anomalies are allowed. Stronger levels prevent more.",
+      "visual": {
+        "template": "table",
+        "columns": ["Level", "Prevents", "Still allows"],
+        "rows": [
+          { "cells": ["Read committed", "dirty reads", "the rest"] },
+          { "cells": ["Snapshot", "+ non-repeatable reads", "write skew"] },
+          { "cells": ["Serializable", "all of them", "nothing"] }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Most databases run at serializable isolation by default.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Postgres and many others default to read committed. Stronger isolation is something you ask for." },
+        "wrong": { "title": "It's false", "body": "The usual default is read committed, which allows lost updates and write skew." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Write skew: Dashbite requires at least one dispatcher on call per city. Two are on call, and both ask to go off at once.",
+      "visual": {
+        "template": "log",
+        "title": "on-call rota, Lisbon",
+        "lines": [
+          { "level": "info", "text": "T1 (Rui): count on call → 2, ok to leave" },
+          { "level": "info", "text": "T2 (Ana): count on call → 2, ok to leave" },
+          { "level": "info", "text": "T1 sets Rui off call, commits" },
+          { "level": "info", "text": "T2 sets Ana off call, commits" },
+          { "level": "error", "text": "on call in Lisbon: 0" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Snapshot isolation prevents this write skew.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Each transaction saw a consistent snapshot with 2 on call, and they updated different rows, so neither conflicted." },
+        "wrong": { "title": "It's false", "body": "They wrote different rows, so snapshot isolation sees no conflict. Both commit." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which would prevent the empty rota?",
+      "options": [
+        { "text": "Run both at serializable isolation", "correct": true },
+        { "text": "Lock the city's on-call rows while checking (`FOR UPDATE`)", "correct": true },
+        { "text": "Retry both transactions immediately", "correct": false },
+        { "text": "Add a read replica", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Either the database detects the conflict, or the lock makes the second transaction wait and see 1 on call." },
+        "wrong": { "body": "Serializable isolation or locking the rows that were read both stop it. Retries and replicas don't." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Stronger isolation costs throughput, and serializable transactions are sometimes aborted.",
+      "visual": {
+        "template": "bars",
+        "unit": "checkouts/s (Dashbite test)",
+        "values": [
+          { "label": "read committed", "value": 4200 },
+          { "label": "snapshot", "value": 3900 },
+          { "label": "serializable", "value": 3100, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "At serializable isolation, the application must be ready to retry a transaction the database aborts.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "When the database spots a conflict it aborts one transaction. Retrying it is normal, so keep transactions short and retryable." },
+        "wrong": { "title": "It's true", "body": "Serialization failures are expected. Wrap transactions in a retry loop." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Fine at read committed, or needs stronger isolation or locks?",
+      "bins": [
+        { "icon": "check", "label": "read committed" },
+        { "icon": "lock", "label": "stronger" }
+      ],
+      "items": [
+        { "text": "Showing a restaurant's menu", "bin": 0 },
+        { "text": "Inserting a new review", "bin": 0 },
+        { "text": "Checking a rule across rows, then changing one", "bin": 1 },
+        { "text": "A month-end report that must add up", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Check-then-act across rows needs protection; a report needs one consistent snapshot." },
+        "wrong": { "body": "Simple reads and inserts are fine. Cross-row rules and consistent reports need more." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A finance report sums today's orders and payments in two queries, and the totals don't match. Which level fixes that?",
+      "options": [
+        "Snapshot: both queries read from the same moment",
+        "Read committed with a faster query",
+        "No isolation level can"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Under read committed, orders committed between the two queries skew the totals. A snapshot freezes the view." },
+        "wrong": { "body": "Each query saw a different moment. Snapshot isolation makes them see the same one." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Serializable isolation used to mean heavy locking. Newer techniques made it practical.",
+      "visual": {
+        "template": "fact",
+        "company": "PostgreSQL",
+        "icon": "book-open",
+        "text": "PostgreSQL 9.1, released in 2011, added Serializable Snapshot Isolation: transactions run on snapshots, and the database aborts one when it detects a pattern like write skew."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Transactions are atomic and durable; isolation is the subtle part.",
+        "Lost updates and write skew happen at common default levels.",
+        "Read committed, snapshot and serializable prevent more anomalies in turn.",
+        "Stronger isolation costs throughput and needs retries; choose per job."
+      ]
+    }
+  ]
+}

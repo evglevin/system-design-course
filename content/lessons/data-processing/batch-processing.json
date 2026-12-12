@@ -1,0 +1,225 @@
+{
+  "description": "Process a whole day of data at once: map, shuffle and reduce, splitting work across machines, rerunnable jobs that overwrite their output, and skewed keys.",
+  "overview": [
+    "Every night Dashbite works out each restaurant's ratings, delivery times and sales for the day. The event log from the last unit holds every order event, and the object storage from earlier units holds months of them as files. Reading them all on one machine takes most of the night and is getting slower each month. Batch processing spreads the work across many machines.",
+    "The model most batch systems still follow is MapReduce. A map step reads input in parallel and turns each record into key and value pairs, such as restaurant ID and delivery minutes. A shuffle sends all the pairs with the same key to the same machine, much like keys picking partitions in a log. A reduce step then combines the values for each key into a result. Spark and similar engines chain many such steps and keep data in memory between them, but the same ideas apply.",
+    "You will run the nightly ratings job through these steps and see where the time goes: the shuffle, which moves data across the network, is usually the most expensive part. Then you will make the job safe to rerun, by writing each run's output to a fresh location and replacing the old output in one step, so a failure halfway never leaves a mix of old and new results. Finally, you will meet skew, where one huge key keeps a single machine busy long after the others have finished, and the usual ways to split it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The nightly ratings job reads every order from the day. On one machine it has stopped finishing before the morning.",
+      "visual": {
+        "template": "bars",
+        "unit": "hours per run",
+        "values": [
+          { "label": "January", "value": 2 },
+          { "label": "April", "value": 4 },
+          { "label": "July", "value": 7, "tint": "warn" },
+          { "label": "October", "value": 11, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "MapReduce splits the job into three stages that run on many machines.",
+      "visual": {
+        "template": "steps",
+        "title": "average delivery time per restaurant",
+        "in": { "icon": "archive", "label": "order files" },
+        "out": { "icon": "table", "label": "averages" },
+        "steps": ["Map: emit (restaurant, minutes)", "Shuffle: group pairs by restaurant", "Reduce: average each group"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "What does the shuffle guarantee to each reducer?",
+      "options": [
+        "It receives every value for the keys it owns",
+        "It receives values in the order they were written",
+        "It receives a random sample"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Keys are hashed to reducers, like keys to partitions, so each key is complete in one place." },
+        "wrong": { "body": "Each key goes to exactly one reducer, which gets all of that key's values." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "Put the job's stages in order.",
+      "items": [
+        "Split the input files into chunks",
+        "Mappers read chunks and emit key and value pairs",
+        "Pairs are sorted and sent to reducers by key",
+        "Reducers combine each key's values",
+        "Reducers write output files"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Split, map, shuffle, reduce, write." },
+        "wrong": { "body": "Input is split, mapped, shuffled by key, reduced, then written." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The shuffle moves data over the network, and it's usually the slowest stage.",
+      "visual": {
+        "template": "bars",
+        "unit": "minutes",
+        "values": [
+          { "label": "map", "value": 6 },
+          { "label": "shuffle", "value": 22, "tint": "wrong" },
+          { "label": "reduce", "value": 5 }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "How can you shrink the shuffle for an average?",
+      "options": [
+        "Each mapper sends (sum, count) per restaurant instead of every value",
+        "Send every value twice for safety",
+        "Use fewer reducers"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Combining locally first sends one pair per key per mapper instead of thousands." },
+        "wrong": { "body": "Pre-combine on the mapper: partial sums and counts are far smaller than raw values." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Mappers sending partial averages, instead of sums and counts, gives the same final answer.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "An average of averages ignores how many orders each mapper saw. Sum and count combine correctly." },
+        "wrong": { "title": "It's false", "body": "Averages of averages are wrong when groups differ in size. Send sums and counts." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Machines fail during long jobs. The framework reruns only the failed tasks, so each task must be safe to run twice.",
+      "visual": {
+        "template": "log",
+        "title": "ratings job",
+        "lines": [
+          { "time": "02:14", "text": "map tasks 1–400 done" },
+          { "time": "02:15", "level": "error", "text": "worker 17 lost; reducer 9 incomplete" },
+          { "time": "02:15", "text": "reducer 9 rescheduled on worker 31" },
+          { "time": "02:21", "text": "job complete" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "The job appends rows to the ratings table as it goes. It fails halfway and is rerun. What happens?",
+      "options": [
+        "Some restaurants end up with duplicate rows",
+        "The rerun cleans up automatically",
+        "Nothing; appends are safe"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The first attempt's partial output stays. Appends make reruns unsafe." },
+        "wrong": { "body": "Partial output from the failed run stays, and the rerun adds it again." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Rerunnable jobs write to a fresh location per run, then switch to it in one step.",
+      "visual": {
+        "template": "code",
+        "title": "output layout",
+        "language": "text",
+        "code": "ratings/date=2026-11-03/run=a81/  (failed)\nratings/date=2026-11-03/run=b02/  ✓\n\ncurrent → run=b02"
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "With this layout, rerunning yesterday's job after fixing a bug is safe.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The run writes a new folder and replaces the date's output in one switch. No duplicates." },
+        "wrong": { "title": "It's true", "body": "Each run overwrites a whole date at once, so reruns never mix with old output." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Skew: one huge key keeps one reducer busy long after the rest finish.",
+      "visual": {
+        "template": "bars",
+        "unit": "minutes per reducer",
+        "values": [
+          { "label": "reducer 1", "value": 4 },
+          { "label": "reducer 2", "value": 5 },
+          { "label": "reducer 3", "value": 4 },
+          { "label": "reducer 4", "value": 48, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Reducer 4 owns the chain Burger Barn, with 30% of all orders. What's the usual fix?",
+      "options": [
+        "Split the hot key into sub-keys, reduce those, then combine",
+        "Give reducer 4 a faster disk",
+        "Drop Burger Barn's orders"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Salt the key (burger-barn#0..9), reduce in parallel, then merge the ten partial results." },
+        "wrong": { "body": "Spread the hot key across reducers with sub-keys, then combine the partials." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which jobs suit nightly batch processing?",
+      "options": [
+        { "text": "Daily restaurant ratings", "correct": true },
+        { "text": "Monthly payout statements", "correct": true },
+        { "text": "Rebuilding the search index from scratch", "correct": true },
+        { "text": "Showing a courier's position on a map", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Batch fits large, complete inputs where hours of delay are fine." },
+        "wrong": { "body": "Live positions need seconds. Ratings, statements and rebuilds can wait for the night." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "This model has been around for two decades.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "layers",
+        "text": "Google described MapReduce in a 2004 paper, explaining how it ran jobs over thousands of machines and handled machine failures by re-executing tasks. Hadoop implemented the same model as open source, and Spark later kept intermediate data in memory."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "MapReduce maps records to keys, shuffles by key, then reduces each key.",
+        "The shuffle is expensive; combine on the mapper to shrink it.",
+        "Write each run to a fresh location and switch, so reruns are safe.",
+        "Split hot keys into sub-keys to fix skew."
+      ]
+    }
+  ]
+}

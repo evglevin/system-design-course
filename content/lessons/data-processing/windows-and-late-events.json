@@ -1,0 +1,224 @@
+{
+  "description": "Count events in time windows: event time and processing time, tumbling, sliding and session windows, watermarks, and what to do with events that arrive late.",
+  "overview": [
+    "Restaurants asked for a chart of orders per five minutes, and the stream job from the last lesson seemed ready to provide it. Then the numbers came out wrong. Couriers in tunnels and phones on bad networks send events late, sometimes by minutes, and a five-minute count based on when events reached the job does not match what actually happened in the kitchen. You saw in the coordination unit that time across machines is slippery. Here it matters for every chart.",
+    "This lesson separates two clocks. Event time is when something happened, recorded on the event. Processing time is when the job sees it. Windows group events by event time into buckets: tumbling windows that never overlap, sliding windows that do, and session windows that stay open while a user remains active. Grouping by event time is correct, but it raises a hard question. How long should the job wait before it decides a window is complete?",
+    "The answer is a watermark, the job's estimate that it has probably seen all events up to some time. When the watermark passes the end of a window, the window's result is emitted. Events that arrive after that are late, and you will choose what to do with them: update the result within an allowed lateness, send them somewhere else, or drop them and count how many. Each choice trades how quickly results appear against how correct they are."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Every event carries two times.",
+      "visual": {
+        "template": "table",
+        "columns": ["Event", "Happened", "Reached the job"],
+        "rows": [
+          { "cells": ["pickup 5501", "19:02:10", "19:02:11"] },
+          { "cells": ["pickup 5502", "19:03:40", "19:03:41"] },
+          { "cells": ["pickup 5480", "18:58:30", "19:04:05"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Pickup 5480 happened at 18:58 but arrived at 19:04 from a courier in a tunnel. Which 5-minute window should it count in?",
+      "options": ["18:55–19:00, when it happened", "19:00–19:05, when it arrived", "Neither"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Event time reflects reality. Processing time depends on networks and outages." },
+        "wrong": { "body": "Count it when it happened. Otherwise every delay distorts the chart." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "When the job replays a week of events after a bug fix, processing-time windows give the same results as the first run.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A replay processes a week in minutes, so processing-time windows would be nonsense. Event time is stable." },
+        "wrong": { "title": "It's false", "body": "Replays run much faster than real time. Only event-time windows repeat the same results." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Three kinds of window.",
+      "visual": {
+        "template": "table",
+        "columns": ["Window", "Shape", "Example"],
+        "rows": [
+          { "cells": ["Tumbling", "fixed, no overlap", "orders per 5 minutes"] },
+          { "cells": ["Sliding", "fixed, overlapping", "last 10 minutes, every minute"] },
+          { "cells": ["Session", "ends after a gap", "one browsing visit"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "match",
+      "prompt": "Which window for each feature?",
+      "pairs": [
+        { "left": "Hourly sales report", "right": "Tumbling" },
+        { "left": "Kitchen time over the last 15 min", "right": "Sliding" },
+        { "left": "What a user browsed before ordering", "right": "Session" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Fixed buckets, a moving average, and activity separated by gaps." },
+        "wrong": { "body": "Reports tumble, moving averages slide, visits are sessions." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "A session window closes after 30 minutes of inactivity. A user browses at 19:00, 19:10 and 19:50. How many sessions?",
+      "options": ["2", "1", "3"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "19:00 and 19:10 join; the 40-minute gap closes it; 19:50 starts a new one." },
+        "wrong": { "body": "The gap from 19:10 to 19:50 is over 30 minutes, so it splits into two sessions." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A watermark is the job's estimate that all events up to time T have arrived. When it passes a window's end, the window is emitted.",
+      "visual": {
+        "template": "log",
+        "title": "orders per 5 min",
+        "lines": [
+          { "time": "19:01:30", "text": "watermark 18:59:30" },
+          { "time": "19:02:30", "text": "watermark 19:00:30" },
+          { "time": "19:02:30", "text": "emit 18:55–19:00 = 212 orders" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The watermark trails real time by 2 minutes. What happens if you cut it to 10 seconds?",
+      "options": [
+        "Results appear sooner, but more events arrive after their window closed",
+        "Results become more accurate",
+        "Nothing changes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Waiting less means faster but less complete results. It's a trade-off." },
+        "wrong": { "body": "A shorter wait emits sooner and leaves more stragglers behind." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "A well-chosen watermark guarantees no event will ever arrive late.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A phone can be offline for an hour. A watermark is an estimate, so late events must be handled." },
+        "wrong": { "title": "It's false", "body": "Some devices reconnect hours later. No estimate covers every case." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Three things you can do with a late event.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "refresh", "label": "update the window", "tint": "right" },
+          { "icon": "dead-letter", "label": "send to a side output" },
+          { "icon": "trash", "label": "drop and count", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Allowed lateness is 10 minutes. An event for 18:55–19:00 arrives at 19:06. What happens?",
+      "options": [
+        "The window's count is updated and re-emitted",
+        "It's dropped",
+        "It's added to the 19:05 window"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The window keeps its state for 10 more minutes, so consumers get a correction." },
+        "wrong": { "body": "Within allowed lateness the window is updated, and a corrected result goes out." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Consumers of a window's result may now get an updated value. What must they do?",
+      "options": [
+        "Replace the earlier value for that window, not add to it",
+        "Add the new value to the old one",
+        "Ignore the second value"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Results are keyed by window. Upserting the latest value is idempotent." },
+        "wrong": { "body": "Treat each emission as the window's current value and overwrite." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Update the result, or drop and count late events?",
+      "bins": [
+        { "icon": "refresh", "label": "update" },
+        { "icon": "trash", "label": "drop and count" }
+      ],
+      "items": [
+        { "text": "Restaurant payouts per day", "bin": 0 },
+        { "text": "Sponsored listing clicks billed to restaurants", "bin": 0 },
+        { "text": "Live “busy right now” badge", "bin": 1 },
+        { "text": "Kitchen queue length on a wall screen", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Money must be complete. Live badges only care about now." },
+        "wrong": { "body": "Anything billed must include late events. A live badge has moved on." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which numbers help you tune watermarks?",
+      "options": [
+        { "text": "How many events arrive late", "correct": true },
+        { "text": "How late the late ones are", "correct": true },
+        { "text": "How long results take to appear", "correct": true },
+        { "text": "The number of partitions", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Measure the trade-off on both sides: lateness and delay." },
+        "wrong": { "body": "Track late counts, how late, and result delay. Partition count doesn't tell you." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "These ideas come from a paper about exactly this trade-off.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "timer",
+        "text": "Google's 2015 Dataflow Model paper described windows by event time, watermarks and triggers that let results be updated when late data arrives. Its ideas shaped Apache Beam and Apache Flink."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Window by event time; processing time depends on delays.",
+        "Tumbling, sliding and session windows fit different questions.",
+        "Watermarks decide when a window is probably complete.",
+        "Handle late events: update within allowed lateness, divert or drop and count."
+      ]
+    }
+  ]
+}

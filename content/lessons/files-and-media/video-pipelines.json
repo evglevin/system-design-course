@@ -1,0 +1,243 @@
+{
+  "description": "Turn an uploaded video into something everyone can watch: transcoding into several qualities, splitting work into chunks, adaptive streaming and serving from a CDN.",
+  "overview": [
+    "A restaurant's kitchen video has arrived in object storage, thanks to the multipart upload from earlier in this unit. It is a single large file in whatever format the phone recorded, often too big to stream over a mobile connection and sometimes in a format some phones can't play. Before customers can watch it, Dashbite has to process it, and video processing is some of the heaviest work a system can do.",
+    "This lesson builds a video pipeline as a set of background jobs, using the queues and workers from the async unit. The upload triggers a job that inspects the file, then transcoding jobs that convert it into several renditions, from a small low-resolution version for weak connections to a sharp one for Wi-Fi, plus a thumbnail. Transcoding a long video in one piece is slow, so the pipeline splits it into short chunks, transcodes them in parallel on many workers and joins the results. The steps and their dependencies form a graph, and the pipeline records progress so a failed chunk can be retried on its own.",
+    "The output is not one file but many short segments for each rendition, described by a playlist. With adaptive bitrate streaming, the player downloads a few seconds at a time and switches renditions as the network gets better or worse, so playback rarely stalls. The segments are ordinary files, so the CDN from the caching unit serves them close to viewers, and only the first few seconds of popular videos need to be ready instantly."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The raw upload isn't ready to watch.",
+      "visual": {
+        "template": "table",
+        "columns": ["Property", "Raw upload", "What viewers need"],
+        "rows": [
+          { "cells": ["Size", "380 MB", "a few MB per minute on mobile"] },
+          { "cells": ["Format", "whatever the phone used", "plays everywhere"] },
+          { "cells": ["Quality", "one, very high", "several, to suit the network"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The pipeline is a graph of background jobs.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.8,
+        "nodes": [
+          { "id": "u", "icon": "upload", "label": "uploaded", "x": 0.05, "y": 0.5 },
+          { "id": "i", "icon": "scan", "label": "inspect", "x": 0.25, "y": 0.5 },
+          { "id": "a", "icon": "film", "label": "1080p", "x": 0.5, "y": 0.1 },
+          { "id": "b", "icon": "film", "label": "720p", "x": 0.5, "y": 0.5 },
+          { "id": "c", "icon": "film", "label": "360p", "x": 0.5, "y": 0.9 },
+          { "id": "t", "icon": "image", "label": "thumbnail", "x": 0.75, "y": 0.9 },
+          { "id": "p", "icon": "list-ordered", "label": "playlist", "x": 0.95, "y": 0.5, "tint": "accent" }
+        ],
+        "edges": [
+          { "from": "u", "to": "i" },
+          { "from": "i", "to": "a" },
+          { "from": "i", "to": "b" },
+          { "from": "i", "to": "c" },
+          { "from": "i", "to": "t" },
+          { "from": "a", "to": "p" },
+          { "from": "b", "to": "p" },
+          { "from": "c", "to": "p" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why make several renditions instead of one good one?",
+      "options": [
+        "A phone on a weak network needs a small version; Wi-Fi can take a sharp one",
+        "To save storage",
+        "Players can only read one size"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One size either stalls on mobile or looks poor on Wi-Fi." },
+        "wrong": { "body": "Networks vary, so offer several qualities." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Transcoding a 10-minute video in one piece is slow. Split it into chunks and transcode them in parallel.",
+      "visual": {
+        "template": "bars",
+        "unit": "minutes to transcode 10 min of video",
+        "values": [
+          { "label": "one worker", "value": 24, "tint": "wrong" },
+          { "label": "20 chunks, 20 workers", "value": 2, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "If one chunk's job fails, only that chunk needs to be retried.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Record progress per chunk, like tasks in a batch job." },
+        "wrong": { "title": "It's true", "body": "Chunks are independent jobs, so retry just the failed one." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "A worker crashes mid-chunk and the job is retried. What makes the retry safe?",
+      "options": [
+        "Output goes to a path fixed by video, rendition and chunk, overwritten on retry",
+        "Each attempt writes a new random file",
+        "Retries are disabled"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Deterministic output paths make jobs idempotent." },
+        "wrong": { "body": "Write to a fixed path per chunk, so a retry replaces partial output." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put the pipeline in order.",
+      "items": [
+        "Upload completes; an event is published",
+        "Inspect the file and split it into chunks",
+        "Transcode chunks for each rendition in parallel",
+        "Join chunks and write segments and playlists",
+        "Mark the video ready"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Event, split, transcode in parallel, assemble, publish." },
+        "wrong": { "body": "Trigger, split, transcode, assemble, then mark ready." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Adaptive streaming: each rendition is cut into short segments, listed in playlists.",
+      "visual": {
+        "template": "code",
+        "title": "master.m3u8",
+        "language": "text",
+        "code": "#EXT-X-STREAM-INF:BANDWIDTH=800000\n360p/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2800000\n720p/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\n1080p/index.m3u8"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A customer's signal drops on a train. What does the player do?",
+      "options": [
+        "Fetch the next segments from a lower rendition",
+        "Stop and show an error",
+        "Re-download the whole video"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "It measures download speed and switches at segment boundaries." },
+        "wrong": { "body": "The player switches quality every few seconds to match the network." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "Segments are ordinary files, so a CDN can cache them like images.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "That's a big reason HTTP-based streaming won: plain files, cached at the edge." },
+        "wrong": { "title": "It's true", "body": "Segments are static files, ideal for CDN caching." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Segments never change once written. What cache headers suit them?",
+      "options": [
+        "Long expiry, marked immutable",
+        "No caching",
+        "A 5-second expiry"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "New versions get new names, so old segments never need invalidating." },
+        "wrong": { "body": "Immutable content can be cached for a long time." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which steps belong in the video pipeline?",
+      "options": [
+        { "text": "Checking the file really is a video", "correct": true },
+        { "text": "Generating a thumbnail", "correct": true },
+        { "text": "Scanning for content that breaks the rules", "correct": true },
+        { "text": "Storing the video in the orders database", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Validate, transform and moderate before anyone can watch it." },
+        "wrong": { "body": "Validation, thumbnails and moderation. Never the orders database." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it before publishing, or later in the background?",
+      "bins": [
+        { "icon": "flag", "label": "before publishing" },
+        { "icon": "clock", "label": "later" }
+      ],
+      "items": [
+        { "text": "A playable 360p version", "bin": 0 },
+        { "text": "Content moderation", "bin": 0 },
+        { "text": "A 4K rendition", "bin": 1 },
+        { "text": "Re-encoding old videos to a newer codec", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Publish quickly with a safe minimum; improve quality afterwards." },
+        "wrong": { "body": "A basic version and moderation first; extras can follow." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "The transcoding queue backs up during an evening rush of uploads. What helps most?",
+      "options": [
+        "Autoscale workers on queue age, and prioritise the first playable rendition",
+        "Reject all uploads",
+        "Transcode on the API servers"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The backlog lesson again: scale on age, do the most valuable work first." },
+        "wrong": { "body": "Scale workers on queue age and put playable versions first." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Streaming services pushed this idea further.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "film",
+        "text": "Netflix splits videos into chunks that are encoded in parallel, and moved from one fixed set of bitrates to per-title and later per-shot encoding, choosing settings to suit each piece of content."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Transcode uploads into several renditions plus thumbnails, as background jobs.",
+        "Split videos into chunks, transcode in parallel, retry chunks alone.",
+        "Adaptive streaming switches renditions segment by segment.",
+        "Segments are immutable files served from a CDN."
+      ]
+    }
+  ]
+}

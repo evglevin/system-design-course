@@ -1,0 +1,262 @@
+{
+  "description": "Keep files durable without storing three copies: erasure codes with data and parity pieces, storage overhead, the cost of repairs, and catching silent corruption.",
+  "overview": [
+    "Dashbite's videos, photos and documents now fill petabytes, and the object storage lesson told you that durability is its headline feature. The simplest way to get it is replication, which you used for databases in the data at scale unit: keep three copies on three machines, and survive two failures. For a petabyte of video, that means paying for three petabytes of disks.",
+    "Erasure coding gets the same or better durability for much less space. A file is split into k data pieces, and m extra parity pieces are calculated from them, so that any k of the k + m pieces are enough to rebuild the whole file. With six data pieces and three parity pieces, the file survives the loss of any three pieces while using one and a half times its size instead of three. You will work out the overhead and failure tolerance of a few schemes and place the pieces across racks and zones, so that losing a whole zone loses only some pieces.",
+    "Nothing is free. Reading a file whose pieces are all healthy is easy, but rebuilding a lost piece means reading k others across the network, so repairs are far more expensive than copying a replica. Small, frequently read objects can suffer, so many systems replicate fresh, hot data and erasure-code it once it cools. Finally, you will deal with silent corruption, where a disk returns the wrong bytes without any error, by storing checksums with each piece and scrubbing them regularly in the background."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Three full copies survive two failures, but triple the storage bill.",
+      "visual": {
+        "template": "bars",
+        "unit": "PB of disk for 1 PB of video",
+        "values": [
+          { "label": "3 replicas", "value": 3, "tint": "wrong" },
+          { "label": "erasure code 6+3", "value": 1.5, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Erasure coding: split into k data pieces, compute m parity pieces. Any k pieces rebuild the file.",
+      "visual": {
+        "template": "grid",
+        "columns": 5,
+        "items": [
+          { "icon": "box", "label": "d1" },
+          { "icon": "box", "label": "d2" },
+          { "icon": "box", "label": "d3" },
+          { "icon": "box", "label": "d4" },
+          { "icon": "box", "label": "d5" },
+          { "icon": "box", "label": "d6" },
+          { "icon": "calculator", "label": "p1", "tint": "accent" },
+          { "icon": "calculator", "label": "p2", "tint": "accent" },
+          { "icon": "calculator", "label": "p3", "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "With 6 data and 3 parity pieces, how many pieces can be lost?",
+      "options": ["Any 3", "Only parity pieces", "1"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Any 6 of the 9 rebuild the file, whichever ones survive."
+        },
+        "wrong": { "body": "Any k of the k + m pieces are enough, so m = 3 losses are survivable." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each scheme to its storage overhead.",
+      "pairs": [
+        { "left": "3 replicas", "right": "3×" },
+        { "left": "6 + 3", "right": "1.5×" },
+        { "left": "10 + 4", "right": "1.4×" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Overhead is (k + m) / k." },
+        "wrong": { "body": "Divide total pieces by data pieces: 9/6 and 14/10." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Which survives more failures: 3 replicas or 10 + 4?",
+      "options": [
+        "10 + 4 survives 4 failures, using less than half the space",
+        "3 replicas survive more",
+        "They're the same"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Replicas survive 2 lost copies; 10 + 4 survives any 4 lost pieces."
+        },
+        "wrong": {
+          "body": "3 replicas survive 2 failures; 10 + 4 survives 4, at 1.4× instead of 3×."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Place pieces so one failure domain holds few of them.",
+      "visual": {
+        "template": "table",
+        "columns": ["Zone", "Pieces (6+3)", "If the zone fails"],
+        "rows": [
+          { "cells": ["zone A", "d1 d2 p1", "6 pieces left ✓"] },
+          { "cells": ["zone B", "d3 d4 p2", "6 pieces left ✓"] },
+          { "cells": ["zone C", "d5 d6 p3", "6 pieces left ✓"] }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Putting 4 of the 9 pieces in one zone is fine, as long as the others are spread out.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Losing that zone leaves 5 pieces, fewer than the 6 needed. The file is unreadable."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "4 lost pieces exceed m = 3. No zone may hold more than m pieces."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The catch: repairing one lost piece means reading k other pieces across the network.",
+      "visual": {
+        "template": "bars",
+        "unit": "GB read to repair 1 GB",
+        "values": [
+          { "label": "replica", "value": 1, "tint": "right" },
+          { "label": "6 + 3", "value": 6, "tint": "warn" },
+          { "label": "10 + 4", "value": 10, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A disk holding 10 TB of pieces fails. Why can repair traffic become a problem?",
+      "options": [
+        "Rebuilding 10 TB in a 10 + 4 scheme reads about 100 TB across the network",
+        "Parity can't be rebuilt",
+        "Repairs need the original uploader"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Repairs compete with customer traffic. Rate-limit them and prioritise the riskiest files."
+        },
+        "wrong": { "body": "Each lost piece needs k pieces read. That multiplies network traffic." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Which files should be repaired first?",
+      "options": [
+        "Those that have lost the most pieces, closest to unreadable",
+        "The newest files",
+        "The largest files"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A file down to its last spare piece is one failure from loss."
+        },
+        "wrong": { "body": "Prioritise by remaining margin, not age or size." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Replicate, or erasure-code?",
+      "bins": [
+        { "icon": "copy", "label": "replicate" },
+        { "icon": "calculator", "label": "erasure-code" }
+      ],
+      "items": [
+        { "text": "Video uploaded a minute ago, heavily viewed", "bin": 0 },
+        { "text": "Small, frequently updated metadata", "bin": 0 },
+        { "text": "Last year's kitchen videos", "bin": 1 },
+        { "text": "Archived receipts", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Hot and small: replicate. Large and cold: erasure-code."
+        },
+        "wrong": {
+          "body": "Replication suits hot, small data; erasure coding suits large, cold data."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Disks can return wrong bytes without any error. Store a checksum with every piece and check it.",
+      "visual": {
+        "template": "log",
+        "title": "scrubber",
+        "lines": [
+          { "time": "03:10", "text": "scanned 1.2M pieces on rack 14" },
+          { "time": "03:10", "level": "warn", "text": "checksum mismatch: piece d4 of obj 99a1" },
+          { "time": "03:11", "text": "rebuilt d4 from 6 healthy pieces" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "Corruption is only found when someone reads the file, so rarely read files don't need scrubbing.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Rarely read files are exactly where corruption builds up unnoticed. Scrub everything."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Without scrubbing, cold files collect silent damage until too many pieces are bad."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "What keeps erasure-coded data durable?",
+      "options": [
+        { "text": "No more than m pieces per failure domain", "correct": true },
+        { "text": "Quick, prioritised repair of lost pieces", "correct": true },
+        { "text": "Background scrubbing of checksums", "correct": true },
+        { "text": "Keeping all pieces on one fast disk", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Spread, repair and verify." },
+        "wrong": { "body": "Spread pieces, repair fast, scrub regularly." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Large storage systems moved to erasure coding for data that is read less often.",
+      "visual": {
+        "template": "fact",
+        "company": "Meta",
+        "icon": "archive",
+        "text": "Facebook described f4, its warm storage for photos and videos, in 2014. It used Reed-Solomon erasure coding and cut the effective replication factor from 3.6 to 2.1 while tolerating the failure of a whole data centre."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Erasure codes split data into k + m pieces; any k rebuild it.",
+        "Overhead is (k + m) / k, far below three full replicas.",
+        "Repairs read k pieces, so they're costly; prioritise the riskiest files.",
+        "Spread pieces across failure domains and scrub checksums regularly."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "description": "Ship changes without outages: rolling, blue-green and canary deploys, automatic canary analysis, feature flags, and database migrations that roll back.",
+  "overview": [
+    "Look back over Dashbite's incidents and a pattern appears: most began with a change. A deploy, a config edit, a migration, a flag flipped at the wrong moment. Systems that are left alone rarely break; systems that change dozens of times a day break in the gaps between versions. This lesson is about making change safe, so that Dashbite can ship often without spending its error budget on its own releases.",
+    "You will compare the main ways to replace running code. A rolling deploy updates servers a few at a time. Blue-green runs a complete second copy and switches traffic in one step, with an equally fast switch back. A canary, the staged rollout you met in the resilience unit, sends a small slice of real traffic to the new version first and compares it with the old one before going further. You will see how automated canary analysis turns that comparison into a decision, and why it must compare against a baseline running at the same moment, not against last week.",
+    "Then you will separate deploying code from releasing a feature. Feature flags let finished code sit switched off in production, then turn on for 1% of customers, one city, or everyone, and double as the kill switches from that same unit. Finally you will handle the hardest part of any rollout: the database. During a rolling deploy old and new code run side by side, so schema changes must work with both, using the same expand-and-contract sequence you used for APIs, and some changes can never be rolled back at all."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "What started Dashbite's last 20 incidents. Most were changes Dashbite made itself.",
+      "visual": {
+        "template": "bars",
+        "unit": "incidents",
+        "values": [
+          { "label": "code deploys", "value": 9, "tint": "wrong" },
+          { "label": "config changes", "value": 5, "tint": "wrong" },
+          { "label": "dependencies", "value": 4 },
+          { "label": "hardware", "value": 2 }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Three common ways to replace the running version.",
+      "visual": {
+        "template": "table",
+        "columns": ["Strategy", "How", "Rollback"],
+        "rows": [
+          { "cells": ["Rolling", "a few servers at a time", "roll forward or back"] },
+          { "cells": ["Blue-green", "full new copy, switch all", "switch back instantly"] },
+          { "cells": ["Canary", "small share of traffic first", "stop and revert"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each strategy to its trade-off.",
+      "pairs": [
+        { "left": "Rolling", "right": "No extra servers, but old and new mix for a while" },
+        { "left": "Blue-green", "right": "Instant switch back, but double capacity" },
+        { "left": "Canary", "right": "Real traffic tests it, but needs good metrics" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Many teams combine them: a canary first, then a rolling deploy."
+        },
+        "wrong": {
+          "body": "Rolling is cheap but mixed; blue-green is instant but costly; canaries need comparison metrics."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A canary takes 5% of traffic. Its error rate is compared with the old version serving the same traffic at the same time.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "canary errors (%)", "tint": "wrong", "values": [0.1, 0.2, 0.3, 0.3, 0.4] },
+          { "label": "baseline errors (%)", "tint": "muted", "values": [0.1, 0.1, 0.1, 0.1, 0.1] }
+        ],
+        "x_labels": ["0", "5", "10", "15", "20"],
+        "caption": "minutes after start"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "The canary's error rate is three times the baseline's. What should the pipeline do?",
+      "options": [
+        "Stop the rollout and send its traffic back to the old version",
+        "Continue, because 0.3% is still low",
+        "Wait a day for more data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Relative to the baseline it's clearly worse. Automatic rollback limits the damage to 5% of customers."
+        },
+        "wrong": {
+          "body": "What matters is the comparison: 3× worse than the baseline means roll back now."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Comparing the canary with last Friday's error rate works as well as comparing it with a baseline running now.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Traffic, promotions and dependencies differ from week to week. A baseline at the same moment sees the same conditions."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Only a baseline running at the same time shares the same traffic and conditions."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Deploying puts code on servers. Releasing turns a feature on. Feature flags separate the two.",
+      "visual": {
+        "template": "code",
+        "title": "checkout.py",
+        "language": "python",
+        "code": "if flags.enabled(\"new_promo_flow\",\n                 customer=c, city=c.city):\n    return new_promo_flow(cart)\nreturn old_promo_flow(cart)"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The new promo flow is deployed but switched off. How should Dashbite launch it?",
+      "options": [
+        "Turn the flag on for 1% of customers, then widen it while watching SLOs",
+        "Turn it on for everyone at dinner time",
+        "Deploy it again with the flag removed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A gradual release is a canary for features, and turning the flag off is a rollback with no deploy."
+        },
+        "wrong": {
+          "body": "Release gradually by flag and watch the numbers. Switching off is instant if it goes wrong."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "What do feature flags give Dashbite?",
+      "options": [
+        { "text": "Gradual rollouts by percentage or city", "correct": true },
+        { "text": "Kill switches for optional features", "correct": true },
+        { "text": "Rollback of a feature without a deploy", "correct": true },
+        { "text": "Old flags that clean themselves up", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Flags are powerful, but every flag left behind adds a code path to test. Remove them once launched."
+        },
+        "wrong": {
+          "body": "Flags enable rollouts, kill switches and instant rollback. Old flags pile up unless removed."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "During a rolling deploy, old and new code share one database. Every schema change must work with both.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "v1", "icon": "server", "label": "v41 (old)", "x": 0.1, "y": 0.1 },
+          {
+            "id": "v2",
+            "icon": "server",
+            "label": "v42 (new)",
+            "x": 0.1,
+            "y": 0.9,
+            "tint": "accent"
+          },
+          { "id": "db", "icon": "database", "label": "orders DB", "x": 0.85, "y": 0.5 }
+        ],
+        "edges": [{ "from": "v1", "to": "db" }, { "from": "v2", "to": "db", "tint": "accent" }]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "order",
+      "prompt": "Rename the column `delivery_note` to `courier_note` without breaking old or new code.",
+      "items": [
+        "Add the new `courier_note` column",
+        "Deploy code that writes both columns",
+        "Backfill old rows into `courier_note`",
+        "Deploy code that reads only `courier_note`",
+        "Drop `delivery_note`"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "It's expand and contract again, the same steps you used to rename an API field."
+        },
+        "wrong": {
+          "body": "Expand, write both, backfill, switch reads, then contract by dropping the old column."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Easy to roll back, or needs a plan before you start?",
+      "bins": [
+        { "icon": "rotate-ccw", "label": "easy" },
+        { "icon": "triangle-alert", "label": "needs a plan" }
+      ],
+      "items": [
+        { "text": "A code change behind a flag", "bin": 0 },
+        { "text": "Adding a nullable column", "bin": 0 },
+        { "text": "Dropping a column with data", "bin": 1 },
+        { "text": "Sending a promo email to every customer", "bin": 1 },
+        { "text": "Changing the format of stored events", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Anything that destroys data or leaves the system can't simply be undone."
+        },
+        "wrong": {
+          "body": "Flags and added columns reverse easily. Drops, sent emails and data format changes don't."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "If a deploy goes wrong, rolling back the code always fixes it.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "If the new code wrote data in a new shape or dropped a column, the old code may not cope. Plan rollbacks before rollout."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Data changes can outlive the code. Make sure the old version still works with what the new one wrote."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "When should Dashbite avoid deploying checkout changes?",
+      "options": [
+        "Friday at 18:30, just before the dinner rush",
+        "Tuesday at 10:00, with the team at their desks",
+        "Wednesday at 15:00, between lunch and dinner"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Ship when traffic is moderate and the team is there to react. Peak hours and the weekend magnify every mistake."
+        },
+        "wrong": { "body": "Avoid peaks and unwatched times. A quiet, staffed window is safest." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "multi",
+      "prompt": "Which habits make deploys safer?",
+      "options": [
+        { "text": "Small changes, shipped often", "correct": true },
+        { "text": "Automatic rollback on canary failure", "correct": true },
+        { "text": "Watching the SLO burn rate during rollout", "correct": true },
+        { "text": "Bundling a month of changes into one release", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Small changes are easy to check and easy to blame when something breaks."
+        },
+        "wrong": {
+          "body": "Ship small and often, roll back automatically and watch SLOs. Big bundles hide the culprit."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A canary passes, and the rollout to 100% begins. Twenty minutes later the payments team changes a config value. Errors rise. What should they check first?",
+      "options": [
+        "Both changes: roll back the most recent one first",
+        "Only the code deploy",
+        "Neither; it must be hardware"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Recent changes are the usual suspects. A change log of deploys and config edits makes this quick."
+        },
+        "wrong": {
+          "body": "Config changes cause incidents too. Look at everything that changed recently, newest first."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "Frequent small deploys are how many large companies stay safe.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon",
+        "icon": "book-open",
+        "text": "In a 2011 conference talk, Amazon said it was deploying to production on average every 11.6 seconds on weekdays, with each change small and easy to roll back."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Most incidents start with a change, so make changes small and reversible.",
+        "Canaries compare new code with a baseline running at the same time.",
+        "Feature flags separate deploying from releasing, and act as kill switches.",
+        "Schema changes must work with old and new code; plan rollbacks first."
+      ]
+    }
+  ]
+}

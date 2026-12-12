@@ -1,0 +1,327 @@
+{
+  "description": "Checkpoint for the Files and media unit: large uploads, deduplication and sync, video pipelines, erasure coding, object storage internals and crawling.",
+  "overview": [
+    "This checkpoint covers the Files and media unit in nineteen questions. It starts with getting files in: what a multipart upload loses when a connection drops, what an app needs to resume, how checksums prove a file arrived intact, and why abandoned uploads keep costing money. Then it moves to storing each piece of content once, with blocks named by their hash, delta uploads, stable chunk boundaries and conflicted copies.",
+    "The middle section is about turning files into something people can use and keeping them safe. You will lay out a video pipeline, retry a failed chunk safely and let a player switch quality on a train. Then you will compare erasure codes with replicas, place pieces across zones, prioritise repairs and scrub for silent corruption, and follow a write through an object store's metadata and data services.",
+    "The final questions are about versions, cleanup and fetching from other people's servers. You will explain what a delete really does in a versioned bucket, why garbage collection waits, and how a crawler stays polite, skips what it has seen and avoids traps. Last, you will revisit the runaway storage bill. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "A connection drops during part 46 of a 50-part upload. What's lost?",
+      "options": ["Only part 46", "The whole upload", "Parts 1 to 46"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Parts succeed independently; finished ones stay stored."
+        },
+        "wrong": { "body": "Each part is its own request, so only part 46 is resent." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "What must the app remember to resume a multipart upload after being closed?",
+      "options": ["The upload ID", "The whole file in memory", "Nothing"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "With the upload ID it can list stored parts and send the rest."
+        },
+        "wrong": { "body": "Keep the upload ID, then ask which parts already arrived." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Incomplete multipart uploads cost nothing because they don't appear in listings.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Their parts are billed until a lifecycle rule aborts them."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Hidden doesn't mean free. Abort them with a lifecycle rule."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "One price changes in a 40 MB file stored as 4 MB blocks named by hash. What's uploaded?",
+      "options": ["About 4 MB", "All 40 MB", "Nothing"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Only the changed block is new; the server has the rest."
+        },
+        "wrong": {
+          "body": "Unchanged blocks already exist on the server. Only the changed one goes."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Why use content-defined chunking instead of fixed-size blocks?",
+      "options": [
+        "Inserting bytes near the start doesn't shift every block boundary",
+        "Blocks are all the same size",
+        "Hashing is faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Cut points follow content, so most blocks stay identical."
+        },
+        "wrong": {
+          "body": "Fixed blocks all change after an insertion; content-defined ones don't."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Two devices edit the same version of a file. What should the second upload become?",
+      "options": [
+        "A conflicted copy beside the new version",
+        "The new version, overwriting",
+        "Nothing; it's dropped"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Nobody's work is lost silently." },
+        "wrong": { "body": "Keep both versions and let a person merge them." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put the video pipeline in order.",
+      "items": [
+        "Upload completes and an event is published",
+        "Inspect and split into chunks",
+        "Transcode chunks for each rendition in parallel",
+        "Write segments and playlists",
+        "Mark the video ready"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Event, split, transcode, assemble, publish." },
+        "wrong": { "body": "Trigger, split, transcode in parallel, assemble, then mark ready." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A transcoding worker crashes and the chunk is retried. What keeps the retry safe?",
+      "options": [
+        "Writing to a fixed path per video, rendition and chunk",
+        "Writing to a new random path each time",
+        "Disabling retries"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Retries overwrite partial output instead of leaving orphans."
+        },
+        "wrong": { "body": "Deterministic paths make the job idempotent." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "With adaptive streaming, the player can switch to a lower quality when the network weakens.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It changes rendition at segment boundaries every few seconds."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Segments let the player switch quality as conditions change."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "match",
+      "prompt": "Match each scheme to how many lost pieces or copies it survives.",
+      "pairs": [
+        { "left": "3 replicas", "right": "2" },
+        { "left": "6 + 3", "right": "3" },
+        { "left": "10 + 4", "right": "4" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Erasure codes survive m losses at far less overhead."
+        },
+        "wrong": { "body": "Replicas survive copies − 1; k + m survives m." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A 6 + 3 file has 4 pieces in one zone. What happens if that zone fails?",
+      "options": [
+        "Only 5 pieces remain, fewer than 6, so the file is unreadable",
+        "The file is fine",
+        "It's slower to read"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "No failure domain may hold more than m pieces." },
+        "wrong": { "body": "Losing 4 pieces exceeds m = 3." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which keep erasure-coded data durable?",
+      "options": [
+        { "text": "Repairing the files closest to loss first", "correct": true },
+        { "text": "Scrubbing checksums in the background", "correct": true },
+        { "text": "Spreading pieces across zones", "correct": true },
+        { "text": "Only checking files when they're read", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cold files need scrubbing most." },
+        "wrong": {
+          "body": "Prioritised repair, scrubbing and spreading. Cold files need scrubbing too."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put an object store write in order.",
+      "items": [
+        "Check the request is allowed",
+        "Store pieces in several zones",
+        "Verify checksums",
+        "Commit metadata",
+        "Reply success"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Data first, metadata last." },
+        "wrong": { "body": "Store and verify bytes, then commit metadata, then reply." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "In a versioned bucket, deleting a key does what?",
+      "options": [
+        "Adds a delete marker; earlier versions remain and are billed",
+        "Removes every version at once",
+        "Nothing"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Expire noncurrent versions with a lifecycle rule." },
+        "wrong": { "body": "A delete marker hides the key; old versions stay until expired." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "Garbage collection waits a grace period because a write in progress can look like an orphan.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Its pieces exist before its metadata is committed."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "In-flight writes have pieces but no metadata yet."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "How does a crawler stay polite to small restaurant sites?",
+      "options": [
+        "One queue per site with a minimum gap between requests",
+        "Fetch every page at once to finish quickly",
+        "Use more fetchers"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Rate limiting, applied by the client to protect someone else's server."
+        },
+        "wrong": { "body": "Per-site queues and delays keep the load on each site small." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "match",
+      "prompt": "Match each crawler problem to its tool.",
+      "pairs": [
+        { "left": "Already-seen URLs", "right": "Bloom filter" },
+        { "left": "Same page, different URLs", "right": "Content hash" },
+        { "left": "Endless calendar pages", "right": "Page budget per site" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cheap checks keep the crawler from repeating work." },
+        "wrong": { "body": "Bloom filters for URLs, hashes for content, budgets for traps." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "Storage cost tripled while the database's media grew 8%. Where did the bytes hide?",
+      "options": [
+        "Incomplete uploads, old versions and orphaned objects",
+        "Thumbnails",
+        "Compressed videos"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "None of them are in the database, and the first two don't show in a normal listing."
+        },
+        "wrong": { "body": "Hidden bytes: abandoned uploads, noncurrent versions and orphans." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which fixes keep the storage bill in check?",
+      "options": [
+        { "text": "Abort incomplete uploads after 7 days", "correct": true },
+        { "text": "Expire noncurrent versions after 30 days", "correct": true },
+        { "text": "A weekly bucket vs database orphan check", "correct": true },
+        { "text": "Turning versioning off entirely", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Keep versioning's safety net, with a time limit." },
+        "wrong": { "body": "Lifecycle rules and an orphan check. Versioning stays, with expiry." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Files and media, covered",
+      "points": [
+        "Multipart uploads resume by part; abort the abandoned ones.",
+        "Content-addressed blocks deduplicate and sync only what changed.",
+        "Video pipelines transcode chunks in parallel for adaptive streaming.",
+        "Erasure codes, versions and cleanup rules set durability and cost."
+      ]
+    }
+  ]
+}

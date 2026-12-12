@@ -1,0 +1,283 @@
+{
+  "description": "Incident: a 100-box Christmas pre-order sells 143, even inside a snapshot-isolation transaction. Find the write skew, clean up fairly and make overselling impossible.",
+  "overview": [
+    "Friday, 18:00. A new feature goes live: Christmas pre-orders, where a much-loved restaurant offers a hundred festive boxes for collection on the 24th. It was built by the catering team, separately from the flash deals you fixed in the concurrency lesson. Forty seconds later the restaurant calls, alarmed. Its tablet shows 143 pre-orders. The team had been careful. The purchase runs inside a transaction at snapshot isolation, it counts the pre-orders already placed, and it only inserts a new one if the count is below a hundred.",
+    "In this incident you will work out why careful was not enough. Each purchase counted orders in its own snapshot, saw fewer than a hundred, and inserted a brand-new row. No two transactions ever wrote the same row, so snapshot isolation saw no conflict at all: this is the write skew from the transactions lesson, arriving through inserts instead of updates. A rule that spans many rows was protected by nothing.",
+    "As the on-call engineer you will stop the bleeding, then make a fair decision about the extra 43 orders, using time-ordered order IDs to keep the first hundred buyers. Then you will redesign the purchase so overselling is impossible rather than unlikely, with the same pattern the flash deal already uses: a single counter row claimed with an atomic conditional update, a `CHECK` constraint as the safety net, and a load test that proves sales stop at exactly one hundred. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Friday, 18:00:40. The restaurant calls before any alert fires.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "Christmas pre-order: 143 orders for 100 boxes",
+        "service": "preorders",
+        "time": "Fri 18:00",
+        "detail": "reported by the restaurant"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The purchase code. It runs in one transaction at snapshot (repeatable read) isolation.",
+      "visual": {
+        "template": "code",
+        "title": "preorder.sql",
+        "language": "sql",
+        "code": "BEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT count(*) FROM preorders\n  WHERE offer_id = 7;\n-- app: if count < 100 then\nINSERT INTO preorders (offer_id, ...)\n  VALUES (7, ...);\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Three of the purchases that happened in the same few milliseconds.",
+      "visual": {
+        "template": "log",
+        "title": "preorders service",
+        "lines": [
+          { "time": "18:00:03.201", "level": "info", "text": "T812 count = 99 → insert" },
+          { "time": "18:00:03.202", "level": "info", "text": "T813 count = 99 → insert" },
+          { "time": "18:00:03.204", "level": "info", "text": "T814 count = 99 → insert" },
+          { "time": "18:00:03.210", "level": "info", "text": "T812, T813, T814 committed" },
+          { "time": "18:00:03.300", "level": "error", "text": "preorders for offer 7: 102" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why didn't the transaction stop T813 and T814?",
+      "options": [
+        "Each counted its own snapshot and inserted a new row; no row was written twice, so nothing conflicted",
+        "The transaction was never committed",
+        "The count query was wrong"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "It's write skew. The rule spans many rows, and new inserts don't conflict with each other under snapshot isolation."
+        },
+        "wrong": {
+          "body": "Each saw 99 in its snapshot and wrote a different new row. Snapshot isolation only catches writes to the same row."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "A unique index on `preorders.id` would have stopped the overselling.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Every order had a different ID, so the index was happy. The broken rule was “at most 100 rows”."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "IDs were all unique. Nothing expressed the limit of 100 in a way the database could enforce."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Orders are still arriving. What do you do first?",
+      "options": [
+        "Turn the offer off with its feature flag",
+        "Fix the code and deploy",
+        "Ask the restaurant to cook faster"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Good call",
+          "body": "Stop the overselling in seconds. The code fix can follow calmly."
+        },
+        "wrong": {
+          "body": "Stop new sales first with the flag. Deploying a fix under pressure takes longer and risks more."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "The restaurant can only make 100 boxes. Order IDs are Snowflake-style. Which 43 orders should be cancelled and refunded?",
+      "options": [
+        "The 43 with the highest IDs, the latest placed",
+        "43 chosen at random",
+        "The 43 smallest orders"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Time-ordered IDs make “first come, first served” easy to apply. Add an apology voucher for the cancelled buyers."
+        },
+        "wrong": {
+          "body": "Be fair: keep the first 100 buyers. Time-ordered IDs tell you who they were."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "Which designs would have made overselling impossible?",
+      "options": [
+        { "text": "A counter row, claimed with `UPDATE ... WHERE left > 0`", "correct": true },
+        { "text": "Serializable isolation, retrying aborted purchases", "correct": true },
+        { "text": "Locking the offer row `FOR UPDATE` before counting", "correct": true },
+        { "text": "Counting from a read replica", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each one turns the 100-box rule into something the database enforces between transactions."
+        },
+        "wrong": {
+          "body": "A single counter row, serializable isolation, or a lock on the offer row all work. A replica makes counts staler."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "build",
+      "prompt": "Redesign the purchase.",
+      "slots": ["where the limit lives", "how a box is claimed", "safety net"],
+      "tray": [
+        { "text": "A boxes_left column on the offer" },
+        { "text": "UPDATE ... SET left = left - 1 WHERE left > 0" },
+        { "text": "CHECK (boxes_left >= 0)" },
+        { "text": "count(*) in the app" },
+        { "text": "A bigger connection pool" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "One row holds the limit, one atomic statement claims it, and a constraint catches any future bug."
+        },
+        "wrong": {
+          "body": "Put the limit in one row, claim it atomically, and add a CHECK constraint behind it."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "The new purchase: claim a box first, then create the order, in one short transaction. It's the flash deal's pattern.",
+      "visual": {
+        "template": "code",
+        "title": "preorder.sql (fixed)",
+        "language": "sql",
+        "code": "BEGIN;\nUPDATE offers\n  SET boxes_left = boxes_left - 1\n  WHERE id = 7 AND boxes_left > 0\n  RETURNING boxes_left;\n-- no row: sold out, ROLLBACK\nINSERT INTO preorders (...) ...;\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "If the order insert fails after the claim, the box is returned automatically.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The claim and the insert are in one transaction, so a failure rolls both back."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Atomicity: the decrement is undone with the failed insert."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "A load test with 5,000 simultaneous buyers. Accepted orders stop at exactly 100.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "accepted orders", "tint": "right", "values": [0, 38, 77, 100, 100, 100] },
+          { "label": "attempts (÷50)", "tint": "muted", "values": [0, 30, 62, 85, 96, 100] }
+        ],
+        "x_labels": ["0 s", "0.5 s", "1 s", "1.5 s", "2 s", "2.5 s"]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Do it tonight, or plan it for next week?",
+      "bins": [
+        { "icon": "siren", "label": "tonight" },
+        { "icon": "calendar", "label": "next week" }
+      ],
+      "items": [
+        { "text": "Turn off the offer", "bin": 0 },
+        { "text": "Cancel and refund the latest 43 orders", "bin": 0 },
+        { "text": "Counter row with atomic claim", "bin": 1 },
+        { "text": "CHECK constraint on boxes_left", "bin": 1 },
+        { "text": "Concurrency load test before every limited offer", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Stop and make it right for customers tonight; redesign and test carefully next week."
+        },
+        "wrong": {
+          "body": "Tonight: stop sales and clean up fairly. Next week: the new design, constraint and load test."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this incident?",
+      "options": [
+        {
+          "text": "Check-then-insert across rows can race even inside a transaction",
+          "correct": true
+        },
+        { "text": "Know which anomalies your isolation level allows", "correct": true },
+        { "text": "Put limits in a form the database enforces", "correct": true },
+        { "text": "Snapshot isolation is the same as serializable", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Transactions aren't magic. Know your level, and make the database enforce the rule."
+        },
+        "wrong": {
+          "body": "Snapshot isn't serializable: it allows write skew. Make limits enforceable by the database."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "43 extra orders, cancelled and refunded"] },
+          { "cells": ["Cause", "count-then-insert write skew"] },
+          { "cells": ["Why missed", "snapshot isolation assumed safe"] },
+          { "cells": ["Fixes", "counter row, atomic claim, CHECK, load test"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Each purchase counted its own snapshot and inserted a new row: write skew.",
+        "Snapshot isolation never saw a conflict, because no row was written twice.",
+        "The flag stopped sales; time-ordered IDs kept the first 100 buyers.",
+        "Reuse the flash deal's pattern: a counter row, an atomic claim and a CHECK constraint."
+      ]
+    }
+  ]
+}

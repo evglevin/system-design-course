@@ -1,0 +1,268 @@
+{
+  "description": "Checkpoint for the Running in production unit: metrics, logs, traces, SLOs and error budgets, alerting and safe deployments.",
+  "overview": [
+    "This checkpoint covers the Running in production unit in eighteen questions. It begins with seeing what the system is doing: choosing between metrics and logs, reading percentiles rather than averages, combining latency across servers correctly, keeping order IDs out of metric labels, and using a request or trace ID to follow one checkout across services. You will read a trace waterfall, spot calls that could run in parallel, and pick the sampling that keeps every slow request.",
+    "The middle section is about deciding what good looks like. You will choose SLIs that reflect what customers feel, calculate an error budget from a target and a volume of requests, decide what the budget policy says when the budget is gone, and explain why internal SLOs are stricter than the SLAs promised to partners. Then you will turn budgets into alerts, working out burn rates, choosing between a page and a ticket, and deciding what a page must contain.",
+    "The final questions are about change. You will match deployment strategies to their trade-offs, judge a canary against its baseline, launch a feature with a flag, order the steps of a schema change that keeps old and new code working, and recognise which changes cannot simply be rolled back. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "sort",
+      "prompt": "Metric or log?",
+      "bins": [
+        { "icon": "metrics", "label": "metric" },
+        { "icon": "log", "label": "log" }
+      ],
+      "items": [
+        { "text": "Checkout requests per second", "bin": 0 },
+        { "text": "p99 latency of search", "bin": 0 },
+        { "text": "Why payment for order 981 was declined", "bin": 1 },
+        { "text": "The stack trace of a crash", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Numbers over time are metrics; one event's details are logs." },
+        "wrong": { "body": "Rates and latencies are metrics. Reasons and stack traces are logs." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Search's average latency is 90 ms, but customers complain it's slow. Which number should you look at?",
+      "options": ["p99 latency", "The average over a longer window", "The median"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Averages hide the slow tail that customers notice." },
+        "wrong": { "body": "Look at high percentiles such as p99: averages and medians hide the slowest requests." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Adding `order_id` as a label on the error-rate metric makes debugging easier at no real cost.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Each order becomes its own series: the cardinality explosion. Put IDs in logs." },
+        "wrong": { "title": "It's false", "body": "Millions of label values mean millions of series. IDs belong in logs and traces." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "A trace shows checkout calling menus (40 ms), promos (60 ms) and recommendations (300 ms) one after another. They don't depend on each other. What's the fastest the three could take?",
+      "options": ["About 300 ms", "400 ms", "40 ms"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "In parallel you wait only for the slowest call." },
+        "wrong": { "body": "Run them in parallel: the total is the slowest one, 300 ms." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A dispatch trace breaks into two at the order-events queue. What's missing?",
+      "options": [
+        "Trace context in the message headers",
+        "A faster queue",
+        "More sampling"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Producers must add the context to the message, and consumers must read it." },
+        "wrong": { "body": "Queues don't carry HTTP headers. Put the trace context in the message headers." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "Head sampling at 1% keeps every trace of a failing request.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Head sampling decides before the outcome. Tail sampling can keep all failures." },
+        "wrong": { "title": "It's false", "body": "Head sampling is random and made up front, so it keeps 1% of failures too." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "sort",
+      "prompt": "Good SLI or not?",
+      "bins": [
+        { "icon": "user", "label": "good SLI" },
+        { "icon": "x", "label": "not an SLI" }
+      ],
+      "items": [
+        { "text": "% of checkouts confirmed within 2 s", "bin": 0 },
+        { "text": "% of tracking updates shown within 10 s", "bin": 0 },
+        { "text": "Database CPU", "bin": 1 },
+        { "text": "Number of pods", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "SLIs measure outcomes customers notice." },
+        "wrong": { "body": "Measure what customers feel, not resource usage." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Search serves 50 million requests in 28 days with a 99.9% SLO. What's the error budget?",
+      "options": ["50,000 requests", "5,000 requests", "500,000 requests"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.1% of 50,000,000 = 50,000." },
+        "wrong": { "body": "Budget = 0.1% × 50,000,000 = 50,000 bad requests." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "The budget is used up and the policy says to freeze features. What's the point of agreeing that in advance?",
+      "options": [
+        "The decision is made calmly, not argued about during an outage",
+        "It lets teams ignore the SLO",
+        "It makes the SLO easier to meet"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Everyone already agreed what happens, so reliability work starts without a fight." },
+        "wrong": { "body": "A pre-agreed policy removes the argument at the worst moment." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "Dashbite's internal SLO should be stricter than its SLA with partners.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The SLO is the early warning; the SLA is the costly promise." },
+        "wrong": { "title": "It's true", "body": "Missing the internal target should leave time before the contract breaks." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "With a 99.9% SLO, 0.5% of requests failed in the last hour. What's the burn rate?",
+      "options": ["5", "0.5", "50"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.5 ÷ 0.1 = 5." },
+        "wrong": { "body": "Burn rate = error rate ÷ budget rate = 0.5 ÷ 0.1 = 5." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Page or ticket?",
+      "bins": [
+        { "icon": "siren", "label": "page" },
+        { "icon": "calendar", "label": "ticket" }
+      ],
+      "items": [
+        { "text": "Checkout burn rate 14 over 1 h and 5 min", "bin": 0 },
+        { "text": "Order updates failing for all customers", "bin": 0 },
+        { "text": "Burn rate 1.5 for a day", "bin": 1 },
+        { "text": "Disk full in a week", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Page for fast, customer-facing harm; ticket the rest." },
+        "wrong": { "body": "Fast burns and widespread failures page. Slow burns and distant risks are tickets." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "What should a page contain?",
+      "options": [
+        { "text": "The customer impact in one line", "correct": true },
+        { "text": "A dashboard link", "correct": true },
+        { "text": "A runbook link", "correct": true },
+        { "text": "Every metric for every server", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Impact, graph, first steps." },
+        "wrong": { "body": "Impact, dashboard and runbook. More is noise at 3 a.m." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each deployment strategy to its trade-off.",
+      "pairs": [
+        { "left": "Rolling", "right": "Cheap, but versions mix" },
+        { "left": "Blue-green", "right": "Instant switch back, double capacity" },
+        { "left": "Canary", "right": "Tested on real traffic, needs metrics" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each strategy buys safety a different way." },
+        "wrong": { "body": "Rolling mixes versions; blue-green costs capacity; canaries need comparisons." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "A canary's errors match last week's numbers but are double the baseline running right now. What do you do?",
+      "options": ["Roll it back", "Continue: it matches last week", "Restart the baseline"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only the same-time baseline sees the same conditions. Double means worse." },
+        "wrong": { "body": "Compare with the baseline running now. Twice its error rate means roll back." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "Rename a column without breaking a rolling deploy.",
+      "items": [
+        "Add the new column",
+        "Write to both columns",
+        "Backfill old rows",
+        "Read from the new column",
+        "Drop the old column"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Expand and contract keeps old and new code working throughout." },
+        "wrong": { "body": "Add, dual-write, backfill, switch reads, then drop." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "multi",
+      "prompt": "Which changes can't simply be rolled back?",
+      "options": [
+        { "text": "Dropping a column that held data", "correct": true },
+        { "text": "Sending an email to every customer", "correct": true },
+        { "text": "Writing events in a new format", "correct": true },
+        { "text": "Turning on a feature flag", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Plan these before rollout; flags turn off instantly." },
+        "wrong": { "body": "Data loss, sent messages and new data formats outlive the code. Flags reverse instantly." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "Every server returns 200, yet orders are down 12% for old app versions. Which SLI would have caught it?",
+      "options": [
+        "Checkouts that become confirmed orders, by app version",
+        "5xx rate across all servers",
+        "Average checkout latency"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Measure the customer's outcome and slice it, so a small group's failure stands out." },
+        "wrong": { "body": "Server-side status and latency missed it. Measure confirmed orders per app version." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Running in production, covered",
+      "points": [
+        "Metrics spot problems, traces locate them, logs explain them.",
+        "SLIs follow the customer; SLOs and budgets decide how much risk to take.",
+        "Page only on fast, customer-facing burn, with a runbook attached.",
+        "Ship small changes with canaries, flags and reversible migrations."
+      ]
+    }
+  ]
+}

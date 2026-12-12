@@ -1,0 +1,256 @@
+{
+  "description": "Run a hot decision loop in memory on one thread: a sequencer feeds an input log, the engine replays it after a crash, and a standby follows the same log.",
+  "overview": [
+    "Every few seconds Dashbite's dispatch matches waiting orders with nearby couriers. In the coordination unit it gained a single leader, elected through etcd. But each match still reads courier positions and open orders from a database, takes row locks and writes the result back, and on a Friday night the locks, round trips and retries add up to matches arriving seconds late.",
+    "This lesson builds dispatch the way exchanges build order books. All inputs, such as new orders, courier pings and cancellations, go through a sequencer, which gives each one a number and appends it to an input log. A single thread then applies them one at a time to state held entirely in memory. With one thread there are no locks and no races, and with everything in memory each input takes microseconds. Results go out as events, which the rest of the system consumes as it did in the CQRS lesson.",
+    "The trick that makes this safe is determinism. If the engine produces the same outputs from the same inputs in the same order, a crash loses nothing: start a new engine and replay the input log, perhaps from a snapshot. Better still, a hot standby can apply the same log at the same time and take over within moments. You will learn the rules that keep an engine deterministic, such as never reading the clock or a random number generator directly, and where this design is worth its complexity."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dispatch on a Friday night: most of each match's time goes on locks and database round trips.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms per match",
+        "values": [
+          { "label": "matching logic", "value": 2, "tint": "right" },
+          { "label": "database reads", "value": 45 },
+          { "label": "lock waits", "value": 120, "tint": "wrong" },
+          { "label": "writes", "value": 30 }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The new design: a sequencer numbers every input into a log. One thread applies them to state in memory.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.8,
+        "nodes": [
+          { "id": "i", "icon": "inbox", "label": "orders, pings", "x": 0.05, "y": 0.5 },
+          { "id": "s", "icon": "list-ordered", "label": "sequencer", "x": 0.3, "y": 0.5 },
+          { "id": "l", "icon": "log", "label": "input log", "x": 0.52, "y": 0.1 },
+          { "id": "e", "icon": "cpu", "label": "engine", "caption": "one thread, in memory", "x": 0.7, "y": 0.5, "tint": "accent" },
+          { "id": "o", "icon": "event", "label": "assignments", "x": 0.95, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "i", "to": "s" },
+          { "from": "s", "to": "l" },
+          { "from": "s", "to": "e" },
+          { "from": "e", "to": "o" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why does one thread make the engine faster, not slower?",
+      "options": [
+        "No locks or contention, and each input takes microseconds in memory",
+        "Threads are always slow",
+        "It uses less memory"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The work per input is tiny. The cost was coordination, and one thread needs none." },
+        "wrong": { "body": "Locks and round trips were the cost. A single thread in memory removes both." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "The input log is written before the engine acts on an input.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Like a write-ahead log: if it isn't in the log, it didn't happen." },
+        "wrong": { "title": "It's true", "body": "Log first, so a crash can replay everything the engine acted on." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Determinism: the same inputs, in the same order, always produce the same state and outputs.",
+      "visual": {
+        "template": "steps",
+        "title": "recovery after a crash",
+        "in": { "icon": "server-crash", "label": "engine crashed" },
+        "out": { "icon": "cpu", "label": "same state" },
+        "steps": ["Load the latest snapshot", "Replay the log after it", "Suppress outputs already sent", "Resume live"]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "multi",
+      "prompt": "Which would make the engine non-deterministic?",
+      "options": [
+        { "text": "Reading the system clock inside the logic", "correct": true },
+        { "text": "Calling random() to break ties", "correct": true },
+        { "text": "Looping over an unordered hash map", "correct": true },
+        { "text": "Reading a timestamp the sequencer wrote into the input", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything outside the log can differ on replay. Put time into the inputs instead." },
+        "wrong": { "body": "Clocks, randomness and unordered iteration change on replay. Timestamps in the input don't." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Dispatch must stop waiting for a courier after 30 seconds. How, without reading the clock?",
+      "options": [
+        "The sequencer adds timer ticks to the log, and the engine reacts to them",
+        "The engine calls now() every loop",
+        "Each courier's phone decides"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Time becomes an input. A replay sees the same ticks in the same places." },
+        "wrong": { "body": "Make time an input: ticks in the log replay exactly as they first happened." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A hot standby reads the same log and applies it in lockstep, so it has the same state as the primary.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "l", "icon": "log", "label": "input log", "x": 0.1, "y": 0.5 },
+          { "id": "p", "icon": "cpu", "label": "primary", "caption": "sends outputs", "x": 0.6, "y": 0.15, "tint": "accent" },
+          { "id": "s", "icon": "cpu", "label": "standby", "caption": "outputs muted", "x": 0.6, "y": 0.85, "muted": true },
+          { "id": "o", "icon": "event", "label": "assignments", "x": 0.92, "y": 0.15 }
+        ],
+        "edges": [
+          { "from": "l", "to": "p" },
+          { "from": "l", "to": "s" },
+          { "from": "p", "to": "o" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "The primary dies. How do you stop both engines sending assignments during the switch?",
+      "options": [
+        "Elect the active engine with a lease, and fence outputs with its term",
+        "Let both send; couriers will sort it out",
+        "Turn the standby on by hand"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Leader election and fencing tokens from the coordination unit, applied again." },
+        "wrong": { "body": "Same problem as any leader: elect one and fence the old one's outputs." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "After failover the standby must rebuild its state from the start of the log.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It has applied the same inputs all along, so it takes over within moments." },
+        "wrong": { "title": "It's false", "body": "That's the point of a hot standby: its state is already current." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Rules for keeping the loop fast: no blocking calls inside it.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Inside the loop",
+            "tint": "right",
+            "items": [
+              { "icon": "memory", "label": "in-memory state" },
+              { "icon": "cpu", "label": "pure logic" }
+            ]
+          },
+          {
+            "label": "Outside the loop",
+            "tint": "muted",
+            "items": [
+              { "icon": "database", "label": "database writes" },
+              { "icon": "network", "label": "calls to services" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "The engine needs a restaurant's preparation time, which lives in a database. What's the right approach?",
+      "options": [
+        "Feed changes in as inputs through the log, and keep the values in memory",
+        "Query the database inside the loop",
+        "Hard-code the values"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Everything the engine knows arrives through the log, so replays see it too." },
+        "wrong": { "body": "A database call blocks the thread and breaks replays. Send changes in through the log." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Dashbite grows to 40 cities, too many for one thread. How does it scale?",
+      "options": [
+        "Run one engine per city, each with its own log",
+        "Add threads to the single engine",
+        "Move the state back to the database"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Partition by something matches never cross, like a key in a partitioned log." },
+        "wrong": { "body": "Split the work so each engine stays single-threaded: one per city." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Worth a deterministic engine, or not?",
+      "bins": [
+        { "icon": "cpu", "label": "engine" },
+        { "icon": "database", "label": "ordinary service" }
+      ],
+      "items": [
+        { "text": "Matching couriers to orders", "bin": 0 },
+        { "text": "A trading order book", "bin": 0 },
+        { "text": "Sending receipts by email", "bin": 1 },
+        { "text": "Restaurant menu editing", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Use it for hot, contended decisions that need low latency. Most services don't." },
+        "wrong": { "body": "Engines suit busy, contended decisions. Emails and menus are fine as they are." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Financial exchanges made this design famous.",
+      "visual": {
+        "template": "fact",
+        "company": "LMAX",
+        "icon": "cpu",
+        "text": "LMAX built its retail exchange around a single-threaded business logic processor that kept all state in memory and processed about six million orders per second, recovering by replaying its input event log. Martin Fowler described it in 2011."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A sequencer numbers inputs into a log; one thread applies them in memory.",
+        "Deterministic logic replays to the same state after a crash.",
+        "Time and outside data arrive as inputs, never read directly.",
+        "A hot standby follows the log; election and fencing pick who acts."
+      ]
+    }
+  ]
+}

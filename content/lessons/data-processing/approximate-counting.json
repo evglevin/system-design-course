@@ -1,0 +1,219 @@
+{
+  "description": "Answer huge counting questions in tiny memory: HyperLogLog for distinct users, count-min sketches for frequencies, top-k heavy hitters, and their error bounds.",
+  "overview": [
+    "Dashbite's product team wants three live numbers: how many different people opened the app today, how often each dish was searched, and the ten most searched dishes in each city right now. Counted exactly, the first needs a set of every user ID seen, the second a counter for every search term ever typed, and the third both. With millions of users and endless typos, the stream jobs from this unit would need far more memory than they have.",
+    "This lesson trades a little accuracy for a huge saving, an idea you first met with Bloom filters in the storage engines lesson. HyperLogLog estimates how many distinct items it has seen using a few kilobytes, whatever the true number, with an error of around one percent. A count-min sketch estimates how often each item appeared using a small grid of counters, and it can overestimate but never underestimate. Combined with a small heap, a sketch finds the heavy hitters, the most frequent items, without storing every item.",
+    "You will see how each structure works in outline, what its error means in practice, and how it merges across machines, which is what makes it so useful in partitioned stream jobs: each task keeps its own sketch, and the sketches combine into one answer. Finally, you will decide where an approximate answer is fine, such as a trending dishes panel, and where only an exact count will do, such as anything that appears on a bill."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Exact answers to three simple questions need a lot of memory.",
+      "visual": {
+        "template": "table",
+        "columns": ["Question", "Exact method", "Memory"],
+        "rows": [
+          { "cells": ["Distinct users today", "set of user IDs", "~600 MB"] },
+          { "cells": ["Searches per dish", "counter per term", "grows forever"] },
+          { "cells": ["Top 10 dishes per city", "both, per city", "too much"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "HyperLogLog estimates distinct items. It hashes each one and remembers the longest run of leading zeros it has seen.",
+      "visual": {
+        "template": "code",
+        "title": "intuition",
+        "language": "text",
+        "code": "hash(user) = 1011...  0 leading zeros\nhash(user) = 0001...  3 leading zeros\nrare long runs → many distinct items\nmany buckets, averaged → ~1% error"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Seeing the same user twice changes a HyperLogLog's estimate.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Same user, same hash, same bucket update. Duplicates are ignored for free." },
+        "wrong": { "title": "It's false", "body": "A repeated item hashes the same way, so nothing changes." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Each of 8 stream tasks keeps a HyperLogLog of users. How do you get today's total?",
+      "options": [
+        "Merge the 8 sketches by taking the maximum per bucket",
+        "Add the 8 estimates",
+        "Use only the largest one"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Merging handles users seen by several tasks. Adding would count them twice." },
+        "wrong": { "body": "A user can appear on several tasks. Merge sketches; don't add estimates." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A count-min sketch estimates frequencies: a few rows of counters, each with its own hash function.",
+      "visual": {
+        "template": "table",
+        "columns": ["Row", "“ramen” lands in", "Counter"],
+        "rows": [
+          { "cells": ["hash 1", "column 7", "1,204"] },
+          { "cells": ["hash 2", "column 2", "1,198"] },
+          { "cells": ["hash 3", "column 11", "1,251"] }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What's the estimate for “ramen”, and why?",
+      "options": [
+        "1,198, the minimum, since other items can only add to a counter",
+        "1,251, the maximum",
+        "The average, 1,218"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Collisions only add. The smallest counter has the least extra." },
+        "wrong": { "body": "Other items sharing a counter can only inflate it, so take the minimum." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "A count-min sketch can report fewer searches than really happened.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It only overestimates, just as a Bloom filter only gives false positives." },
+        "wrong": { "title": "It's false", "body": "Every real search increments its counters, so the estimate is never too low." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Top-k heavy hitters: count every item in the sketch, but keep only the current top items in a small heap.",
+      "visual": {
+        "template": "steps",
+        "title": "trending dishes per city",
+        "in": { "icon": "search", "label": "search events" },
+        "out": { "icon": "trophy", "label": "top 10" },
+        "steps": ["Add the dish to the sketch", "Read its estimate", "If above the heap's smallest, swap it in"]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why does trending work in small memory?",
+      "options": [
+        "The sketch is fixed size, and the heap holds only k items",
+        "It stores every dish name",
+        "It samples one search in a thousand"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Memory depends on the accuracy chosen and k, not on how many dishes exist." },
+        "wrong": { "body": "Fixed-size sketch plus a k-item heap: memory doesn't grow with the data." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "“Trending right now” should forget last week. How?",
+      "options": [
+        "Keep a sketch per window and combine only recent ones",
+        "Never reset the sketch",
+        "Delete random counters"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Windows from the last lesson: drop old windows' sketches, merge the rest." },
+        "wrong": { "body": "Use a sketch per time window, and merge the recent ones." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "match",
+      "prompt": "Which structure answers each question?",
+      "pairs": [
+        { "left": "Distinct users today", "right": "HyperLogLog" },
+        { "left": "Searches for “ramen”", "right": "Count-min sketch" },
+        { "left": "Have we seen this URL?", "right": "Bloom filter" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "How many distinct, how many times, and is it in the set." },
+        "wrong": { "body": "HyperLogLog counts distinct, count-min counts each item, Bloom filters test membership." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The savings are dramatic.",
+      "visual": {
+        "template": "bars",
+        "unit": "MB for distinct users",
+        "values": [
+          { "label": "exact set", "value": 600, "tint": "wrong" },
+          { "label": "HyperLogLog", "value": 0.012, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "Approximate, or exact?",
+      "bins": [
+        { "icon": "gauge", "label": "approximate" },
+        { "icon": "calculator", "label": "exact" }
+      ],
+      "items": [
+        { "text": "Daily active users chart", "bin": 0 },
+        { "text": "Trending dishes panel", "bin": 0 },
+        { "text": "Sponsored clicks billed to restaurants", "bin": 1 },
+        { "text": "Orders per restaurant for payouts", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "1% off on a chart is fine. 1% off on a bill isn't." },
+        "wrong": { "body": "Approximate for dashboards and trends; exact for anything involving money." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "You can tune a sketch's accuracy by giving it more memory.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "More buckets or counters means smaller errors. You choose the trade-off." },
+        "wrong": { "title": "It's true", "body": "Error shrinks as size grows, so you pick the accuracy you need." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "You've probably used one without knowing.",
+      "visual": {
+        "template": "fact",
+        "company": "Redis",
+        "icon": "memory",
+        "text": "Redis has a built-in HyperLogLog type. The PFADD and PFCOUNT commands estimate distinct items using at most 12 KB per key, with a standard error of 0.81%, and PFMERGE combines several of them."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "HyperLogLog estimates distinct counts in kilobytes, ignoring repeats.",
+        "Count-min sketches estimate frequencies and only overestimate.",
+        "A sketch plus a small heap finds the top k; windows keep it recent.",
+        "Sketches merge across tasks; use exact counts for money."
+      ]
+    }
+  ]
+}

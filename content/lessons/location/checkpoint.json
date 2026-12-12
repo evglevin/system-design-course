@@ -1,0 +1,273 @@
+{
+  "description": "Checkpoint for the Location unit: geohashes, quadtrees and cell systems, live courier locations, routing and ETAs, and the cell boundary incident.",
+  "overview": [
+    "This checkpoint covers the Location unit in nineteen questions. It starts with finding nearby places: why separate latitude and longitude indexes fall short, what a geohash prefix means, which length to search with, and why the eight neighbouring cells always belong in the search.",
+    "Next come cells that adapt to the map. You will decide what a quadtree does with a busy square, cover a search circle with cells of mixed sizes, and use cell IDs as shard keys and cache keys, watching out for hot cells. Then you will track moving couriers: keeping the latest positions in memory, history in a time-series store, and pushing updates only to the customers who are watching.",
+    "The final questions are about travel time. You will find the fastest path through a small road graph, explain what A* and precomputed shortcuts add, decide where live edge times come from, and say what an ETA model needs beyond the route. Last, you will revisit the restaurants that vanished across the street. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "Why don't separate indexes on latitude and longitude make nearby search fast?",
+      "options": [
+        "Each matches a long strip across the country, and most rows are thrown away",
+        "Indexes can't store decimals",
+        "Latitude can't be sorted"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Location is two-dimensional; one sorted index narrows only one direction." },
+        "wrong": { "body": "Each index returns a strip. The database still reads far too much." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "true_false",
+      "statement": "All places whose geohashes start with the same 5 characters lie in the same cell.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "A prefix names a cell, so a prefix search finds everything in it." },
+        "wrong": { "title": "It's true", "body": "Each character narrows the cell, so a shared prefix means a shared cell." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Two places a few metres apart always share a long geohash prefix.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Either side of a boundary they can differ early. Search the neighbours." },
+        "wrong": { "title": "It's false", "body": "A boundary can split very close places into different cells." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "Put a geohash nearby search in order.",
+      "items": [
+        "Compute the customer's geohash",
+        "Find its 8 neighbours",
+        "Prefix-scan all 9 cells",
+        "Filter by exact distance"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Cells narrow cheaply; exact distance makes it correct." },
+        "wrong": { "body": "Cell, neighbours, scans, then exact distance." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "What does a quadtree do when a square holds too many places?",
+      "options": ["Splits it into four smaller squares", "Deletes the extra places", "Merges it with a neighbour"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "So busy areas get small squares and quiet areas stay large." },
+        "wrong": { "body": "It splits the square into four, so cell size follows density." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "match",
+      "prompt": "Match each structure to its strength.",
+      "pairs": [
+        { "left": "Geohash", "right": "Strings in any ordinary index" },
+        { "left": "Quadtree", "right": "Adapts to density" },
+        { "left": "H3", "right": "Hexagons with equal-distance neighbours" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "All three make 2D nearness indexable." },
+        "wrong": { "body": "Geohash is simple, quadtrees adapt, H3 uses hexagons." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "How should the nearby-restaurants result be cached?",
+      "options": [
+        "Per cell, so everyone in a cell shares the entry",
+        "Per exact customer coordinates",
+        "Not at all"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Exact coordinates never repeat. Cells give a high hit rate." },
+        "wrong": { "body": "Round to a cell for the key, or nothing will ever hit." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Restaurants are sharded by coarse cell. What problem should you expect?",
+      "options": ["Hot shards for busy city centres", "Lost writes", "Slower range scans"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Split busy areas into finer cells and spread them out." },
+        "wrong": { "body": "Grouping by place concentrates busy areas on a few shards." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "sort",
+      "prompt": "Where does each piece of courier data live?",
+      "bins": [
+        { "icon": "memory", "label": "in memory" },
+        { "icon": "chart-line", "label": "time-series" }
+      ],
+      "items": [
+        { "text": "Where courier 812 is now", "bin": 0 },
+        { "text": "Free couriers near a restaurant", "bin": 0 },
+        { "text": "Last week's routes", "bin": 1 },
+        { "text": "Average speeds by hour", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Now in memory; history in time-series." },
+        "wrong": { "body": "Current positions in memory, history in the time-series store." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How should a customer receive their courier's position?",
+      "options": [
+        "Subscribe to that courier's channel over a live connection",
+        "Receive every courier's position and filter",
+        "Refresh the page every second"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only watchers of a courier get its updates." },
+        "wrong": { "body": "A channel per courier keeps traffic to the people who care." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "Losing the in-memory store of latest positions is a serious data loss.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Couriers ping again within seconds, and history is in the log." },
+        "wrong": { "title": "It's false", "body": "Latest positions refill within seconds. History is stored elsewhere." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which keep live tracking efficient?",
+      "options": [
+        { "text": "Ping less often when the courier is idle", "correct": true },
+        { "text": "Drop readings that imply impossible speeds", "correct": true },
+        { "text": "Push only to watchers", "correct": true },
+        { "text": "Write each ping to the orders database", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Save battery, filter noise, and send only what's needed." },
+        "wrong": { "body": "Adaptive pings, filtering and targeted push. Not the orders database." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Restaurant to A is 2 min, A to customer 4 min. Restaurant to B is 1 min, B to customer 6 min. Fastest?",
+      "options": ["Via A: 6 minutes", "Via B: 7 minutes", "Via B: 1 minute"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "2 + 4 = 6 beats 1 + 6 = 7." },
+        "wrong": { "body": "Add whole paths: via A is 6, via B is 7." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "What does A* add to Dijkstra?",
+      "options": [
+        "A guess of the remaining time that steers the search towards the goal",
+        "Random exploration",
+        "Precomputed shortcuts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "It explores far fewer junctions and still finds the fastest route." },
+        "wrong": { "body": "A* uses an estimate of remaining time to head towards the destination." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "Precomputed shortcuts make route queries fast, but need updating when travel times change.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Like any precomputation, it must be refreshed when the inputs change." },
+        "wrong": { "title": "It's true", "body": "Shortcuts encode travel times, so traffic changes mean recomputing." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Where do live road travel times come from?",
+      "options": ["Recent courier pings matched to roads", "Speed limits", "Customer ratings"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Location history becomes speeds per road segment." },
+        "wrong": { "body": "Couriers' recent speeds on each road give live times." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "multi",
+      "prompt": "What does a delivery ETA need besides the drive time?",
+      "options": [
+        { "text": "Kitchen preparation time", "correct": true },
+        { "text": "Courier's trip to the restaurant", "correct": true },
+        { "text": "Parking and finding the door", "correct": true },
+        { "text": "The restaurant's rating", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A model trained on past deliveries learns these parts." },
+        "wrong": { "body": "Prep, getting to the restaurant and the last few metres all add time." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "Search was changed to query only the customer's cell. What happened?",
+      "options": [
+        "Restaurants just over a cell boundary disappeared for nearby customers",
+        "Search became slower",
+        "Results became stale"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Restaurants across the street vanished, while distant ones in the same cell showed." },
+        "wrong": { "body": "Without neighbours, anything over the boundary is missed." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which would have caught that bug early?",
+      "options": [
+        { "text": "Tests with places either side of a boundary", "correct": true },
+        { "text": "Comparing with a brute-force distance check", "correct": true },
+        { "text": "Alerts on per-restaurant impression drops", "correct": true },
+        { "text": "Watching average search latency", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Latency even improved. You need checks on correctness." },
+        "wrong": { "body": "Boundary tests, a reference check and impression alerts. Latency looked great." }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Location, covered",
+      "points": [
+        "Geohashes and cells make nearness indexable; always search neighbours.",
+        "Quadtrees and S2 or H3 adapt to density and work as shard and cache keys.",
+        "Live positions live in memory, history in time-series, updates go to watchers.",
+        "Routes come from road graphs with shortcuts; ETAs add a learned model."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,380 @@
+{
+  "description": "Checkpoint for the Coordination unit: consensus, coordination services, locks and leases, failure detection, clocks and two-phase commit.",
+  "overview": [
+    "This checkpoint covers the Coordination unit in nineteen questions. It starts with agreement: why majorities stop two leaders being elected, how many failures a cluster of a given size survives, what a higher term means to a leader that was cut off, and which side of a network split can still make progress. Then it moves to coordination services, asking what leases, compare-and-swap and watches are for, and what belongs in etcd and what does not.",
+    "The middle section is about acting alone safely. You will decide when a simple lock is enough and when two holders would cause real harm, explain why a paused holder can act after its lease has expired, and put fencing tokens in order. Then you will tune a failure detector, estimate how fast gossip spreads, and use indirect probes before blaming a node.",
+    "The final questions are about time and agreement across systems. You will choose wall or monotonic clocks, say what a Lamport clock does and doesn't promise, and decide what an ID generator should do when the clock goes back. Last, you will follow two-phase commit through a crash and choose between it and a saga. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "Why can't a 5-node cluster elect two leaders in the same term?",
+      "options": [
+        "Each needs 3 votes, any two groups of 3 share a node, and a node votes once per term",
+        "Nodes are numbered, so the lowest wins",
+        "The network never splits"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Majorities overlap, and the shared node only gives one vote."
+        },
+        "wrong": {
+          "body": "Two majorities of 5 must share a node, and that node votes once per term."
+        }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "match",
+      "prompt": "How many node failures can each cluster survive?",
+      "pairs": [
+        { "left": "3 nodes", "right": "1" },
+        { "left": "5 nodes", "right": "2" },
+        { "left": "7 nodes", "right": "3" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "2f + 1 nodes survive f failures." },
+        "wrong": { "body": "A majority must remain: 3 survive 1, 5 survive 2, 7 survive 3." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Adding a fourth node to a 3-node cluster lets it survive two failures.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "4 nodes need 3 for a majority, so they still survive only one failure."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "A majority of 4 is 3. Even sizes add cost without adding tolerance."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "A partition splits 5 nodes into 2 and 3. The old leader is with the 2. What happens to writes?",
+      "options": [
+        "The 3 elect a new leader and accept writes; the old leader can't commit",
+        "Both sides accept writes",
+        "Neither side accepts writes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Only the majority side can commit. The old leader steps down when it sees the higher term."
+        },
+        "wrong": {
+          "body": "Commits need a majority. The side with 3 continues; the side with 2 can't commit."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "match",
+      "prompt": "Match each coordination service feature to its use.",
+      "pairs": [
+        { "left": "Lease on a key", "right": "Remove a crashed leader" },
+        { "left": "Compare-and-swap", "right": "Only one claim wins" },
+        { "left": "Watch", "right": "Push config changes" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Leases expire, compare-and-swap picks a winner, watches notify."
+        },
+        "wrong": {
+          "body": "Leases clean up after crashes, compare-and-swap decides races, watches push changes."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "sort",
+      "prompt": "Coordination service, or an ordinary database?",
+      "bins": [
+        { "icon": "handshake", "label": "coordination service" },
+        { "icon": "database", "label": "database" }
+      ],
+      "items": [
+        { "text": "Which node leads dispatch", "bin": 0 },
+        { "text": "Rate-limit settings", "bin": 0 },
+        { "text": "Every order's status", "bin": 1 },
+        { "text": "Courier location updates", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Small, rarely changing coordination data goes in etcd. High-volume business data doesn't."
+        },
+        "wrong": {
+          "body": "Leaders and config belong in the coordination service; orders and locations don't."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "How should gateways read rate limits stored in etcd?",
+      "options": [
+        "Cache them and watch the key for changes",
+        "Read etcd on every request",
+        "Copy them into the code"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "This keeps etcd off the request path, and changes still arrive within moments."
+        },
+        "wrong": {
+          "body": "Cache and watch. Reading etcd per request overloads it and ties every request to it."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "If two workers ever held this lock at once, would they just waste work or cause harm?",
+      "bins": [
+        { "icon": "clock", "label": "waste work" },
+        { "icon": "siren", "label": "real harm" }
+      ],
+      "items": [
+        { "text": "Rebuilding the search index", "bin": 0 },
+        { "text": "Generating the nightly report file", "bin": 0 },
+        { "text": "Paying out restaurants", "bin": 1 },
+        { "text": "Assigning a courier", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Efficiency locks can be simple. Correctness locks need fencing."
+        },
+        "wrong": {
+          "body": "Duplicate rebuilds just waste work. Duplicate payouts and assignments do harm."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "A worker that checks its lease just before writing can't write after the lease has expired.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It can pause between the check and the write, for example in garbage collection."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "A pause after the check lets the lease expire before the write lands."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "order",
+      "prompt": "Put fencing in order.",
+      "items": [
+        "Worker A gets the lease with token 33",
+        "A pauses and its lease expires",
+        "Worker B gets the lease with token 34 and writes",
+        "A wakes and writes with token 33",
+        "The store rejects 33 because it has seen 34"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Tokens only go up, so the store can reject a stale holder."
+        },
+        "wrong": { "body": "The store remembers the highest token and rejects anything lower." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A 1-second timeout keeps marking healthy nodes dead during 2-second GC pauses. What helps most?",
+      "options": [
+        "A timeout longer than the pauses, or an adaptive detector that learns them",
+        "A 100 ms timeout",
+        "Restarting nodes that are marked dead"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Base the timeout on the delays you actually see, so a 2-second pause no longer looks like a death."
+        },
+        "wrong": {
+          "body": "Shorter timeouts make false alarms worse, and restarting healthy nodes adds churn. Tolerate the pauses you actually see."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "With gossip, roughly how does the time to reach every node grow with cluster size?",
+      "options": [
+        "With the logarithm: 1,000 nodes take only a few more rounds than 100",
+        "Linearly with the number of nodes",
+        "It doesn't spread to everyone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Informed nodes roughly double each round, so rounds grow like log n."
+        },
+        "wrong": { "body": "News roughly doubles each round, so it takes about log n rounds." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "match",
+      "prompt": "Which clock for each job?",
+      "pairs": [
+        { "left": "Lease timeout", "right": "Monotonic" },
+        { "left": "Receipt timestamp", "right": "Wall clock" },
+        { "left": "Cause before effect", "right": "Logical clock" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Durations need monotonic time, people need wall time, ordering needs logical time."
+        },
+        "wrong": {
+          "body": "Monotonic for durations, wall for human times, Lamport-style for causal order."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "If event X has a lower Lamport number than event Y, X caused Y.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Causes get lower numbers, but unrelated events can also have lower numbers."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "The guarantee only goes one way: if X caused Y, X's number is lower."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "An ID generator sees the wall clock jump back 3 seconds. What should it do?",
+      "options": [
+        "Wait until time passes the last timestamp it used, and alert",
+        "Carry on with the new time",
+        "Pick random IDs"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Pausing is better than reissuing IDs it has already used."
+        },
+        "wrong": {
+          "body": "Reusing old timestamps can repeat IDs. Wait, and record that it happened."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "order",
+      "prompt": "Put two-phase commit in order.",
+      "items": [
+        "Coordinator asks each participant to prepare",
+        "Participants make the change durable and vote yes",
+        "Coordinator records commit",
+        "Participants apply the commit and release locks"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Prepare and vote, then one decision for everyone." },
+        "wrong": { "body": "Prepare, vote, record the decision, then apply it everywhere." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "A participant voted yes, then lost contact with the coordinator. What can it do?",
+      "options": [
+        "Keep its locks and wait to learn the decision",
+        "Abort after a timeout",
+        "Commit after a timeout"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A yes vote is a promise. It's in doubt until it learns the outcome."
+        },
+        "wrong": {
+          "body": "Either guess could disagree with the others. It must wait, holding its locks."
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "match",
+      "prompt": "Two-phase commit or a saga?",
+      "pairs": [
+        { "left": "Shards of one database", "right": "Two-phase commit" },
+        { "left": "Order, wallet and a bank API", "right": "Saga" },
+        { "left": "Booking a courier slot", "right": "Try-Confirm/Cancel" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Two-phase commit inside one system; sagas and reservations across services."
+        },
+        "wrong": {
+          "body": "Two-phase commit needs participants you control. Across services, use sagas or reservations."
+        }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which protections did the clock incident show you need?",
+      "options": [
+        { "text": "Lease timing on the monotonic clock", "correct": true },
+        { "text": "Fencing tokens on writes from leaders", "correct": true },
+        { "text": "Several time sources and an offset alert", "correct": true },
+        { "text": "A longer lease on every lock", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Time can be wrong, so code that depends on it has to defend itself."
+        },
+        "wrong": {
+          "body": "Monotonic timing, fencing and several time sources. A longer lease doesn't fix a clock jump."
+        }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Coordination, covered",
+      "points": [
+        "Majorities overlap, so consensus picks one leader and one history.",
+        "Coordination services give leases, compare-and-swap and watches; keep them small.",
+        "Leases expire and pauses happen: fence writes that must not repeat.",
+        "Clocks jump; time durations monotonically, and use 2PC only inside one system."
+      ]
+    }
+  ]
+}

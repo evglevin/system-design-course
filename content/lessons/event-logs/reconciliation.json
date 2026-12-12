@@ -1,0 +1,297 @@
+{
+  "description": "Check your ledger against the payment provider and the bank: matching records, sorting mismatches, payments in an unknown state, and daily reconciliation jobs.",
+  "overview": [
+    "Dashbite's ledger from the last lesson is internally consistent: every entry balances and nothing is ever edited. But the ledger only knows what Dashbite's own services told it. The money itself moves through a payment provider and a bank, and they keep their own records. A timeout, a lost webhook or a refund issued by hand in the provider's dashboard can leave the two sides telling different stories, and a ledger that balances perfectly can still be wrong about the world.",
+    "Reconciliation is the job that notices. Every day the provider publishes a settlement report listing each charge, refund and fee it processed, and Dashbite compares it line by line with the ledger, matching records by a shared reference. Most lines match. The rest fall into a small number of categories, each with its own fix: missing on one side, different amounts, different status, or duplicated.",
+    "You will follow a payment whose request timed out, which leaves it in an unknown state rather than failed, and learn why you ask the provider before retrying, building on retries and idempotency from earlier units. You will sort mismatches into automatic fixes and human review, and see why reconciliation adjusts the ledger with new entries instead of editing it. Reconciliation is the outermost safety net for money, and it uses nearly everything this course has covered so far."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite's ledger and the payment provider each keep their own records of the same money.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "l", "icon": "ledger", "label": "Dashbite ledger", "x": 0.12, "y": 0.5 },
+          {
+            "id": "r",
+            "icon": "compare",
+            "label": "reconciliation",
+            "x": 0.5,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "p", "icon": "card", "label": "provider report", "x": 0.88, "y": 0.15 },
+          { "id": "b", "icon": "bank", "label": "bank statement", "x": 0.88, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "l", "to": "r" },
+          { "from": "p", "to": "r" },
+          { "from": "b", "to": "r" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "true_false",
+      "statement": "If every ledger entry sums to zero, the ledger must match the provider.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Balanced entries can still be missing, duplicated or have the wrong status."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Zero-sum checks internal consistency, not whether the ledger matches reality."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Each payment carries Dashbite's reference to the provider, so the two records can be joined.",
+      "visual": {
+        "template": "table",
+        "columns": ["Reference", "Ledger", "Provider", "Result"],
+        "rows": [
+          { "cells": ["pay_5501", "2450 captured", "2450 captured", "match"] },
+          { "cells": ["pay_5502", "1880 captured", "—", "missing at provider"] },
+          { "cells": ["pay_5503", "—", "3100 captured", "missing in ledger"] },
+          { "cells": ["pay_5504", "1200 captured", "1150 captured", "amount differs"] }
+        ],
+        "highlight": [
+          { "row": 1, "tint": "wrong" },
+          { "row": 2, "tint": "wrong" },
+          { "row": 3, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "match",
+      "prompt": "Match each mismatch to its likely cause.",
+      "pairs": [
+        { "left": "Missing in ledger", "right": "Refund issued in the provider's dashboard" },
+        { "left": "Listed twice at provider", "right": "A retry without an idempotency key" },
+        { "left": "Captured vs refunded", "right": "A lost webhook" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each category points at a different part of the system to fix."
+        },
+        "wrong": {
+          "body": "Manual refunds skip the ledger, unkeyed retries double-charge, lost webhooks leave old statuses."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "A charge request timed out. Did the customer pay?",
+      "visual": {
+        "template": "log",
+        "title": "payments",
+        "lines": [
+          { "time": "19:31:00", "text": "POST /charges pay_5507 €18.40" },
+          { "time": "19:31:10", "level": "error", "text": "timeout after 10 s" },
+          { "time": "19:31:10", "level": "warn", "text": "status = UNKNOWN" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What should Dashbite record for pay_5507?",
+      "options": [
+        "Unknown, then ask the provider for the charge's status by reference",
+        "Failed, and ask the customer to pay again",
+        "Succeeded, and send the order to the kitchen"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A timeout doesn't say what happened. Look it up before deciding."
+        },
+        "wrong": {
+          "body": "The charge may or may not exist. Mark it unknown and check with the provider."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Retrying the charge with the same idempotency key is safe even if the first one went through.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The provider returns the original result instead of charging again."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "That's what the key is for. Without it, a retry could charge twice."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Most payments resolve within minutes. Reconciliation catches whatever is still unknown or wrong a day later.",
+      "visual": {
+        "template": "states",
+        "states": [
+          { "id": "p", "label": "pending" },
+          { "id": "u", "label": "unknown", "tint": "warn" },
+          { "id": "s", "label": "succeeded", "tint": "right" },
+          { "id": "f", "label": "failed", "tint": "wrong" }
+        ],
+        "current": "u",
+        "transitions": [
+          { "from": "p", "to": "u", "label": "timeout" },
+          { "from": "u", "to": "s", "label": "status check" },
+          { "from": "u", "to": "f", "label": "status check" },
+          { "from": "p", "to": "s", "label": "response" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "order",
+      "prompt": "Put the daily reconciliation job in order.",
+      "items": [
+        "Load yesterday's settlement report and ledger lines",
+        "Join them by payment reference",
+        "Sort mismatches into categories",
+        "Fix known categories; queue the rest for review"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Fetch both sides, match, classify, then act." },
+        "wrong": {
+          "body": "Get both records, join them, classify the differences, then fix or escalate."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "A refund was issued by hand in the provider's dashboard and is missing from the ledger. How is it fixed?",
+      "options": [
+        "Post a new ledger entry for the refund, linked to the report line",
+        "Edit the original payment's entry",
+        "Ignore it; it was done by hand"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The ledger stays append-only. The new entry records what really happened."
+        },
+        "wrong": { "body": "Never edit. Add an entry so the ledger matches reality and shows why." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Fix automatically, or send to a person?",
+      "bins": [{ "icon": "bot", "label": "automatic" }, { "icon": "user", "label": "human review" }],
+      "items": [
+        { "text": "Unknown payment the provider says succeeded", "bin": 0 },
+        { "text": "Refund missing in ledger, known reference", "bin": 0 },
+        { "text": "Amounts differ by €50", "bin": 1 },
+        { "text": "Charge with no reference at all", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Automate the well-understood categories. People look at anything unexplained."
+        },
+        "wrong": {
+          "body": "Known patterns are fixed automatically. Unexplained differences need a person."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A charge at 23:59:58 appears in Tuesday's ledger but Wednesday's settlement report. What helps?",
+      "options": [
+        "Carry unmatched lines forward and match them in the next run",
+        "Flag it as missing every time",
+        "Delete it from Tuesday's ledger"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Timing differences resolve themselves. Only alert if a line stays unmatched past a window."
+        },
+        "wrong": {
+          "body": "Day boundaries differ. Keep unmatched lines open for a day or two before alerting."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which numbers belong on a reconciliation dashboard?",
+      "options": [
+        { "text": "Share of lines matched", "correct": true },
+        { "text": "Unmatched amount by category", "correct": true },
+        { "text": "Age of the oldest unmatched line", "correct": true },
+        { "text": "Number of ledger tables", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Like queue age, the oldest unmatched line shows when something is stuck."
+        },
+        "wrong": {
+          "body": "Track match rate, unmatched amounts and how old the oldest mismatch is."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "Once reconciliation is in place, unknown payment states never need handling in real time.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Customers can't wait a day. Resolve unknowns within minutes; reconciliation is the backstop."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Reconciliation is the last line of defence, not the first. Resolve unknowns quickly too."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Payment providers make this possible.",
+      "visual": {
+        "template": "fact",
+        "company": "Stripe",
+        "icon": "receipt",
+        "text": "Stripe offers payout reconciliation reports that list the charges, refunds and fees in each bank payout, and lets merchants attach their own metadata, such as an order ID, to each payment so the two sides can be matched."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A balanced ledger can still disagree with the provider and the bank.",
+        "Match records by a shared reference and sort mismatches into categories.",
+        "A timeout means unknown: check status, retry only with the same key.",
+        "Fix with new entries; automate known cases and review the rest."
+      ]
+    }
+  ]
+}

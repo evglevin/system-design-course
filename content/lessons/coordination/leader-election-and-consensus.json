@@ -1,0 +1,316 @@
+{
+  "description": "How a group of machines agrees on one leader and one history: majorities, cluster sizes, Raft elections and terms, log replication and commits.",
+  "overview": [
+    "In the failover lesson something had to decide that Dashbite's primary database was dead and pick a replica to replace it. In the CAP lesson you saw why only a majority should be allowed to make that call, or split brain follows. This unit is about the machinery underneath those decisions: how a group of machines can agree on anything at all when messages are delayed, nodes crash and networks split.",
+    "The answer is a consensus algorithm, and the one you will study is Raft, used by etcd, Consul and many databases. You will start with majorities. Any two majorities of the same group share at least one member, which is why a group that needs a majority can never elect two leaders at once. You will work out how many failures clusters of three, four and five nodes survive, and why even numbers add cost without adding safety.",
+    "Then you will follow an election. Every node starts as a follower; one that stops hearing from a leader becomes a candidate, increases the term number and asks for votes, and the first to win a majority leads. The leader then replicates a log of entries and counts an entry as committed only when a majority has stored it, so a committed entry survives any minority of crashes. You will see what happens on each side of a network partition, and why consensus is reserved for small, critical decisions rather than every write Dashbite makes."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Failover needs a decision-maker. If it's one machine, it's a single point of failure. If it's several, they must agree.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "One judge",
+            "tint": "wrong",
+            "items": [{ "icon": "server", "label": "monitor" }],
+            "text": "If it dies or is cut off, nobody can fail over."
+          },
+          {
+            "label": "A group that agrees",
+            "tint": "right",
+            "items": [{ "icon": "users", "label": "3 or 5 nodes" }],
+            "text": "Survives some failures, but needs consensus."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "A group of 5 elects a leader only with 3 or more votes. Why can't two leaders be elected in the same round?",
+      "options": [
+        "Any two groups of 3 out of 5 share at least one node, which votes only once",
+        "Nodes always agree immediately",
+        "The fastest node always wins"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Majorities overlap. The shared node can only vote for one candidate per round."
+        },
+        "wrong": {
+          "body": "3 + 3 > 5, so two majorities must share a voter, and each node votes once per round."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "How many failed nodes can each cluster survive and still have a majority?",
+      "pairs": [
+        { "left": "3 nodes", "right": "1" },
+        { "left": "5 nodes", "right": "2" },
+        { "left": "7 nodes", "right": "3" },
+        { "left": "9 nodes", "right": "4" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A cluster of 2f + 1 nodes survives f failures." },
+        "wrong": {
+          "body": "Majority of 3 is 2, of 5 is 3, of 7 is 4, of 9 is 5. Subtract to get failures tolerated."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "A 4-node cluster is more fault-tolerant than a 3-node cluster.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Both survive only one failure, and 4 nodes need 3 votes. That's why clusters are odd-sized."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "4 needs a majority of 3, so it still survives just 1 failure, with more nodes to run."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "In Raft, every node is in one of three states.",
+      "visual": {
+        "template": "states",
+        "states": [
+          { "id": "f", "label": "Follower" },
+          { "id": "c", "label": "Candidate", "tint": "warn" },
+          { "id": "l", "label": "Leader", "tint": "right" }
+        ],
+        "current": "f",
+        "transitions": [
+          { "from": "f", "to": "c", "label": "no heartbeat in time" },
+          { "from": "c", "to": "l", "label": "wins a majority" },
+          { "from": "l", "to": "f", "label": "sees a higher term" }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "order",
+      "prompt": "The leader crashes. Put the election in order.",
+      "items": [
+        "Followers stop receiving heartbeats",
+        "One follower's random timeout fires first",
+        "It becomes a candidate and increases the term",
+        "It asks the others for votes",
+        "With a majority, it becomes leader and sends heartbeats"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Random timeouts make it likely that one node asks first, which avoids split votes."
+        },
+        "wrong": {
+          "body": "Silence, a random timeout, candidacy with a new term, vote requests, then leadership."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "An old leader was cut off during an election. It comes back still in term 6 and hears from a leader in term 7. What does it do?",
+      "options": [
+        "Steps down and follows the term 7 leader",
+        "Keeps leading, since it was leader first",
+        "Starts a new election in term 6"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Terms are like the fencing tokens from the CAP lesson: a higher term always wins."
+        },
+        "wrong": {
+          "body": "A higher term means a newer election happened. The old leader becomes a follower."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The leader appends each change to its log and sends it to followers. It's committed once a majority has stored it.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "l", "icon": "crown", "label": "leader", "x": 0.1, "y": 0.5, "tint": "right" },
+          { "id": "a", "icon": "server", "label": "A ✓", "x": 0.85, "y": 0.0, "tint": "right" },
+          { "id": "b", "icon": "server", "label": "B ✓", "x": 0.85, "y": 0.35, "tint": "right" },
+          { "id": "c", "icon": "server", "label": "C", "x": 0.85, "y": 0.7, "muted": true },
+          { "id": "d", "icon": "server", "label": "D", "x": 0.55, "y": 1.0, "muted": true }
+        ],
+        "edges": [
+          { "from": "l", "to": "a", "tint": "right" },
+          { "from": "l", "to": "b", "tint": "right" },
+          { "from": "l", "to": "c", "style": "dashed", "tint": "muted" },
+          { "from": "l", "to": "d", "style": "dashed", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "In this 5-node cluster, the leader and followers A and B have stored entry 42. Is it committed?",
+      "options": ["Yes: 3 of 5 is a majority", "No: all 5 must have it", "Only after C confirms"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Leader + A + B = 3. The leader can now apply it and reply to the client."
+        },
+        "wrong": { "body": "Commit needs a majority: 3 of 5. Leader, A and B are enough." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "If the leader crashes right after committing entry 42, the next leader might not have it.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Nodes refuse to vote for a candidate whose log is behind theirs, so any winner already has every committed entry."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "A majority stored it, and voters reject candidates with older logs. The new leader must have it."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A network partition splits 5 nodes into groups of 2 and 3. The leader is in the group of 2. What happens?",
+      "options": [
+        "The 3 elect a new leader and carry on; the old leader can't commit anything",
+        "Both sides accept writes",
+        "Neither side can do anything"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Only the majority side can commit. The minority leader's writes never reach a majority."
+        },
+        "wrong": {
+          "body": "The side with 3 has a majority and elects a leader. The side with 2 can't commit."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The old leader, stranded with one follower, keeps trying and failing until the partition heals.",
+      "visual": {
+        "template": "log",
+        "title": "node E (old leader, term 6)",
+        "lines": [
+          {
+            "time": "14:02:10",
+            "level": "warn",
+            "text": "entry 51 stored on 2 of 5, not committed"
+          },
+          { "time": "14:02:12", "level": "warn", "text": "client write timed out (no majority)" },
+          { "time": "14:04:40", "level": "info", "text": "network healed; saw term 7 from node B" },
+          {
+            "time": "14:04:40",
+            "level": "info",
+            "text": "stepping down; uncommitted entry 51 dropped"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "What is consensus a good fit for at Dashbite?",
+      "options": [
+        { "text": "Deciding which database node is primary", "correct": true },
+        { "text": "Storing small, critical cluster configuration", "correct": true },
+        { "text": "Granting locks that only one worker may hold", "correct": true },
+        { "text": "Recording every courier location ping", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Consensus is for small decisions that must never disagree. High-volume data goes elsewhere."
+        },
+        "wrong": {
+          "body": "Leadership, config and locks need agreement. Pings are high-volume and don't."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Every committed write waits for a majority to respond, so latency depends on where the nodes are.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms per write",
+        "values": [
+          { "label": "single node", "value": 1 },
+          { "label": "3 nodes, 3 zones", "value": 3 },
+          { "label": "5 nodes, 3 regions", "value": 85, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Why spread a 3-node consensus cluster across 3 availability zones?",
+      "options": [
+        "Losing one zone still leaves a majority",
+        "It makes writes faster",
+        "Zones are required by Raft"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "With one node per zone, any single zone can fail and 2 of 3 remain."
+        },
+        "wrong": {
+          "body": "Put each node in its own failure domain so one zone outage can't take a majority."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Raft was designed to be easier to understand than what came before.",
+      "visual": {
+        "template": "fact",
+        "company": "Stanford",
+        "icon": "book-open",
+        "text": "Diego Ongaro and John Ousterhout published Raft in 2014 as a more understandable alternative to Paxos. It now runs inside etcd, Consul and databases such as CockroachDB."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Majorities overlap, so a majority vote can't elect two leaders.",
+        "2f + 1 nodes survive f failures; use odd cluster sizes.",
+        "Raft elects with terms and random timeouts; higher terms win.",
+        "Entries commit on a majority, so only the majority side of a split makes progress."
+      ]
+    }
+  ]
+}

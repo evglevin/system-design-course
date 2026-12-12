@@ -1,0 +1,236 @@
+{
+  "description": "Incident: every dashboard is green while one customer in eight can't pay. Find the failure your SLIs can't see, roll back, and measure what customers feel.",
+  "overview": [
+    "Tuesday, 13:40. Customer support escalates a cluster of tickets: people on older Android versions of the Dashbite app tap “Pay” and see “Something went wrong”. The on-call engineer opens the dashboards and finds nothing. Checkout's error rate is 0.1%, latency is normal, the error budget is barely moving, and no alert has fired. As far as the monitoring is concerned, everything is fine.",
+    "In this incident you will work out how a system can fail customers while every server reports success. You will reach for a business metric, completed orders compared with the same day last week, to see the size of the drop and when it began, and follow a trace from a failing app session to find a response field that a morning deploy renamed. Every request returned `200 OK`; the old apps simply could not read the answer, so they never confirmed the order. The canary passed for the same reason: it watched server errors, and there were none.",
+    "As the on-call engineer you will roll back, confirm recovery with the same business metric, and then fix the blind spots. That means an SLI that follows the customer's journey to a confirmed order, split by platform and app version, canary checks on that SLI rather than on server errors alone, and the contract checks from the API evolution lesson, which would have stopped the rename before it shipped. The lesson ends with a blameless postmortem."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Tuesday, 13:40. No alert has fired. Support raises the incident.",
+      "visual": {
+        "template": "alert",
+        "severity": "sev2",
+        "title": "“Can't pay” tickets from Android users",
+        "service": "customer support",
+        "time": "Tue 13:40",
+        "detail": "all monitoring green"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Checkout's dashboards say all is well.",
+      "visual": {
+        "template": "table",
+        "columns": ["Signal", "Value", "Status"],
+        "rows": [
+          { "cells": ["5xx rate", "0.1%", "normal"] },
+          { "cells": ["p99 latency", "380 ms", "normal"] },
+          { "cells": ["SLO burn rate", "0.9", "normal"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "How can customers fail to pay while checkout's error SLI stays green?",
+      "options": [
+        "The server returns success, but the app can't use the answer",
+        "Support is mistaken",
+        "The SLO window is too long"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "The SLI counts server errors. A 200 that the app can't understand looks like a success." },
+        "wrong": { "body": "The servers say “200 OK”. The failure happens after the response, inside the app." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A business metric tells the truth: completed orders against the same Tuesday last week.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "orders today", "tint": "wrong", "values": [100, 101, 88, 87, 88, 86] },
+          { "label": "last Tuesday", "tint": "muted", "values": [100, 102, 101, 100, 102, 100] }
+        ],
+        "x_labels": ["10:30", "11:00", "11:30", "12:00", "12:30", "13:00"],
+        "caption": "orders, indexed to 100"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Orders dropped about 12% from 11:05. What's the first thing to look for at 11:05?",
+      "options": ["Any deploy or config change", "A hardware failure", "A marketing email"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Most incidents start with a change. The change log shows checkout v318 finishing its rollout at 11:04." },
+        "wrong": { "body": "Start with recent changes. checkout v318 reached 100% at 11:04." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "A trace of one failing app session.",
+      "visual": {
+        "template": "log",
+        "title": "trace 4bf92f35 (Android app 6.8)",
+        "lines": [
+          { "time": "13:22:01", "level": "info", "text": "POST /checkout → 200 (210 ms)" },
+          { "time": "13:22:01", "level": "error", "text": "app: missing field payment_session" },
+          { "time": "13:22:01", "level": "warn", "text": "app: shows “Something went wrong”" },
+          { "level": "info", "text": "no POST /checkout/confirm follows" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "v318 renamed a field in the checkout response. App 7.x reads the new name; 6.x only knows the old one.",
+      "visual": {
+        "template": "code",
+        "title": "POST /checkout response",
+        "language": "diff",
+        "code": "  \"order_id\": \"ord_981\",\n- \"payment_session\": \"ps_51f\",\n+ \"payment_session_id\": \"ps_51f\",\n  \"total\": 2450"
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "v318 went through a canary. Why did the canary pass?",
+      "options": [
+        "It compared only server errors and latency, which didn't change",
+        "The canary was too small",
+        "Old apps never reached the canary"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The canary measured what the server saw. The harm happened inside old apps." },
+        "wrong": { "body": "The canary checked 5xx and latency. Neither moved, because the server thought it succeeded." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "An automated contract check in CI, comparing the response schema with the previous version, would have flagged the rename.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Removing a field is a breaking change, the kind contract checks exist to catch." },
+        "wrong": { "title": "It's true", "body": "Renaming removes a field that clients read. Contract checks catch exactly that." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "What's the right mitigation now?",
+      "options": [
+        "Roll back checkout to v317",
+        "Ask customers to update their app",
+        "Hotfix the app and wait for store review"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Good call", "body": "The rollback restores the old field in minutes. Old apps start working immediately." },
+        "wrong": { "body": "Many customers won't update for months. Roll back the server: it's fast and fixes everyone." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "The rollback finishes at 13:58. Orders return to normal within minutes.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "orders today", "tint": "right", "values": [86, 87, 86, 97, 101, 100] },
+          { "label": "last Tuesday", "tint": "muted", "values": [100, 101, 100, 101, 102, 100] }
+        ],
+        "x_labels": ["13:30", "13:45", "13:55", "14:00", "14:10", "14:20"],
+        "caption": "orders, indexed to 100"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Do it today, or plan it for this sprint?",
+      "bins": [
+        { "icon": "siren", "label": "today" },
+        { "icon": "calendar", "label": "this sprint" }
+      ],
+      "items": [
+        { "text": "Roll back to v317", "bin": 0 },
+        { "text": "Tell support it's fixed", "bin": 0 },
+        { "text": "Add a checkout-to-confirmed-order SLI", "bin": 1 },
+        { "text": "Split SLIs by platform and app version", "bin": 1 },
+        { "text": "Add contract checks to CI", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Restore and communicate today; close the blind spots properly this sprint." },
+        "wrong": { "body": "Rollback and support update are today. New SLIs and CI checks are planned work." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "build",
+      "prompt": "Design an SLI that would have caught this.",
+      "slots": ["count as good", "split by", "alert on"],
+      "tray": [
+        { "text": "Checkouts that become confirmed orders" },
+        { "text": "Platform and app version" },
+        { "text": "Fast burn rate of that SLI" },
+        { "text": "Responses with status < 500" },
+        { "text": "Server CPU" }
+      ],
+      "answer": [0, 1, 2],
+      "check": {
+        "right": { "title": "Nice!", "body": "Measure the customer's outcome, slice it so a small group's failure stands out, and alert on its burn rate." },
+        "wrong": { "body": "Count confirmed orders, split by platform and version, and page on fast burn. Status codes and CPU missed this." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which lessons apply beyond this incident?",
+      "options": [
+        { "text": "SLIs should follow the customer's journey, not just server status", "correct": true },
+        { "text": "Averages over all clients can hide one group failing", "correct": true },
+        { "text": "Business metrics are a useful safety net", "correct": true },
+        { "text": "If the dashboards are green, support tickets can wait", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Measure outcomes, slice them, and treat customer reports as signals too." },
+        "wrong": { "body": "Measure journeys, split by client, watch business metrics, and take support reports seriously." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The postmortem.",
+      "visual": {
+        "template": "table",
+        "columns": ["Postmortem", "Details"],
+        "rows": [
+          { "cells": ["Impact", "~12% of orders lost for 2 h 54 min"] },
+          { "cells": ["Trigger", "v318 renamed a response field"] },
+          { "cells": ["Why unseen", "SLIs and canary watched 5xx only"] },
+          { "cells": ["Fixes", "journey SLI by version, contract checks"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Incident closed",
+      "points": [
+        "Every server returned 200 while old apps couldn't read the response.",
+        "A business metric showed the drop and when it began; a trace showed why.",
+        "Rolling back fixed every customer at once.",
+        "Measure the customer's journey, split by client version, and check contracts in CI."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "description": "How a Kafka-style log works: partitions and offsets, keys that keep order, consumer groups, rebalancing, replication with acks, and retention.",
+  "overview": [
+    "In the async work unit you met publish-subscribe and saw that log-based systems such as Kafka keep events after delivery. Dashbite now runs most of its events through one: order placed, order paid, courier assigned. This lesson opens the log up, because the way it is built explains both its strengths and the problems you will meet later in this unit.",
+    "A topic is split into partitions. Each partition is an append-only file where every event gets the next offset, and each consumer simply remembers the offset it has reached. Events with the same key always go to the same partition, so all the events for one order stay in order, while different orders spread across partitions and are processed in parallel. You will see what that means for ordering across orders, and why the number of partitions caps how many consumers in a group can share the work, a limit you first met in the backlog lesson.",
+    "Then you will follow what happens when a consumer joins or leaves its group: a rebalance hands its partitions to someone else, and committed offsets decide where they resume. Finally, you will look at durability. Each partition is replicated with a leader and in-sync followers, and the producer's acks setting chooses between speed and safety. Retention decides how long events stay, and compaction keeps only the latest event per key, which turns a topic into a table you can rebuild from."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A topic is split into partitions. Each partition is an append-only log, and every event gets the next offset.",
+      "visual": {
+        "template": "table",
+        "columns": ["Partition", "Offsets", "Next"],
+        "rows": [
+          { "cells": ["orders-0", "0 1 2 3 4 5", "6"] },
+          { "cells": ["orders-1", "0 1 2 3", "4"] },
+          { "cells": ["orders-2", "0 1 2 3 4", "5"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Consumers don't delete events. Each one just remembers how far it has read.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          {
+            "id": "p",
+            "icon": "log",
+            "label": "orders-0",
+            "caption": "offsets 0–5",
+            "x": 0.15,
+            "y": 0.5
+          },
+          {
+            "id": "a",
+            "icon": "service",
+            "label": "receipts",
+            "caption": "at offset 5",
+            "x": 0.75,
+            "y": 0.1
+          },
+          {
+            "id": "b",
+            "icon": "service",
+            "label": "analytics",
+            "caption": "at offset 2",
+            "x": 0.75,
+            "y": 0.9
+          }
+        ],
+        "edges": [{ "from": "p", "to": "a" }, { "from": "p", "to": "b" }]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Once the receipts service has read an event, analytics can no longer read it.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Each consumer group has its own offset. The event stays until retention removes it."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Reading doesn't remove anything. Every group reads the same log at its own pace."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The producer picks a partition from the event's key, so the same key always lands in the same partition.",
+      "visual": {
+        "template": "code",
+        "title": "choosing a partition",
+        "language": "text",
+        "code": "partition = hash(key) % partitions\n\nkey order-5501 → orders-2\nkey order-5501 → orders-2\nkey order-5502 → orders-0"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Dashbite keys order events by order ID. What ordering does that give?",
+      "options": [
+        "Events for one order stay in order; events for different orders may interleave",
+        "Every event in the topic is in one global order",
+        "No ordering at all"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Order is kept within a partition. Choose the key so that what must stay in order shares it."
+        },
+        "wrong": {
+          "body": "Ordering holds within a partition, and one key always maps to one partition."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Courier location events are keyed by city. One city has 40% of couriers. What happens?",
+      "options": [
+        "One partition gets 40% of the traffic and becomes a hot spot",
+        "Kafka spreads the city across partitions automatically",
+        "Nothing; keys don't affect load"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Just like a shard key. Key by courier ID instead, which keeps each courier's events in order."
+        },
+        "wrong": {
+          "body": "One key, one partition. A big key makes a hot partition, as with shard keys."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A consumer group shares the work: each partition is read by exactly one member of the group.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "p0", "icon": "log", "label": "orders-0", "x": 0.1, "y": 0.1 },
+          { "id": "p1", "icon": "log", "label": "orders-1", "x": 0.1, "y": 0.5 },
+          { "id": "p2", "icon": "log", "label": "orders-2", "x": 0.1, "y": 0.9 },
+          { "id": "c1", "icon": "worker", "label": "consumer 1", "x": 0.8, "y": 0.25 },
+          { "id": "c2", "icon": "worker", "label": "consumer 2", "x": 0.8, "y": 0.75 }
+        ],
+        "edges": [
+          { "from": "p0", "to": "c1" },
+          { "from": "p1", "to": "c1" },
+          { "from": "p2", "to": "c2" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "The topic has 3 partitions. You scale the group to 5 consumers. How many do work?",
+      "options": ["3", "5", "1"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Each partition has one reader in the group, so 2 consumers sit idle."
+        },
+        "wrong": { "body": "Only 3: a partition can't be split between members of one group." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "When a member joins, leaves or stops responding, the group rebalances. Each partition resumes from its last committed offset.",
+      "visual": {
+        "template": "log",
+        "title": "group order-emails",
+        "lines": [
+          { "time": "12:00:00", "level": "info", "text": "consumer 2 left the group" },
+          { "time": "12:00:00", "level": "warn", "text": "rebalance: all partitions paused" },
+          { "time": "12:00:03", "level": "info", "text": "orders-2 → consumer 1" },
+          {
+            "time": "12:00:03",
+            "level": "info",
+            "text": "orders-2 resumes at committed offset 812"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Consumer 2 had processed orders-2 up to offset 830 but committed only 812. What does consumer 1 do?",
+      "options": [
+        "Reprocesses 812 to 830, so those events are handled twice",
+        "Starts at 830",
+        "Skips the partition"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "This is at-least-once delivery from the async unit. Consumers must be idempotent."
+        },
+        "wrong": { "body": "Only committed offsets survive. Everything after 812 is redelivered." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Each partition is replicated: one leader takes writes, followers copy it. Followers that are caught up form the in-sync set.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "pr", "icon": "send", "label": "producer", "x": 0.08, "y": 0.5 },
+          { "id": "l", "icon": "primary", "label": "leader", "x": 0.45, "y": 0.5, "tint": "accent" },
+          {
+            "id": "f1",
+            "icon": "replica",
+            "label": "follower",
+            "caption": "in sync",
+            "x": 0.88,
+            "y": 0.1
+          },
+          {
+            "id": "f2",
+            "icon": "replica",
+            "label": "follower",
+            "caption": "lagging",
+            "x": 0.88,
+            "y": 0.9,
+            "muted": true
+          }
+        ],
+        "edges": [
+          { "from": "pr", "to": "l" },
+          { "from": "l", "to": "f1" },
+          { "from": "l", "to": "f2", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Match each producer `acks` setting to what it waits for.",
+      "pairs": [
+        { "left": "acks=0", "right": "Nothing; fire and forget" },
+        { "left": "acks=1", "right": "The leader's write" },
+        { "left": "acks=all", "right": "Every in-sync replica" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "More waiting, more safety. Payment events use acks=all."
+        },
+        "wrong": { "body": "0 waits for nothing, 1 for the leader, all for every in-sync replica." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "With acks=1, an event can be lost if the leader crashes before any follower copies it.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The producer got its acknowledgement, but the only copy died with the leader."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "acks=1 only waits for the leader. A follower that never copied it becomes leader."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "concept",
+      "text": "Retention decides what stays. Delete old events after a time, or compact: keep only the newest event per key.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Time retention",
+            "items": [{ "icon": "timer", "label": "7 days, then gone" }],
+            "text": "Good for streams of facts, like order events."
+          },
+          {
+            "label": "Compaction",
+            "tint": "accent",
+            "items": [{ "icon": "key", "label": "latest per key" }],
+            "text": "Good for current state, like each restaurant's menu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Time retention or compaction?",
+      "bins": [
+        { "icon": "timer", "label": "time retention" },
+        { "icon": "key", "label": "compaction" }
+      ],
+      "items": [
+        { "text": "Click events for analytics", "bin": 0 },
+        { "text": "Courier location pings", "bin": 0 },
+        { "text": "Each restaurant's opening hours", "bin": 1 },
+        { "text": "Each user's notification settings", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Compacted topics let a new service rebuild current state from the start."
+        },
+        "wrong": {
+          "body": "Streams of events expire by time. Current values per key are compacted."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "LinkedIn built Kafka in 2010 around this idea.",
+      "visual": {
+        "template": "fact",
+        "company": "LinkedIn",
+        "icon": "log",
+        "text": "LinkedIn created Kafka to move activity and operational data between systems as a replicated, partitioned commit log, and open-sourced it in 2011. Its engineers described the log as the core abstraction connecting data systems."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A topic is split into partitions; each is an append-only log with offsets.",
+        "Events with the same key stay in order in one partition.",
+        "Each partition has one reader per group; rebalances resume from committed offsets.",
+        "acks trades speed for safety; retention deletes by time, compaction keeps the latest per key."
+      ]
+    }
+  ]
+}

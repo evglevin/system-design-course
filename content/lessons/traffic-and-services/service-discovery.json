@@ -1,0 +1,273 @@
+{
+  "description": "Split a backend into services and let them find each other: monolith vs microservices, service registries, client- and server-side discovery and service meshes.",
+  "overview": [
+    "Dashbite's backend began as one large application. As the company grew to dozens of teams, that single codebase became the bottleneck: every change waited for one shared release, and a bug in the loyalty code could take down checkout. So Dashbite split it into services for menus, orders, payments, dispatch and more. You have already seen what that means for data in the sagas lesson. This lesson is about the plumbing.",
+    "You will start by weighing the split itself. Services let teams deploy and scale independently, but every function call that becomes a network call can now be slow, fail or need a retry. Then you will solve the first practical problem of many services: finding each other. With autoscaling, instances appear and disappear every few minutes, so no address can be written into a config file.",
+    "A service registry keeps the live list. Instances register when they start, renew with heartbeats while they are healthy, and drop out when they stop. You will compare client-side discovery, where the caller asks the registry and picks an instance itself, with server-side discovery, where a load balancer or DNS name does it for the caller. Finally you will meet the service mesh, which puts a small proxy next to every service to handle discovery, retries, timeouts, encryption and metrics for every call, and weigh what that convenience costs."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Dashbite split its single backend into services, each owned by one team with its own database.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "restaurant", "label": "menus" },
+          { "icon": "order", "label": "orders" },
+          { "icon": "payment", "label": "payments" },
+          { "icon": "courier", "label": "dispatch" },
+          { "icon": "user", "label": "accounts" },
+          { "icon": "bell", "label": "notifications" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Neither shape is free.",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "Monolith", "Services"],
+        "rows": [
+          { "cells": ["Deploys", "one shared release", "each team alone"] },
+          { "cells": ["Scaling", "all or nothing", "per service"] },
+          { "cells": ["Calls", "in-process, fast", "network, can fail"] },
+          { "cells": ["Data changes", "one transaction", "sagas, events"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "multi",
+      "prompt": "Which are good reasons to split a part of Dashbite into its own service?",
+      "options": [
+        { "text": "Its team needs to deploy many times a day on its own", "correct": true },
+        { "text": "It needs far more servers than everything else", "correct": true },
+        { "text": "Its failures shouldn't take down checkout", "correct": true },
+        { "text": "Microservices are the modern way", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Split for independent teams, scaling or failure isolation, not fashion." },
+        "wrong": { "body": "Independent deploys, different scale and failure isolation are real reasons. Fashion isn't." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "Turning a function call into a call to another service makes it faster.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "An in-process call takes nanoseconds. A network call takes milliseconds and can time out." },
+        "wrong": { "title": "It's false", "body": "Network calls are thousands of times slower than function calls, and they can fail." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Orders needs to call payments. Why can't the payment servers' addresses live in a config file?",
+      "options": [
+        "Autoscaling and deploys change the set of instances all the time",
+        "Config files can't store IP addresses",
+        "Payments would reject the calls"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Instances come and go every few minutes. A fixed list is out of date almost immediately." },
+        "wrong": { "body": "The problem is change: instances start and stop constantly, so a static list goes stale." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "A service registry keeps the live list. Instances register themselves; callers look them up.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.08, "y": 0.5 },
+          { "id": "r", "icon": "compass", "label": "registry", "x": 0.5, "y": 0.05, "tint": "accent" },
+          { "id": "p1", "icon": "payment", "label": "payments 1", "x": 0.9, "y": 0.5 },
+          { "id": "p2", "icon": "payment", "label": "payments 2", "x": 0.5, "y": 0.95 }
+        ],
+        "edges": [
+          { "from": "o", "to": "r", "label": "lookup" },
+          { "from": "p1", "to": "r", "style": "dashed", "label": "register" },
+          { "from": "p2", "to": "r", "style": "dashed" },
+          { "from": "o", "to": "p1" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Follow a payments instance through the registry.",
+      "items": [
+        "It starts and registers its address",
+        "It sends a heartbeat every few seconds",
+        "Callers find it in the list and send it calls",
+        "It crashes and the heartbeats stop",
+        "The registry drops it after a timeout"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Heartbeats keep the list honest without anyone deregistering by hand." },
+        "wrong": { "body": "Register, heartbeat, get traffic, crash, then expire when heartbeats stop." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Who picks the instance? Either the caller does, or something in front of the service does it for the caller.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Client-side",
+            "items": [{ "icon": "order", "label": "orders" }, { "icon": "compass", "label": "registry" }],
+            "text": "The caller's library fetches the list and balances itself."
+          },
+          {
+            "label": "Server-side",
+            "items": [{ "icon": "order", "label": "orders" }, { "icon": "lb", "label": "balancer / DNS" }],
+            "text": "The caller uses one name; the balancer picks."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "match",
+      "prompt": "Match each approach to its trade-off.",
+      "pairs": [
+        { "left": "Client-side discovery", "right": "No extra hop, but a library in every language" },
+        { "left": "Server-side discovery", "right": "Simple callers, but one more hop" },
+        { "left": "DNS names", "right": "Works everywhere, but answers are cached" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each one moves the work to a different place." },
+        "wrong": { "body": "Client-side saves a hop at the cost of libraries; server-side adds a hop; DNS is universal but cached." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The registry goes down for two minutes. What should orders do?",
+      "options": [
+        "Keep calling the instances from its last known list",
+        "Stop calling payments until the registry is back",
+        "Fall back to a hard-coded address"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A slightly stale list is far better than none. Registries are built so callers cache answers." },
+        "wrong": { "body": "Use the cached list. Most instances are still where they were two minutes ago." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "A service mesh puts a small proxy, a sidecar, next to every service. Calls go sidecar to sidecar.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "o", "icon": "order", "label": "orders", "x": 0.06, "y": 0.75 },
+          { "id": "s1", "icon": "shield", "label": "sidecar", "x": 0.35, "y": 0.75 },
+          { "id": "s2", "icon": "shield", "label": "sidecar", "x": 0.65, "y": 0.75 },
+          { "id": "p", "icon": "payment", "label": "payments", "x": 0.94, "y": 0.75 },
+          { "id": "cp", "icon": "server", "label": "control plane", "x": 0.5, "y": 0.05, "muted": true }
+        ],
+        "edges": [
+          { "from": "o", "to": "s1" },
+          { "from": "s1", "to": "s2", "tint": "accent", "label": "encrypted" },
+          { "from": "s2", "to": "p" },
+          { "from": "cp", "to": "s1", "style": "dashed", "tint": "muted" },
+          { "from": "cp", "to": "s2", "style": "dashed", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "Which jobs can the sidecar do for every call, without changes to the service's code?",
+      "options": [
+        { "text": "Find a healthy instance", "correct": true },
+        { "text": "Apply timeouts and retries", "correct": true },
+        { "text": "Encrypt traffic between services", "correct": true },
+        { "text": "Record latency and error metrics", "correct": true },
+        { "text": "Decide whether a refund is allowed", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Networking concerns move into the sidecar. Business rules stay in the service." },
+        "wrong": { "body": "Discovery, timeouts, retries, encryption and metrics are network jobs. Refund rules are business logic." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "What's the main cost of a service mesh?",
+      "options": [
+        "An extra proxy hop per call and a complex system to run",
+        "Services can no longer call each other directly by name",
+        "It only works with one programming language"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each call passes two proxies, and the mesh itself needs upgrades and expertise." },
+        "wrong": { "body": "Meshes are language-neutral. The price is latency per hop and operational complexity." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Retries and timeouts set in the mesh can multiply with retries in code. Where should each setting live?",
+      "bins": [
+        { "icon": "shield", "label": "mesh" },
+        { "icon": "service", "label": "service code" }
+      ],
+      "items": [
+        { "text": "One retry on a connection failure", "bin": 0 },
+        { "text": "Encryption between services", "bin": 0 },
+        { "text": "A fallback when recommendations fail", "bin": 1 },
+        { "text": "Whether a payment can be retried safely", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Generic network policy goes in the mesh. Anything that needs to understand the request stays in code." },
+        "wrong": { "body": "The mesh can't know your business rules. Fallbacks and payment safety belong in the service." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "If both the mesh and the service code retry 3 times, one failing call can become 9 attempts or more.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "It's the retry amplification you saw in the APIs unit. Retry in one layer only." },
+        "wrong": { "title": "It's true", "body": "Retries multiply across layers: 3 × 3 = 9. Pick one layer to retry." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "A widely copied registry came from a company that moved to microservices early.",
+      "visual": {
+        "template": "fact",
+        "company": "Netflix",
+        "icon": "book-open",
+        "text": "Netflix open-sourced Eureka in 2012. Instances register with it and renew with a heartbeat every 30 seconds, and clients cache the registry so calls keep working if it's unavailable."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Split into services for independent teams, scale or failure isolation.",
+        "A registry tracks live instances through registration and heartbeats.",
+        "Discovery happens in the caller, in a balancer, or through DNS.",
+        "A service mesh moves network concerns into sidecars, at a cost per hop."
+      ]
+    }
+  ]
+}

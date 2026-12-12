@@ -1,0 +1,249 @@
+{
+  "description": "Build a feed of posts from people you follow: fan-out on write and on read, a hybrid for accounts with huge followings, feeds of IDs in a cache, and ranking.",
+  "overview": [
+    "Dashbite has launched Kitchen Stories: restaurants and chefs post photos of new dishes and specials, and customers follow the places they like. Opening the app should show a feed of recent posts from everyone you follow, quickly. A customer may follow a few hundred kitchens, and a famous chef may have three million followers, which turns a simple-looking list into one of the classic scaling problems.",
+    "There are two basic ways to build a feed. With fan-out on read, opening the app fetches recent posts from everyone you follow and merges them, which is simple but makes every app open expensive. With fan-out on write, publishing a post copies its ID into the stored feed of every follower, so reading is a single lookup but a post from a chef with millions of followers creates millions of writes. You will work out the cost of each with real numbers, using the queues and background jobs from the async unit to do the fan-out.",
+    "Most large feeds end up hybrid: fan out on write for ordinary accounts, and fetch posts from the few huge accounts at read time, merging them in. You will store each feed as a short list of post IDs in a cache, fill in the post details from another cache, and decide what to do about inactive users. Finally, you will add ranking, so the feed shows what a customer most likely wants to see rather than strictly the newest posts."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Kitchen Stories: customers follow restaurants and see their posts in a feed.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "a", "icon": "restaurant", "label": "Ramen Bar", "x": 0.08, "y": 0.1 },
+          { "id": "b", "icon": "kitchen", "label": "Chef Ama", "caption": "3M followers", "x": 0.08, "y": 0.9, "tint": "warn" },
+          { "id": "f", "icon": "newspaper", "label": "your feed", "x": 0.55, "y": 0.5, "tint": "accent" },
+          { "id": "u", "icon": "phone", "label": "customer", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "a", "to": "f" },
+          { "from": "b", "to": "f" },
+          { "from": "f", "to": "u" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Two ways to build the feed.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Fan-out on read",
+            "items": [{ "icon": "search", "label": "gather at open" }],
+            "text": "Fetch recent posts from everyone you follow, then merge."
+          },
+          {
+            "label": "Fan-out on write",
+            "tint": "accent",
+            "items": [{ "icon": "send", "label": "push at post" }],
+            "text": "Copy each new post's ID into every follower's feed."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "A customer follows 300 kitchens. With fan-out on read, what does opening the app cost?",
+      "options": [
+        "Fetching recent posts from 300 accounts and merging them, every open",
+        "One lookup",
+        "Nothing until they scroll"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "300 lookups per open, times millions of opens a day." },
+        "wrong": { "body": "Every open gathers from every followed account and merges the results." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "With fan-out on write, Chef Ama posts once. What happens?",
+      "options": [
+        "Her post ID is written into 3 million feeds",
+        "One row is written",
+        "Followers are notified by email"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Reads are cheap, but one post becomes millions of writes." },
+        "wrong": { "body": "Fan-out on write copies the ID to every follower's feed." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Fan-out on write runs as background work, through a queue.",
+      "visual": {
+        "template": "steps",
+        "title": "publishing a post",
+        "in": { "icon": "image", "label": "new post" },
+        "out": { "icon": "newspaper", "label": "followers' feeds" },
+        "steps": ["Store the post", "Queue a fan-out job", "Workers page through followers", "Prepend the ID to each feed"]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "A fan-out worker may retry a batch, so prepending to a feed must be idempotent.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Store feeds as sets ordered by time, so adding the same ID twice changes nothing." },
+        "wrong": { "title": "It's true", "body": "Jobs retry. A post shouldn't appear twice in anyone's feed." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "The hybrid: fan out on write for ordinary accounts, pull the few huge accounts at read time.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "s", "icon": "list-ordered", "label": "stored feed", "caption": "pushed IDs", "x": 0.1, "y": 0.15 },
+          { "id": "c", "icon": "kitchen", "label": "huge accounts", "caption": "pulled at read", "x": 0.1, "y": 0.85, "tint": "warn" },
+          { "id": "m", "icon": "merge", "label": "merge and rank", "x": 0.55, "y": 0.5, "tint": "accent" },
+          { "id": "u", "icon": "phone", "label": "feed", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "s", "to": "m" },
+          { "from": "c", "to": "m" },
+          { "from": "m", "to": "u" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why does the hybrid work well?",
+      "options": [
+        "A customer follows only a few huge accounts, so the read-time merge stays small",
+        "Huge accounts post less",
+        "It avoids storing feeds"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Millions of writes are avoided, and each read pulls just a handful of extra lists." },
+        "wrong": { "body": "Few huge accounts per customer means a cheap merge, and no huge fan-outs." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Each feed is a short list of post IDs in a cache. Post details come from a separate post cache.",
+      "visual": {
+        "template": "code",
+        "title": "feed:user:7731",
+        "language": "text",
+        "code": "[p_99812, p_99790, p_99641, ...]\n→ keep the newest 500 IDs\n→ fetch details: MGET post:p_99812 ..."
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Why store IDs instead of whole posts in each feed?",
+      "options": [
+        "A post is stored once; edits and deletions show everywhere at once",
+        "IDs are easier to rank",
+        "Caches can't store text"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "And copying a 2 KB post into 3 million feeds would cost 6 GB per post." },
+        "wrong": { "body": "Normalise the post: one copy, referenced by ID from every feed." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Forty percent of followers haven't opened the app in a month. What should fan-out do for them?",
+      "options": [
+        "Skip them, and build their feed on read if they come back",
+        "Fan out to them as usual",
+        "Delete their accounts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Don't keep warm feeds nobody reads. A returning user waits a moment once." },
+        "wrong": { "body": "Writing feeds nobody reads wastes work. Rebuild them on return." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Ranking: score each candidate post instead of sorting strictly by time.",
+      "visual": {
+        "template": "table",
+        "columns": ["Post", "Age", "Signals", "Score"],
+        "rows": [
+          { "cells": ["Ramen Bar special", "2 h", "ordered there 5×", "0.91"] },
+          { "cells": ["Chef Ama video", "20 min", "watches her videos", "0.84"] },
+          { "cells": ["Pizza place menu", "10 min", "never ordered", "0.22"] }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which signals are reasonable for ranking Kitchen Stories?",
+      "options": [
+        { "text": "How recent the post is", "correct": true },
+        { "text": "How often the customer orders from that kitchen", "correct": true },
+        { "text": "Whether the kitchen is open and delivers to them now", "correct": true },
+        { "text": "The post's database shard", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Rank by what's useful to this customer right now." },
+        "wrong": { "body": "Freshness, affinity and relevance matter. Shards don't." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Fan out on write, or pull at read time?",
+      "bins": [
+        { "icon": "send", "label": "on write" },
+        { "icon": "search", "label": "on read" }
+      ],
+      "items": [
+        { "text": "A local café with 800 followers", "bin": 0 },
+        { "text": "A restaurant with 20,000 followers", "bin": 0 },
+        { "text": "Chef Ama, 3 million followers", "bin": 1 },
+        { "text": "A national chain, 5 million followers", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pick a follower threshold; above it, pull at read time." },
+        "wrong": { "body": "Push for ordinary accounts; pull for the few huge ones." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The hybrid is how large social networks do it.",
+      "visual": {
+        "template": "fact",
+        "company": "Twitter",
+        "icon": "newspaper",
+        "text": "Twitter engineers have described writing each tweet's ID into followers' cached home timelines on write, while tweets from accounts with very large followings were merged in when a timeline was read."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Fan-out on read is cheap to write and costly to read; on write, the reverse.",
+        "The hybrid pushes ordinary accounts and pulls huge ones at read time.",
+        "Store feeds as cached ID lists; skip inactive followers.",
+        "Rank candidates by freshness and relevance, not just time."
+      ]
+    }
+  ]
+}

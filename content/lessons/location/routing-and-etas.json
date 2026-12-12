@@ -1,0 +1,282 @@
+{
+  "description": "Estimate how long a delivery will take: road graphs, Dijkstra and A*, precomputed shortcuts for speed, splitting the map, live traffic, and learning ETAs from past trips.",
+  "overview": [
+    "The Dashbite app promises a delivery time before the customer has even ordered, and dispatch needs travel times from every free courier to the restaurant every few seconds. Straight-line distance is a poor guess. A river, a one-way system or a closed bridge can turn five hundred metres into three kilometres. To estimate travel time well you need the road network itself.",
+    "This lesson treats roads as a graph: junctions are nodes, road segments are edges, and each edge has a travel time. Dijkstra's algorithm finds the fastest path by exploring outwards from the start in order of time, and A* speeds it up by heading towards the destination first. On a city-sized graph both are too slow for thousands of queries a second, so real routing engines precompute shortcuts once, for example by contraction hierarchies, which let a query skip most of the graph. You will also split the map into regions, much like the cells from earlier in this unit, so each server only holds part of it.",
+    "Roads change during the day, so edge times are updated from live traffic, which comes from the courier pings you stored in the last lesson. The route is not the whole delivery either: the restaurant's preparation time, parking and finding the door all add minutes. You will see how Dashbite combines the routing estimate with a model trained on past deliveries, and why it measures its ETAs against what actually happened."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Straight-line distance ignores the river.",
+      "visual": {
+        "template": "bars",
+        "unit": "km from restaurant to customer",
+        "values": [
+          { "label": "straight line", "value": 0.5, "tint": "warn" },
+          { "label": "by road", "value": 3.2, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Roads as a graph: junctions are nodes, road segments are edges weighted by travel time.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "r", "icon": "restaurant", "label": "restaurant", "x": 0.05, "y": 0.5 },
+          { "id": "a", "icon": "circle-dot", "label": "A", "x": 0.35, "y": 0.1 },
+          { "id": "b", "icon": "circle-dot", "label": "B", "x": 0.35, "y": 0.9 },
+          { "id": "c", "icon": "circle-dot", "label": "C", "x": 0.65, "y": 0.5 },
+          { "id": "h", "icon": "user", "label": "customer", "x": 0.95, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "r", "to": "a", "label": "2 min" },
+          { "from": "r", "to": "b", "label": "1 min" },
+          { "from": "a", "to": "c", "label": "2 min" },
+          { "from": "b", "to": "c", "label": "5 min" },
+          { "from": "c", "to": "h", "label": "1 min" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "What's the fastest route from the restaurant to the customer?",
+      "options": ["Via A and C: 5 minutes", "Via B and C: 7 minutes", "Via B only: 1 minute"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "2 + 2 + 1 = 5. Starting with the shortest edge isn't always fastest."
+        },
+        "wrong": { "body": "Via A: 2 + 2 + 1 = 5. Via B: 1 + 5 + 1 = 7." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Dijkstra's algorithm settles junctions in order of travel time from the start, until it reaches the destination.",
+      "visual": {
+        "template": "steps",
+        "title": "Dijkstra",
+        "in": { "icon": "restaurant", "label": "start" },
+        "out": { "icon": "user", "label": "fastest time" },
+        "steps": [
+          "Take the closest unsettled junction",
+          "Settle it",
+          "Update times to its neighbours",
+          "Repeat until the destination is settled"
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A* adds a guess of the remaining time, such as straight-line distance at top speed. What does that change?",
+      "options": [
+        "It explores towards the destination first, settling far fewer junctions",
+        "It finds a slower route",
+        "Nothing"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "As long as the guess never overestimates, the route is still the fastest."
+        },
+        "wrong": {
+          "body": "The guess steers the search towards the goal, so it explores much less."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Even A* is too slow for thousands of queries a second on a city graph. Precomputed shortcuts skip most of it.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms per route, city of 2M junctions",
+        "values": [
+          { "label": "Dijkstra", "value": 900, "tint": "wrong" },
+          { "label": "A*", "value": 250, "tint": "warn" },
+          { "label": "with shortcuts", "value": 1, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Contraction hierarchies add shortcut edges ahead of time, like “ring road entrance to exit: 6 min”. What's the trade-off?",
+      "options": [
+        "Fast queries, but shortcuts must be recomputed when edge times change",
+        "Slower queries, but less memory",
+        "Wrong routes in exchange for speed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Like a cache or rollup: precompute once, pay again when the data changes."
+        },
+        "wrong": {
+          "body": "Routes stay correct and fast; the cost is redoing work when traffic changes."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The country's graph is too big for one server. Split it into regions and connect them at their borders.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "a", "icon": "map", "label": "region: Lisbon", "x": 0.15, "y": 0.5 },
+          { "id": "b", "icon": "map", "label": "region: Porto", "x": 0.85, "y": 0.5 },
+          {
+            "id": "x",
+            "icon": "signpost",
+            "label": "border junctions",
+            "x": 0.5,
+            "y": 0.5,
+            "tint": "accent"
+          }
+        ],
+        "edges": [
+          { "from": "a", "to": "x", "both": true },
+          { "from": "x", "to": "b", "both": true }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Most Dashbite routes start and end within one region, so most queries touch one server.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Deliveries are local. Cross-region routes are rare and use border junctions."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Delivery trips are short, so they rarely leave one region."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Where do live edge times come from?",
+      "options": [
+        "Recent courier pings matched to road segments",
+        "A fixed speed limit per road",
+        "Customer reviews"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The location history from the last lesson, turned into speeds per segment."
+        },
+        "wrong": { "body": "Couriers' own speeds on each road give fresh travel times." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "The route is only part of the delivery time. The kitchen cooks while the courier rides over, so only the leftover wait adds to it.",
+      "visual": {
+        "template": "bars",
+        "unit": "minutes",
+        "values": [
+          { "label": "courier to restaurant", "value": 6 },
+          { "label": "wait for food", "value": 8 },
+          { "label": "pickup", "value": 2 },
+          { "label": "drive", "value": 9 },
+          { "label": "park and find door", "value": 4 }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "How should Dashbite predict the whole delivery time?",
+      "options": [
+        "Combine the routing estimate with a model trained on past deliveries",
+        "Use the routing estimate alone",
+        "Use a fixed 30 minutes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The model learns prep times, pickup waits and tricky buildings that routing can't see."
+        },
+        "wrong": { "body": "Routing covers the drive. Past deliveries teach the rest." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which inputs help an ETA model?",
+      "options": [
+        { "text": "The restaurant's recent preparation times", "correct": true },
+        { "text": "Time of day and weather", "correct": true },
+        { "text": "The route's live travel time", "correct": true },
+        { "text": "The customer's name", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Anything that changes how long things take is useful."
+        },
+        "wrong": { "body": "Prep times, conditions and live routes matter. Names don't." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "How should Dashbite know whether its ETAs are good?",
+      "options": [
+        "Compare each promise with the actual delivery time, and track the error",
+        "Ask customers if they liked the ETA",
+        "Assume the model is right"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Track how often deliveries are late versus the promise, by city and hour."
+        },
+        "wrong": { "body": "Measure promised against actual. It's an SLO for a prediction." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Routing engines you can run yourself use these ideas.",
+      "visual": {
+        "template": "fact",
+        "company": "OSRM",
+        "icon": "route",
+        "text": "The Open Source Routing Machine computes routes on OpenStreetMap data and supports contraction hierarchies, answering continental-scale route queries in milliseconds after the graph has been preprocessed."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Roads are a graph; Dijkstra and A* find the fastest path.",
+        "Precomputed shortcuts make queries fast but need updating when times change.",
+        "Split the graph into regions; most deliveries stay in one.",
+        "ETAs combine live routing with a model of everything else, checked against reality."
+      ]
+    }
+  ]
+}

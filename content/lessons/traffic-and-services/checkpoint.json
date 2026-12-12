@@ -1,0 +1,259 @@
+{
+  "description": "Checkpoint for the Traffic and services unit: load balancing, stateless servers, service discovery, API styles, auth and encryption.",
+  "overview": [
+    "This checkpoint covers the Traffic and services unit in eighteen questions. It opens at the front door: choosing between layer 4 and layer 7 balancers, picking a balancing rule for requests of very different lengths, designing health checks and draining a server before a deploy. Then it moves to the servers behind the balancer, asking what may stay in a server's memory, what sticky sessions cost, and how to autoscale without starting new servers cold.",
+    "The middle section is about services talking to services. You will decide when splitting out a service is worth it, keep calls working when the registry is briefly down, place retries in one layer rather than two, and match Dashbite's partners, internal services and mobile app to REST, gRPC and GraphQL, including the N+1 problem that hides inside innocent queries.",
+    "The final questions are about trust. You will separate authentication from authorization, decide how long tokens should live and how to revoke them, give a partner the narrowest OAuth scope, and catch a missing ownership check. Then you will match threats to defences: TLS and mutual TLS, encryption at rest, secrets managers with rotation, and tokenization. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "Dashbite wants to route `/partners/*` to a separate fleet and end TLS at the balancer. Which kind does it need?",
+      "options": ["Layer 7", "Layer 4", "DNS round robin"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Paths and TLS termination need a balancer that understands HTTP." },
+        "wrong": { "body": "Layer 4 only sees connections. Paths and TLS are layer 7 jobs." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "match",
+      "prompt": "Match each situation to a balancing rule.",
+      "pairs": [
+        { "left": "Requests take 5 ms to 3 s", "right": "Least connections" },
+        { "left": "Some servers are twice as large", "right": "Weighted" },
+        { "left": "Each user's data is cached on one server", "right": "Consistent hashing" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Unequal work, unequal servers, and affinity each have their own rule." },
+        "wrong": { "body": "Variable requests: least connections. Uneven servers: weights. Affinity: consistent hashing." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "A good readiness check fails whenever the shared database is slow.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Then every server fails at once. Readiness should be about the server itself, and balancers should fail open." },
+        "wrong": { "title": "It's false", "body": "A shared dependency would remove all servers together. Check what's specific to the server." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "order",
+      "prompt": "Remove a server for a deploy without dropping requests.",
+      "items": [
+        "Mark it draining",
+        "Stop sending it new requests",
+        "Let in-flight requests finish",
+        "Update it",
+        "Return it once /ready passes"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Drain, finish, update, and only then return." },
+        "wrong": { "body": "Drain first, wait for in-flight work, update, then re-add after readiness passes." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Can it stay in a server's memory?",
+      "bins": [
+        { "icon": "server", "label": "on the server" },
+        { "icon": "database", "label": "shared store" }
+      ],
+      "items": [
+        { "text": "A rebuildable cache of popular menus", "bin": 0 },
+        { "text": "Variables for the current request", "bin": 0 },
+        { "text": "The customer's cart", "bin": 1 },
+        { "text": "A login session", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Only data you can lose or rebuild stays on the server." },
+        "wrong": { "body": "Carts and sessions must survive the server. Request data and rebuildable caches can stay." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "multi",
+      "prompt": "What do sticky sessions cost?",
+      "options": [
+        { "text": "Uneven load when some users are much busier", "correct": true },
+        { "text": "Lost sessions when a server dies", "correct": true },
+        { "text": "Slower scale-in and deploys", "correct": true },
+        { "text": "They need a shared session store", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stickiness makes each server precious." },
+        "wrong": { "body": "Uneven load, lost sessions and awkward scaling are the costs. A shared store is the alternative." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Failover DNS records for Dashbite's regions have a 1-hour TTL. What should change?",
+      "options": ["Lower the TTL to about a minute", "Raise it to a day", "Nothing; TTLs don't matter for failover"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Clients cache answers for the TTL. A short TTL makes a regional switch take effect quickly." },
+        "wrong": { "body": "Cached DNS answers live for the TTL, so long TTLs make failover slow." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Autoscaling adds servers during a spike, and the balancer floods them before their caches warm. Which fix belongs on the balancer?",
+      "options": ["Slow start for new servers", "Larger health check timeouts", "Turn off least connections forever"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A slow-start ramp gives new servers a growing share of traffic as they warm." },
+        "wrong": { "body": "Ramp new servers up gradually with slow start, and warm them before they report ready." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "Which are good reasons to split part of Dashbite into its own service?",
+      "options": [
+        { "text": "Its team must deploy independently", "correct": true },
+        { "text": "It needs very different scaling", "correct": true },
+        { "text": "Its failures must not reach checkout", "correct": true },
+        { "text": "Network calls are faster than function calls", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Teams, scale and isolation, paid for with network calls." },
+        "wrong": { "body": "Network calls are slower. Split for independence, scaling or isolation." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The service registry is unreachable for a minute. What should callers do?",
+      "options": ["Use their last known list of instances", "Stop all calls", "Guess addresses"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A slightly stale list keeps calls flowing." },
+        "wrong": { "body": "Cache the registry's answers and keep using them while it's away." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "If the mesh retries twice and the code retries three times, one failure can cause more than six attempts.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Retries multiply across layers. Retry in one place." },
+        "wrong": { "title": "It's true", "body": "Layers multiply: (1 + 2) × (1 + 3) = 12 attempts in the worst case." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Match each caller to an API style.",
+      "pairs": [
+        { "left": "Partner integrations", "right": "REST" },
+        { "left": "High-volume calls between services", "right": "gRPC" },
+        { "left": "App screens that need custom shapes", "right": "GraphQL" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Reach for outsiders, efficiency inside, flexibility for the app." },
+        "wrong": { "body": "Partners: REST. Services: gRPC. App screens: GraphQL." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A GraphQL list of 50 restaurants triggers 51 database queries. What's the fix?",
+      "options": ["Batch the per-restaurant lookups", "Add a read replica", "Switch to gRPC"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A batching loader turns 50 lookups into one query." },
+        "wrong": { "body": "It's the N+1 problem. Batch the lookups." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "Changing order status with `GET /orders/981?status=cancelled` is fine if it's documented.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Caches, crawlers and prefetchers assume GET is safe. Use POST or PATCH." },
+        "wrong": { "title": "It's false", "body": "GET must never change state, whatever the documentation says." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Dashbite wants to lock out a stolen phone within minutes. What token design does that?",
+      "options": [
+        "15-minute access tokens plus a revocable refresh token",
+        "30-day access tokens",
+        "No expiry, but a longer signature"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Revoke the refresh token and the access token runs out within 15 minutes." },
+        "wrong": { "body": "Short access tokens with revocable refresh tokens cap how long a stolen token works." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A kitchen display only shows incoming orders. Which OAuth scope should it get?",
+      "options": ["orders:read", "orders:write", "menus:write and orders:write"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Least privilege: a leaked display token can only read." },
+        "wrong": { "body": "It only reads orders, so give it orders:read." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "sort",
+      "prompt": "Gateway or owning service?",
+      "bins": [
+        { "icon": "gateway", "label": "gateway" },
+        { "icon": "service", "label": "service" }
+      ],
+      "items": [
+        { "text": "Token signature and expiry", "bin": 0 },
+        { "text": "Required scope present", "bin": 0 },
+        { "text": "This order belongs to the caller", "bin": 1 },
+        { "text": "This staff member works at this restaurant", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Generic checks at the edge; ownership where the data lives." },
+        "wrong": { "body": "The gateway checks tokens and scopes; services check ownership." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "match",
+      "prompt": "Match each threat to a defence.",
+      "pairs": [
+        { "left": "A compromised machine sniffing calls", "right": "Mutual TLS" },
+        { "left": "A stolen backup", "right": "Encryption at rest" },
+        { "left": "A leaked database password", "right": "Rotation via a secrets manager" },
+        { "left": "Card numbers in a breach", "right": "Tokenization" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Each defence covers a different escape route." },
+        "wrong": { "body": "mTLS for traffic, encryption at rest for media, rotation for secrets, tokens for cards." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "recap",
+      "title": "Traffic and services, covered",
+      "points": [
+        "Balancers spread work; health checks, draining and slow start keep it safe.",
+        "Stateless servers make autoscaling and deploys painless.",
+        "Services find each other through registries, balancers, DNS or a mesh.",
+        "Pick API styles per caller, and check identity, scope and ownership everywhere."
+      ]
+    }
+  ]
+}

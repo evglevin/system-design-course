@@ -1,0 +1,339 @@
+{
+  "description": "Commit atomically across databases: prepare and commit phases, in-doubt participants and blocking, Try-Confirm/Cancel, and when to choose a saga instead.",
+  "overview": [
+    "In the sagas lesson Dashbite coordinated an order across services by committing each step locally and undoing completed steps with compensations when something failed. Along the way, other parts of the system could see the in-between states, which is why sagas need pending states. There is an older alternative that promises more: two-phase commit, which makes changes in several databases become visible together or not at all.",
+    "You will follow it step by step for an order paid partly with wallet credit, where the order and the wallet live in different databases. In the first phase a coordinator asks every participant to prepare: to make its changes durable and promise it can commit. Only if every participant votes yes does the coordinator record the decision and tell them all to commit. It is simple and genuinely atomic.",
+    "Then you will find its famous weakness. A participant that has voted yes has given up the right to decide on its own. If the coordinator crashes before announcing the decision, that participant is left in doubt, holding its locks, until the coordinator comes back. You will compare this blocking behaviour with sagas, see why modern distributed databases run two-phase commit between replicated consensus groups so a single crash cannot stall it, and meet Try-Confirm/Cancel, a reservation-based pattern that gives services some of two-phase commit's guarantees without a shared transaction manager."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "An order paid partly with €5 of wallet credit touches two databases. Both changes must happen, or neither.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.1, "y": 0.5 },
+          {
+            "id": "o",
+            "icon": "database",
+            "label": "orders DB",
+            "caption": "insert order",
+            "x": 0.85,
+            "y": 0.1
+          },
+          {
+            "id": "w",
+            "icon": "wallet",
+            "label": "wallet DB",
+            "caption": "credit −€5",
+            "x": 0.85,
+            "y": 0.9
+          }
+        ],
+        "edges": [{ "from": "c", "to": "o" }, { "from": "c", "to": "w" }]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "order",
+      "prompt": "Put two-phase commit in order.",
+      "items": [
+        "Coordinator asks each database to prepare",
+        "Each writes its changes durably, keeps its locks, and votes yes",
+        "Coordinator records “commit” in its own log",
+        "Coordinator tells every participant to commit",
+        "Participants commit and release their locks"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Phase one collects promises; phase two announces one decision to everyone."
+        },
+        "wrong": {
+          "body": "Prepare and vote, log the decision, then commit everywhere and release locks."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "What has the wallet database promised by voting yes?",
+      "options": [
+        "To commit if told, even after a crash, and not to back out on its own",
+        "Nothing until the commit arrives",
+        "That it has already committed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A yes vote is binding. The participant must be able to commit whatever happens."
+        },
+        "wrong": {
+          "body": "Voting yes means “I can and will commit if you say so”. It can no longer abort alone."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "The wallet votes no because the customer's credit is too low. What happens?",
+      "options": [
+        "The coordinator tells everyone to abort",
+        "Only the order is committed",
+        "The coordinator retries until it says yes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Any no means abort for all. Nobody ever sees the order without the payment."
+        },
+        "wrong": { "body": "Commit needs every yes. One no aborts the whole transaction." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Now the weakness. The coordinator crashes after both voted yes, before it sends the decision.",
+      "visual": {
+        "template": "log",
+        "title": "two-phase commit tx 7731",
+        "lines": [
+          { "time": "19:20:01.10", "level": "info", "text": "orders DB: prepared, voted yes" },
+          { "time": "19:20:01.11", "level": "info", "text": "wallet DB: prepared, voted yes" },
+          { "time": "19:20:01.12", "level": "error", "text": "coordinator crashed" },
+          {
+            "time": "19:20:30.00",
+            "level": "warn",
+            "text": "wallet DB: tx 7731 in doubt, locks held"
+          },
+          {
+            "time": "19:24:10.00",
+            "level": "warn",
+            "text": "orders DB: 412 transactions waiting on locks"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "The in-doubt wallet database can safely decide to abort on its own after a timeout.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The coordinator may have logged “commit” and told the orders DB. Aborting alone could break atomicity."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "It doesn't know the decision. The other side might already have committed."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the practical effect of a participant staying in doubt?",
+      "options": [
+        "Its locks stay held, blocking other work until the coordinator recovers",
+        "Nothing; it continues normally",
+        "It loses the data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "That's why two-phase commit is called a blocking protocol."
+        },
+        "wrong": {
+          "body": "In-doubt participants keep their locks, so everything touching those rows waits."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Two-phase commit and sagas make opposite trade-offs.",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "Two-phase commit", "Saga"],
+        "rows": [
+          { "cells": ["Others see", "all or nothing", "steps in between"] },
+          { "cells": ["Undo", "never needed", "compensations"] },
+          { "cells": ["If coordinator fails", "participants block", "steps continue later"] },
+          { "cells": ["Needs", "participants that support it", "just local transactions"] }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "sort",
+      "prompt": "Two-phase commit or a saga?",
+      "bins": [
+        { "icon": "handshake", "label": "two-phase commit" },
+        { "icon": "workflow", "label": "saga" }
+      ],
+      "items": [
+        { "text": "Rows on two shards of one distributed database", "bin": 0 },
+        { "text": "Two tables in one database that supports XA", "bin": 0 },
+        { "text": "Order across payments, restaurant and dispatch services", "bin": 1 },
+        { "text": "Charging an external payment provider", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Two-phase commit fits inside one system that supports it; sagas cross services and companies."
+        },
+        "wrong": {
+          "body": "Outside services and providers can't join a prepare phase. Shards of one database can."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Distributed databases such as Spanner use two-phase commit between shards. Why doesn't one crash block them?",
+      "options": [
+        "Each participant and the coordinator are replicated consensus groups, so a new leader takes over",
+        "They never crash",
+        "They skip the prepare phase"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The decision is stored by a majority, so a replacement leader knows it and finishes the protocol."
+        },
+        "wrong": {
+          "body": "Running each role on a Raft or Paxos group removes the single coordinator that could vanish."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Try-Confirm/Cancel: each service first reserves, then confirms or cancels. Reservations are visible as “held”, not as done.",
+      "visual": {
+        "template": "steps",
+        "title": "wallet credit with TC/C",
+        "in": { "icon": "cart", "label": "checkout" },
+        "out": { "icon": "check", "label": "credit spent" },
+        "steps": [
+          "Try: wallet holds €5 (not yet spent)",
+          "Try: orders creates a pending order",
+          "All tries succeeded: confirm both",
+          "Any try failed: cancel the holds"
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "How is Try-Confirm/Cancel safer than a saga that spends the credit straight away?",
+      "options": [
+        "Held credit can't be spent elsewhere, and cancelling just releases it",
+        "It needs no network calls",
+        "It never fails"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Nothing is truly done until confirm, so undoing is a release, not a refund."
+        },
+        "wrong": {
+          "body": "The reservation blocks other use and makes cancel simple: release the hold."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "Confirm and cancel calls must be idempotent and retried until they succeed.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A lost confirm would leave credit held forever. Retry with idempotency keys, as in the async unit."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Every hold must end in confirm or cancel, so those calls are retried and must be safe to repeat."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which are good fits for two-phase commit?",
+      "options": [
+        { "text": "A transaction across shards inside one distributed database", "correct": true },
+        {
+          "text": "Writing to a database and a message broker that both support it",
+          "correct": true
+        },
+        { "text": "A booking with an external airline's API", "correct": false },
+        { "text": "A workflow across ten independent teams' services", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Two-phase commit needs participants that can prepare and wait. Independent services and outside APIs usually can't."
+        },
+        "wrong": {
+          "body": "Use it where every participant supports prepare. Outside APIs and loosely coupled services call for sagas."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Property of two-phase commit or of a saga?",
+      "bins": [
+        { "icon": "handshake", "label": "two-phase commit" },
+        { "icon": "workflow", "label": "saga" }
+      ],
+      "items": [
+        { "text": "No intermediate state is ever visible", "bin": 0 },
+        { "text": "Locks held across the whole protocol", "bin": 0 },
+        { "text": "Each step commits on its own", "bin": 1 },
+        { "text": "Failures are undone with compensations", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Atomic visibility costs locks and blocking; independent steps cost compensations."
+        },
+        "wrong": {
+          "body": "Two-phase commit: atomic, with locks held. Sagas: local commits, with compensations."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "The protocol has been standardised for decades.",
+      "visual": {
+        "template": "fact",
+        "company": "X/Open",
+        "icon": "book-open",
+        "text": "The XA standard, published by X/Open in 1991, defines how a transaction manager runs two-phase commit across databases and message queues that implement it."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Two-phase commit: everyone prepares and votes, then one decision is applied everywhere.",
+        "A yes vote is binding, so a lost coordinator leaves participants blocked and in doubt.",
+        "Replicating the coordinator and participants with consensus removes the block.",
+        "Across services and outside APIs, use sagas or Try-Confirm/Cancel."
+      ]
+    }
+  ]
+}

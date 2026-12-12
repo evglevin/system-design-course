@@ -1,0 +1,280 @@
+{
+  "description": "Fetch pages from many websites politely and efficiently: a URL frontier, per-site rate limits, robots.txt, skipping seen URLs and duplicate pages, traps and recrawling.",
+  "overview": [
+    "Many Dashbite restaurants keep their real menus, prices and opening hours on their own websites and forget to update Dashbite. With their permission, Dashbite now crawls those sites every day and flags differences for the restaurant to confirm. Ten thousand sites, some of them small and fragile, some huge chain sites with thousands of pages, turn a simple fetch loop into a careful piece of engineering.",
+    "This lesson builds the crawler from parts you know. The frontier is a set of queues of URLs waiting to be fetched, split per site so that no site is hit too often: politeness is just rate limiting from the APIs unit, applied by the client to protect someone else's server. Before crawling a site, the crawler reads its robots.txt and follows its rules. Fetched pages go to object storage, and a parser extracts links, which go back into the frontier.",
+    "The web repeats itself, so you will avoid repeated work twice over. A Bloom filter, from the storage engines lesson, remembers which URLs have already been seen in a small amount of memory, and a hash of each page's content spots the same page under different URLs. You will recognise crawler traps such as endless calendar pages and limit how deep and how many pages a site may take. Finally, you will decide how often to revisit each page, crawling pages that change often more frequently, and sending conditional requests so unchanged pages cost almost nothing."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The crawler's loop.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "f",
+            "icon": "list-ordered",
+            "label": "frontier",
+            "x": 0.1,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "w", "icon": "download", "label": "fetchers", "x": 0.4, "y": 0.1 },
+          { "id": "s", "icon": "bucket", "label": "page store", "x": 0.75, "y": 0.1 },
+          { "id": "p", "icon": "scan", "label": "parser", "x": 0.75, "y": 0.9 },
+          { "id": "d", "icon": "filter", "label": "seen filter", "x": 0.4, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "f", "to": "w" },
+          { "from": "w", "to": "s" },
+          { "from": "s", "to": "p" },
+          { "from": "p", "to": "d", "label": "links" },
+          { "from": "d", "to": "f", "label": "new only" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "A chain's site has 4,000 menu pages. Fetching them all at once from 200 workers would…",
+      "options": [
+        "Overload a server Dashbite doesn't own, and get the crawler blocked",
+        "Finish faster with no downside",
+        "Be ignored by the site"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Crawling is someone else's traffic. Be a polite client."
+        },
+        "wrong": {
+          "body": "200 parallel requests can take down a small site, and you'll be blocked."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Politeness: one queue per site, and a minimum gap between requests to the same site.",
+      "visual": {
+        "template": "table",
+        "columns": ["Site queue", "Waiting URLs", "Next fetch allowed"],
+        "rows": [
+          { "cells": ["ramenbar.example", "12", "now"] },
+          { "cells": ["burgerbarn.example", "3,940", "in 2 s"] },
+          { "cells": ["pizzaplace.example", "4", "in 9 s"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "With per-site queues, workers can stay busy by fetching from other sites while one site waits.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Throughput comes from many sites in parallel, not hammering one."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "While one site's gap runs, workers pick from sites that are ready."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Each site's robots.txt says what crawlers may fetch.",
+      "visual": {
+        "template": "code",
+        "title": "burgerbarn.example/robots.txt",
+        "language": "text",
+        "code": "User-agent: *\nDisallow: /checkout/\nDisallow: /account/\nCrawl-delay: 2"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "What should the crawler do with this robots.txt?",
+      "options": [
+        "Skip /checkout/ and /account/, and wait 2 s between requests",
+        "Ignore it; Dashbite has the restaurant's permission",
+        "Only fetch /checkout/"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Cache it per site and refresh it daily." },
+        "wrong": { "body": "Respect the rules and the delay, even with permission." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Pages link to the same URLs over and over. How do you avoid re-queuing them cheaply?",
+      "options": [
+        "A Bloom filter of seen URLs, checked before adding to the frontier",
+        "A database query per link",
+        "Fetch them again"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Millions of URLs in a few megabytes. A rare false positive skips one page."
+        },
+        "wrong": { "body": "A Bloom filter answers “probably seen” from memory, very cheaply." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "The Bloom filter might wrongly say a new URL was already seen.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "False positives skip a page now and then. That's acceptable for a crawler."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Bloom filters can give false positives, never false negatives."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "`/menu`, `/menu?ref=ig` and `/Menu/` all return the same page. How do you avoid processing it three times?",
+      "options": [
+        "Normalise URLs, and hash page content to spot duplicates",
+        "Process all three",
+        "Only crawl home pages"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Content hashes, like the dedup lesson, catch what URL rules miss."
+        },
+        "wrong": { "body": "Normalise URLs first, then compare content hashes." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "A crawler trap: links that generate endless new URLs.",
+      "visual": {
+        "template": "log",
+        "title": "frontier: pizzaplace.example",
+        "lines": [
+          { "time": "02:00", "text": "/bookings?date=2026-11-15" },
+          { "time": "02:00", "text": "/bookings?date=2026-11-16" },
+          { "time": "02:01", "level": "warn", "text": "/bookings?date=2031-04-02" },
+          { "time": "02:01", "level": "warn", "text": "site queue: 48,000 URLs and growing" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "Which protect against crawler traps?",
+      "options": [
+        { "text": "A page limit per site per crawl", "correct": true },
+        { "text": "A maximum link depth from the home page", "correct": true },
+        { "text": "Ignoring URL patterns known to be endless", "correct": true },
+        { "text": "Adding more fetchers", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Budgets per site keep one strange site from eating the crawl."
+        },
+        "wrong": { "body": "Limit pages and depth, and block known endless patterns." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "sort",
+      "prompt": "Recrawl daily, or monthly?",
+      "bins": [{ "icon": "refresh", "label": "daily" }, { "icon": "calendar", "label": "monthly" }],
+      "items": [
+        { "text": "Today's specials page", "bin": 0 },
+        { "text": "Opening hours page that changed last week", "bin": 0 },
+        { "text": "“About us” page", "bin": 1 },
+        { "text": "Privacy policy", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Crawl in proportion to how often a page actually changes."
+        },
+        "wrong": { "body": "Frequently changing pages get frequent visits; static ones rarely." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "How can a recrawl of an unchanged page cost almost nothing?",
+      "options": [
+        "Send back the ETag, the version tag stored from the last fetch; the site replies 304 Not Modified",
+        "Fetch only the first byte",
+        "Skip it forever"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A conditional request asks “has this changed?”. If not, the 304 reply carries no body to transfer or parse."
+        },
+        "wrong": {
+          "body": "Send the stored ETag in If-None-Match. An unchanged page comes back as a bodyless 304."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "A site starts returning 503 errors. What should the crawler do?",
+      "options": [
+        "Back off that site with increasing delays, and retry later",
+        "Retry immediately until it works",
+        "Mark the restaurant closed"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Backoff from the retries lesson. Don't add load to a struggling site."
+        },
+        "wrong": { "body": "Back off. Fast retries make a struggling site worse." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The open web is crawled continuously.",
+      "visual": {
+        "template": "fact",
+        "company": "Common Crawl",
+        "icon": "globe",
+        "text": "Common Crawl, a non-profit, has published regular crawls of the web since 2008, each with billions of pages, stored as files in public object storage. Its crawler follows robots.txt rules."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A frontier of per-site queues enforces politeness delays.",
+        "Respect robots.txt; back off from struggling sites.",
+        "Bloom filters skip seen URLs; content hashes skip duplicate pages.",
+        "Budget pages per site against traps; recrawl by change rate with conditional requests."
+      ]
+    }
+  ]
+}

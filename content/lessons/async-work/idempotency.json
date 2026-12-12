@@ -15,7 +15,7 @@
         "columns": ["Operation", "Twice =", "Idempotent?"],
         "rows": [
           { "cells": ["Set address to X", "address is X", "yes"] },
-          { "cells": ["Add $5 credit", "$10 added", "no"] }
+          { "cells": ["Add €5 credit", "€10 added", "no"] }
         ],
         "highlight": [
           { "row": 0, "tint": "right" },
@@ -33,7 +33,7 @@
       ],
       "items": [
         { "text": "Set order status to delivered", "bin": 0 },
-        { "text": "Charge the card $20", "bin": 1 },
+        { "text": "Charge the card €20", "bin": 1 },
         { "text": "Delete saved card 3", "bin": 0 },
         { "text": "Add 50 loyalty points", "bin": 1 },
         { "text": "Insert a new order row", "bin": 1 }
@@ -119,8 +119,8 @@
         "lines": [
           { "time": "t1", "level": "info", "text": "req A: key 5d1c… not found" },
           { "time": "t1", "level": "info", "text": "req B: key 5d1c… not found" },
-          { "time": "t2", "level": "warn", "text": "req A: charge $24.50" },
-          { "time": "t2", "level": "warn", "text": "req B: charge $24.50" }
+          { "time": "t2", "level": "warn", "text": "req A: charge €24.50" },
+          { "time": "t2", "level": "warn", "text": "req B: charge €24.50" }
         ]
       }
     },
@@ -168,11 +168,11 @@
     {
       "id": "s12",
       "type": "choice",
-      "prompt": "A key arrives again, but this time the order total is $30 instead of $20. What should the server do?",
+      "prompt": "A key arrives again, but this time the order total is €30 instead of €20. What should the server do?",
       "options": [
         "Reject it: the key was reused for a different request",
-        "Charge the extra $10",
-        "Return the $20 order silently"
+        "Charge the extra €10",
+        "Return the €20 order silently"
       ],
       "answer": 0,
       "check": {

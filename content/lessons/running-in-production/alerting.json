@@ -1,0 +1,251 @@
+{
+  "description": "Wake people only for what matters: symptom-based alerts, burn-rate alerts on error budgets, pages vs tickets, alert fatigue and useful runbooks.",
+  "overview": [
+    "Dashbite's on-call engineers used to get forty alerts a night. A disk at 81%, one server's CPU at 90%, a queue with a few hundred messages. Almost none of them meant a customer was affected, so people learned to swipe them away, and one night they swiped away the alert that did matter. This is alert fatigue, and it makes a monitoring system worse than useless.",
+    "In this lesson you will rebuild Dashbite's alerting around one rule: page a human only when customers are being hurt, or soon will be, and something needs doing now. You will separate symptoms, such as failing checkouts, from causes, such as high CPU, and route each alert to the right place: a page that wakes someone, a ticket for working hours, or nothing at all.",
+    "Then you will connect alerts to the SLOs from the previous lesson. A burn-rate alert asks how fast the error budget is being spent: an error rate fourteen times the sustainable pace will empty a month's budget in two days and deserves a page, while a slow leak can wait for a ticket. You will see why good alerts look at both a long and a short window, so they neither fire on a blip nor keep firing after recovery. Finally you will write the page itself, with a clear summary, a dashboard and a runbook, and treat every alert that needed no action as a bug to fix."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "One night of Dashbite's old alerts. Only one of them mattered.",
+      "visual": {
+        "template": "log",
+        "title": "on-call pager",
+        "lines": [
+          { "time": "01:12", "level": "warn", "text": "disk 81% on logs-3" },
+          { "time": "01:40", "level": "warn", "text": "cpu 92% on api-12" },
+          { "time": "02:05", "level": "warn", "text": "queue emails depth 420" },
+          { "time": "02:31", "level": "warn", "text": "cpu 90% on api-07" },
+          { "time": "03:02", "level": "error", "text": "checkout success rate 94%" },
+          { "time": "03:10", "level": "warn", "text": "disk 82% on logs-3" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Why did the on-call engineer miss the checkout alert at 03:02?",
+      "options": [
+        "Most alerts needed no action, so they'd learned to ignore them",
+        "The checkout alert was too quiet",
+        "Checkout alerts should go to email"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "That's alert fatigue. Every useless page trains people to ignore the next one." },
+        "wrong": { "body": "Noise was the problem: after many pointless pages, the real one looked like all the rest." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Alert on symptoms customers feel. Use causes to explain a symptom, not to wake someone.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Symptom",
+            "tint": "right",
+            "items": [{ "icon": "user", "label": "checkouts failing" }],
+            "text": "Customers are hurt right now."
+          },
+          {
+            "label": "Cause",
+            "tint": "muted",
+            "items": [{ "icon": "cpu", "label": "CPU at 90%" }],
+            "text": "Might matter; often doesn't."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "sort",
+      "prompt": "Page someone now, or open a ticket for working hours?",
+      "bins": [
+        { "icon": "siren", "label": "page" },
+        { "icon": "calendar", "label": "ticket" }
+      ],
+      "items": [
+        { "text": "Checkout success rate falling fast", "bin": 0 },
+        { "text": "Order updates not reaching apps", "bin": 0 },
+        { "text": "Disk will be full in 5 days", "bin": 1 },
+        { "text": "Certificate expires in 3 weeks", "bin": 1 },
+        { "text": "Error budget slowly running down", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Pages are for urgent, customer-facing harm. Everything that can wait for morning is a ticket." },
+        "wrong": { "body": "Page only when customers are hurt now. Slow-moving problems are tickets." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Any server with CPU above 90% should page the on-call engineer.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Busy servers are often fine; autoscaling may already be handling it. Page on the customer symptom instead." },
+        "wrong": { "title": "It's false", "body": "High CPU isn't harm by itself. If it hurts customers, the symptom alert fires anyway." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Burn rate measures how fast you're spending the error budget compared with the pace that would last exactly the window.",
+      "visual": {
+        "template": "table",
+        "columns": ["Burn rate", "28-day budget lasts", "Response"],
+        "rows": [
+          { "cells": ["1", "28 days", "fine"] },
+          { "cells": ["2", "14 days", "ticket"] },
+          { "cells": ["14", "2 days", "page"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Checkout's SLO is 99.9%, so 0.1% of requests may fail. Over the last hour 1.4% failed. What's the burn rate?",
+      "options": ["14", "1.4", "0.14"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "1.4% ÷ 0.1% = 14. At this pace the month's budget is gone in two days: page." },
+        "wrong": { "body": "Divide the error rate by the budget rate: 1.4 ÷ 0.1 = 14." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Over the last 6 hours, 0.2% of checkouts failed. Page or ticket?",
+      "options": ["Ticket: burn rate 2 lasts two weeks", "Page immediately", "Ignore it completely"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.2 ÷ 0.1 = 2. A real problem, but one that can wait for working hours." },
+        "wrong": { "body": "Burn rate 2 empties the budget in 14 days. Worth a ticket, not a 3 a.m. page." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "A one-minute blip and a sustained failure look the same in a five-minute window. Longer windows tell them apart.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "blip (%)", "tint": "warn", "values": [0.1, 3, 0.1, 0.1, 0.1, 0.1, 0.1] },
+          { "label": "sustained (%)", "tint": "wrong", "values": [0.1, 1.5, 1.6, 1.5, 1.7, 1.6, 1.5] }
+        ],
+        "x_labels": ["0", "10", "20", "30", "40", "50", "60"],
+        "caption": "minutes"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Good burn-rate alerts check a 1-hour window and a 5-minute window together. Why the short one?",
+      "options": [
+        "To confirm it's still happening, so the alert stops soon after recovery",
+        "To catch blips faster",
+        "To make the alert fire twice"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The long window proves it's significant; the short one proves it's still going on." },
+        "wrong": { "body": "The long window filters out blips. The short window lets the alert clear quickly once things recover." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "The rule, written down.",
+      "visual": {
+        "template": "code",
+        "title": "alerts/checkout.yaml",
+        "language": "yaml",
+        "code": "alert: CheckoutBudgetFastBurn\nwhen:\n  burn_rate(1h) > 14\n  and burn_rate(5m) > 14\nseverity: page\nrunbook: wiki/runbooks/checkout"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "What should the page itself contain?",
+      "options": [
+        { "text": "What customers are experiencing, in one line", "correct": true },
+        { "text": "A link to the relevant dashboard", "correct": true },
+        { "text": "A link to the runbook", "correct": true },
+        { "text": "Every log line from the last hour", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "A half-awake engineer needs the impact, the graph and the first steps, not a log dump." },
+        "wrong": { "body": "Impact, dashboard and runbook. Logs are one click away when needed." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "A runbook lists the first steps, so nobody has to invent them at 3 a.m.",
+      "visual": {
+        "template": "steps",
+        "title": "runbook: checkout fast burn",
+        "in": { "icon": "siren", "label": "page" },
+        "out": { "icon": "check", "label": "mitigated" },
+        "steps": [
+          "Check for a deploy in the last hour; roll back",
+          "Check payments and PSP status",
+          "Flip kill switches for optional features",
+          "Escalate to the payments team"
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "An alert that paged someone but needed no action should be deleted or downgraded.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Every pointless page is a bug. Fix it, or turn it into a ticket." },
+        "wrong": { "title": "It's true", "body": "Pages that need no action cause fatigue. Treat them as bugs." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put an on-call response in order.",
+      "items": [
+        "The page fires",
+        "Acknowledge it so others know it's handled",
+        "Mitigate the customer impact",
+        "Find and fix the cause",
+        "Review the alert in the postmortem"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Acknowledge, stop the harm, fix, then improve the alert itself." },
+        "wrong": { "body": "Acknowledge, mitigate, fix, then review how the alert performed." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "These numbers come from published practice.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "The Site Reliability Workbook recommends multi-window, multi-burn-rate alerts, for example paging when the burn rate over 1 hour exceeds 14.4, which spends 2% of a 30-day budget."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Alert fatigue makes people miss the alert that matters.",
+        "Page on customer symptoms; use causes to explain them.",
+        "Burn-rate alerts with a long and a short window page on fast budget loss only.",
+        "Every page needs impact, a dashboard and a runbook; useless pages are bugs."
+      ]
+    }
+  ]
+}

@@ -184,6 +184,245 @@ function Balance() {
   )
 }
 
+function LoadBalancer() {
+  return (
+    <>
+      <ellipse cx="88" cy="146" rx="74" ry="6" fill="#302b4d21" stroke="none" />
+      <path
+        d="M73 66Q41 67 37 88l-6-12m6 12 12-6M101 64Q134 65 139 87l-12-6m12 6 5-12"
+        stroke="#6b4ddc"
+        strokeWidth="4"
+      />
+      <g transform="rotate(-5 88 37)">
+        <path d="M47 25 61 14 128 15 128 46 116 57 47 56Z" fill="#8973db" />
+        <path d="M47 25 61 14 128 15 116 26Z" fill="#e1d6ff" />
+        <path d="M47 25 116 26 116 57 46 56Z" fill="#c6b7ff" />
+        <path d="M60 40h10q9 0 10-7h17m-27 7q9 0 10 8h17m-5-19 5 4-5 4m0 7 5 4-5 4" />
+      </g>
+      {['translate(40 119) rotate(-6)', 'translate(135 118) rotate(5)'].map((transform) => (
+        <g key={transform} transform={transform}>
+          <path d="M-30-14 -20-23 29-22 30 14 20 23 -30 22Z" fill="#99dfef" />
+          <path d="M20-13 29-22" />
+          <path d="M-30-14 20-13 20 23 -30 22Z" fill="#b7e7ff" />
+          <path d="M-30 4 20 5 30-4M-5-5H9M-5 14H8" />
+          <path d="M-19-5h.5M-19 13h.5" strokeWidth="6" />
+        </g>
+      ))}
+      <Spark x={88} y={109} />
+    </>
+  )
+}
+
+function PulseMonitor() {
+  return (
+    <>
+      <ellipse cx="86" cy="146" rx="53" ry="6" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(-6 88 79)">
+        <path d="M73 105 70 132 108 132 102 104Z" fill="#8973db" />
+        <path d="M53 140Q54 129 63 129L111 128Q121 128 122 140Z" fill="#c6b7ff" />
+        <path
+          d="M24 37Q24 26 35 26L146 28Q157 28 157 39L156 106Q156 117 146 117L34 116Q24 116 24 106Z"
+          fill="#8973db"
+        />
+        <path
+          d="M19 32Q19 22 30 22L141 23Q152 23 151 35L150 101Q150 112 139 112L29 111Q18 111 18 100Z"
+          fill="#c6b7ff"
+        />
+        <path d="M30 33 140 34 139 93 29 92Z" fill="#c6f7d8" />
+        <path d="M37 50V40h17" stroke="white" />
+        <path d="M40 67 57 66 66 53 77 82 90 44 100 72 109 60 115 66 130 66" strokeWidth="4.5" />
+        <path d="M117 102h11" />
+        <circle cx="139" cy="102" r="4" fill="#ffda71" strokeWidth="2" />
+      </g>
+      <path d="m18 22-7-8m19 4-2-11" stroke="#6b4ddc" strokeWidth="3.5" />
+      <Spark x={155} y={126} />
+    </>
+  )
+}
+
+function IndexTree() {
+  return (
+    <>
+      <ellipse cx="86" cy="141" rx="72" ry="7" fill="#302b4d21" stroke="none" />
+      <g transform="translate(0 1) scale(.8 1) rotate(-6 63 76)">
+        <path d="M17 40 16 111C16 138 107 138 108 111L109 40Z" fill="#a6e3ff" />
+        <path d="M17 40C17 17 109 18 109 40S17 64 17 40Z" fill="#b7e7ff" />
+        <path d="M17 63C18 87 108 86 109 62M16 87C17 112 107 111 108 87" />
+        <path d="M31 38q6-6 28-7M26 57v7m0 17v7m0 17v7" stroke="white" strokeWidth="4" />
+      </g>
+      <g transform="rotate(5 125 100)">
+        <path d="M123 79v20m-26 19V99Q123 98 151 100l1 18" strokeWidth="4" />
+        <path d="M103 61 143 60 144 84 102 85Z" fill="#ffda71" />
+        <path d="M80 114 114 113 115 137 80 136Z" fill="#b9ebc6" />
+        <path d="M135 114 168 115 167 138 134 137Z" fill="#c6b7ff" />
+        <path d="M116 62v21m14-21v21M97 115v20m54-19v20" />
+      </g>
+      <Spark x={137} y={30} />
+    </>
+  )
+}
+
+function LeaderElection() {
+  return (
+    <>
+      <ellipse cx="89" cy="146" rx="69" ry="6" fill="#302b4d21" stroke="none" />
+      <path d="M36 116 86 65 139 116Q88 120 36 116Z" strokeWidth="4" />
+      <circle cx="36" cy="117" r="24" fill="#a6e3ff" />
+      <circle cx="139" cy="116" r="24" fill="#b9ebc6" />
+      <circle cx="86" cy="66" r="29" fill="#c6b7ff" />
+      <path d="M22 114q1-9 12-12m91 11q2-9 12-11M68 68q0-9 7-14" stroke="white" strokeWidth="4" />
+      <g transform="rotate(-10 86 41)">
+        <path d="M56 19 74 31 86 9 99 30 117 17 110 49 63 50Z" fill="#ffda71" />
+        <path d="M61 42 112 41 110 50 63 51Z" fill="#edaa51" />
+        <path d="M86 24 92 31 86 38 80 31Z" fill="#ff9695" strokeWidth="2" />
+      </g>
+      <path d="m40 47-12-4m17-7-7-10" stroke="#6b4ddc" strokeWidth="3.5" />
+      <Spark x={139} y={54} />
+    </>
+  )
+}
+
+function EventScroll() {
+  return (
+    <>
+      <ellipse cx="85" cy="145" rx="59" ry="6" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(7 88 81)">
+        <path d="M123 18Q151 15 150 44L119 45Z" fill="#edaa51" />
+        <path
+          d="M33 140Q44 138 44 120L43 36Q43 18 58 18L134 17Q120 20 121 37L123 123Q123 140 107 140Z"
+          fill="#fff6d8"
+        />
+        <path d="M43 40 122 39" />
+        <path d="M57 29h25" stroke="#6b4ddc" strokeWidth="5" />
+        <path d="m57 55 5-4v12m-5 14q2-6 7-3t-7 11h9m-9 13q10-4 6 3l-3 1q8 0 5 5-2 3-8 1" />
+        <path d="M78 56 107 55M78 79h22M78 102l30 1" strokeWidth="4" />
+        <path d="M17 117 96 118Q95 139 108 140L35 141Q18 141 17 117Z" fill="#ffda71" />
+        <path d="M26 124h37" stroke="#fff9cd" />
+      </g>
+      <path d="M138 85h21m-9-9 10 9-10 10" stroke="#6b4ddc" strokeWidth="4" />
+      <Spark x={24} y={38} />
+    </>
+  )
+}
+
+function DataFunnel() {
+  return (
+    <>
+      <ellipse cx="95" cy="145" rx="62" ry="6" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(-8 64 68)">
+        <path d="M12 47 52 95 52 119 74 111 75 95 116 47Z" fill="#c6b7ff" />
+        <path d="M52 95 75 95M13 47C12 28 116 29 116 47S13 65 13 47Z" fill="#8973db" />
+        <path d="M34 65 52 86" stroke="white" strokeWidth="4" />
+        <circle cx="40" cy="38" r="8" fill="#b9ebc6" />
+        <circle cx="61" cy="16" r="9" fill="#ffda71" />
+        <circle cx="69" cy="48" r="7" fill="#ff9695" />
+        <circle cx="91" cy="31" r="8" fill="#a6e3ff" />
+      </g>
+      <path d="M63 125q5 9 18 7l-7-6m7 6-7 6" stroke="#6b4ddc" strokeWidth="3.5" />
+      <path d="M94 137 93 111 109 110 110 137Z" fill="#b9ebc6" />
+      <path d="M117 137 116 90 132 91 133 137Z" fill="#a6e3ff" />
+      <path d="M140 137 139 69 155 68 156 136Z" fill="#ffda71" />
+      <path d="M89 137 162 136" />
+      <Spark x={144} y={35} />
+    </>
+  )
+}
+
+function FoldedMap() {
+  return (
+    <>
+      <ellipse cx="86" cy="143" rx="68" ry="7" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(-6 88 85)">
+        <path d="M12 126 27 47 70 34 110 52 150 40 164 122 116 139 62 119Z" fill="#b9ebc6" />
+        <path d="M70 34 110 52 116 139 62 119Z" fill="#93dcc1" />
+        <path
+          d="M22 71 68 58 112 90 157 76 159 88 113 103 67 70 20 84Z"
+          fill="#fff6d8"
+          strokeWidth="2"
+        />
+        <path
+          d="M48 41 45 64 57 61 60 37ZM38 123 47 76 35 80 25 125ZM77 124 86 84 96 91 89 129Z"
+          fill="#fff6d8"
+          strokeWidth="2"
+        />
+        <path d="M70 34 62 119M110 52 116 139" />
+        <path
+          d="M52 106Q54 83 77 103T119 105"
+          strokeDasharray="5 7"
+          stroke="#6747d7"
+          strokeWidth="4"
+        />
+      </g>
+      <path
+        d="M120 100C111 88 87 61 87 43C87 1 152 0 152 42Q152 62 120 100Z"
+        fill="#ff9695"
+        strokeWidth="3.6"
+      />
+      <circle cx="120" cy="43" r="13" fill="#fff6ec" />
+      <path d="M96 40q1-12 14-17" stroke="white" />
+      <Spark x={28} y={26} />
+    </>
+  )
+}
+
+function ChatBell() {
+  return (
+    <>
+      <ellipse cx="93" cy="145" rx="59" ry="6" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(-7 66 64)">
+        <path
+          d="M13 47Q13 24 37 24L94 25Q116 25 116 48L115 69Q115 89 94 89L56 88 30 106 33 87Q12 86 12 67Z"
+          fill="#a6e3ff"
+        />
+        <path d="M22 46Q22 32 39 32" stroke="white" strokeWidth="4" />
+        <path d="M37 52h1m17 0h1m17 0h1" strokeWidth="9" />
+      </g>
+      <g transform="rotate(5 111 101)">
+        <path
+          d="M62 88Q62 67 84 67L139 66Q160 66 160 87L159 106Q159 124 141 126L145 143 119 127 82 128Q61 128 61 107Z"
+          fill="#c6b7ff"
+        />
+        <path d="M81 91 126 90M81 105h31" strokeWidth="4" />
+      </g>
+      <g transform="translate(128 54) rotate(17)">
+        <circle cy="-24" r="6" fill="#ffda71" />
+        <circle cy="20" r="8" fill="#edaa51" />
+        <path d="M-25 16Q-17 9-18-3C-18-30 18-31 18-3Q18 10 25 15L25 20-25 21Z" fill="#ffda71" />
+        <path d="M-10-4q0-8 6-10" stroke="#fff9cd" />
+      </g>
+      <path d="m157 27 6-9m-1 19 10-3" stroke="#6b4ddc" strokeWidth="3.5" />
+      <Spark x={29} y={131} />
+    </>
+  )
+}
+
+function VideoUpload() {
+  return (
+    <>
+      <ellipse cx="86" cy="147" rx="57" ry="6" fill="#302b4d21" stroke="none" />
+      <g transform="rotate(-9 83 78)">
+        <path
+          d="M30 25Q30 16 39 16L102 17 132 47 131 129Q131 139 121 139L38 138Q29 138 29 128Z"
+          fill="#f3edff"
+        />
+        <path d="M102 17 103 40Q103 47 110 47H132Z" fill="#c6b7ff" />
+        <path d="M42 54 118 55 117 115 41 114Z" fill="#8973db" />
+        <path d="M42 67 118 68 117 102 41 101Z" fill="#c6b7ff" />
+        <path d="M50 61h60M49 108l60 1" stroke="white" strokeDasharray="5 9" strokeWidth="4" />
+        <path d="M70 73 91 85 70 96Z" fill="#ffda71" />
+      </g>
+      <path
+        d="M116 139 115 105 99 106 126 72 158 104 141 104 142 138Z"
+        fill="#b9ebc6"
+        strokeWidth="3.6"
+      />
+      <path d="M118 95 127 85 134 92" stroke="white" strokeWidth="4" />
+      <path d="m143 55 9-10m-3 20 14-4" stroke="#6b4ddc" strokeWidth="3.5" />
+      <Spark x={30} y={16} />
+    </>
+  )
+}
+
 function Spark({ x, y }: { x: number; y: number }) {
   return (
     <path
@@ -203,6 +442,15 @@ const sketches: Record<string, () => React.JSX.Element> = {
   'apis-at-scale': ApiPlug,
   'resilience-patterns': Shield,
   'distributed-data-trade-offs': Balance,
+  'traffic-and-services': LoadBalancer,
+  'running-in-production': PulseMonitor,
+  'inside-the-database': IndexTree,
+  coordination: LeaderElection,
+  'event-logs': EventScroll,
+  'data-processing': DataFunnel,
+  location: FoldedMap,
+  'real-time-features': ChatBell,
+  'files-and-media': VideoUpload,
 }
 
 export function MarginSketch({ slug }: { slug: string }) {

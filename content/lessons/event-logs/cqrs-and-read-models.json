@@ -1,0 +1,233 @@
+{
+  "description": "Separate the model that accepts writes from the models that answer reads: projections built from events, read lag, and rebuilding a read model from scratch.",
+  "overview": [
+    "In the last lesson Dashbite's orders became streams of events. That made one order's history easy to read and checking a new command simple, but it left a gap: the restaurant dashboard needs every open order for one kitchen, sorted by pickup time, and support needs to search orders by customer phone number. Folding thousands of event streams on every request is not an option.",
+    "CQRS, short for command query responsibility segregation, answers this by splitting the system in two. The write side accepts commands, checks the rules and appends events. The read side is a set of read models, also called projections, each shaped for one screen or query and kept up to date by consuming the event log. You built the same pattern in the storage unit, where change data capture fed a search index from the database. Here the events are the source, and you can build as many read models as you have questions.",
+    "You will build a projection for the kitchen dashboard, decide what a projection must do to survive duplicates and restarts, and deal with the price of the split: read models lag behind writes. You will see how to hide that lag from the person who just placed an order, reusing read-your-writes from the replication lessons. Finally, you will rebuild a read model from scratch by replaying the log into a new copy and switching over, which turns a risky migration into a routine job."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Different screens need the same orders shaped in very different ways.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "kitchen", "label": "open orders per kitchen" },
+          { "icon": "search", "label": "search by phone" },
+          { "icon": "chart-line", "label": "orders per hour" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "CQRS splits the system: one model accepts commands, other models answer queries.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "send", "label": "commands", "x": 0.05, "y": 0.2 },
+          { "id": "w", "icon": "service", "label": "write side", "x": 0.3, "y": 0.2 },
+          { "id": "l", "icon": "log", "label": "event log", "x": 0.55, "y": 0.2, "tint": "accent" },
+          { "id": "r1", "icon": "table", "label": "kitchen board", "x": 0.85, "y": 0.1 },
+          { "id": "r2", "icon": "search", "label": "support search", "x": 0.85, "y": 0.9 },
+          { "id": "q", "icon": "browser", "label": "queries", "x": 0.55, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "c", "to": "w" },
+          { "from": "w", "to": "l" },
+          { "from": "l", "to": "r1" },
+          { "from": "l", "to": "r2" },
+          { "from": "q", "to": "r2", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Where does the rule “no cancelling after pickup” belong?",
+      "options": ["The write side", "The kitchen board read model", "Both read models"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Rules guard commands. Read models only reflect what already happened." },
+        "wrong": { "body": "Read models never decide anything. Rules live on the write side." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A projection consumes events and updates its own table.",
+      "visual": {
+        "template": "code",
+        "title": "kitchen_board.py",
+        "language": "python",
+        "code": "def on(e):\n    if e.type == \"KitchenAccepted\":\n        board.upsert(e.order, e.kitchen,\n                     e.pickup_at)\n    elif e.type == \"CourierPickedUp\":\n        board.delete(e.order)"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "The log redelivers events after a rebalance, so the projection must handle the same event twice.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Upserts and deletes are idempotent. A counter that does +1 would not be." },
+        "wrong": { "title": "It's true", "body": "Delivery is at-least-once. Make each update idempotent, or track the last offset applied." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "The “orders per hour” projection does `count += 1` per OrderPlaced. How do you make it safe against redelivery?",
+      "options": [
+        "Store the last offset applied in the same transaction as the count",
+        "Commit offsets more often",
+        "Hope rebalances are rare"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If the offset and the count commit together, an event at or below it is skipped." },
+        "wrong": { "body": "Save the offset with the update atomically, so replays can be detected." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "multi",
+      "prompt": "Which can each read model choose freely?",
+      "options": [
+        { "text": "Its own database type", "correct": true },
+        { "text": "Its own table shape", "correct": true },
+        { "text": "Its own indexes", "correct": true },
+        { "text": "Which orders are allowed to be cancelled", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Search can use a search index, the board a SQL table. Rules stay on the write side." },
+        "wrong": { "body": "Read models pick their own storage and shape. They never make business decisions." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The price: read models lag behind writes.",
+      "visual": {
+        "template": "log",
+        "title": "customer app",
+        "lines": [
+          { "time": "19:31:00.20", "text": "POST /orders → 201 (OrderPlaced)" },
+          { "time": "19:31:00.25", "level": "warn", "text": "GET /my-orders → order missing" },
+          { "time": "19:31:00.90", "text": "projection applies OrderPlaced" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "How do you avoid showing a customer that their new order is missing?",
+      "options": [
+        "Return the event's position, and wait on reads until the projection reaches it",
+        "Make every projection synchronous",
+        "Tell customers to refresh"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "This is read-your-writes from the replication lessons, using log positions." },
+        "wrong": { "body": "Read-your-writes: wait until the projection has processed the user's own event." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "The kitchen board can tolerate a second of lag.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Most read models can be slightly behind. Only a few views need read-your-writes." },
+        "wrong": { "title": "It's true", "body": "A kitchen won't notice a second's delay. Reserve stronger guarantees for where it matters." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Need a new read model, or found a bug in one? Replay the log into a new copy, then switch.",
+      "visual": {
+        "template": "steps",
+        "title": "rebuilding a projection",
+        "in": { "icon": "log", "label": "event log" },
+        "out": { "icon": "table", "label": "board v2" },
+        "steps": ["Create board v2", "Replay from offset 0", "Catch up to live", "Switch reads, drop v1"]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Put the projection rebuild in order.",
+      "items": [
+        "Deploy the fixed projection writing to board v2",
+        "Replay every order event from the start",
+        "Wait until v2 lag is near zero",
+        "Point reads at v2",
+        "Delete board v1"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "The old board serves reads until the new one has caught up." },
+        "wrong": { "body": "Build v2 beside v1, catch up, switch reads, then remove v1." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "What must be true for a full replay to rebuild the read model?",
+      "options": [
+        "The log keeps every event the projection needs",
+        "The log uses acks=0",
+        "The read model has a snapshot"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If events were deleted by retention, you can't rebuild from them. Keep them, or archive them." },
+        "wrong": { "body": "Replays need the events. Seven-day retention only rebuilds seven days." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Worth CQRS, or simpler without it?",
+      "bins": [
+        { "icon": "split", "label": "use CQRS" },
+        { "icon": "database", "label": "one model" }
+      ],
+      "items": [
+        { "text": "Orders read by kitchens, support and analytics", "bin": 0 },
+        { "text": "Event-sourced wallet with a balance screen", "bin": 0 },
+        { "text": "Admin page for promo codes", "bin": 1 },
+        { "text": "A user's saved addresses", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Split when reads are varied or heavy. Simple screens are fine with one model." },
+        "wrong": { "body": "CQRS pays off for many differently shaped reads, not simple settings." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "The pattern has been documented in detail.",
+      "visual": {
+        "template": "fact",
+        "company": "Microsoft",
+        "icon": "book-open",
+        "text": "In 2012 Microsoft's patterns & practices team published “Exploring CQRS and Event Sourcing”, a journal of building a conference booking system with separate write and read models. It also records where the split added more complexity than it was worth."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "CQRS separates the write side from read models built from events.",
+        "Projections must be idempotent or track the offset they applied.",
+        "Read models lag; use read-your-writes only where users notice.",
+        "Rebuild a read model by replaying the log into a new copy."
+      ]
+    }
+  ]
+}

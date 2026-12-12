@@ -1,0 +1,244 @@
+{
+  "description": "Decide how reliable is reliable enough: SLIs that reflect customers, SLO targets, error budgets, budget policies and how SLOs relate to SLAs.",
+  "overview": [
+    "In the resilience unit you translated availability targets like 99.9% into minutes of downtime. This lesson turns that arithmetic into a working agreement between the people who build Dashbite's features and the people who keep it running. The question it answers is simple to ask and hard to settle: how reliable is reliable enough?",
+    "You will start with service level indicators, or SLIs: measurements that reflect what customers actually experience, such as the share of checkouts that succeed within two seconds, rather than internal signals like CPU. Then you will set service level objectives, or SLOs, targets for those indicators over a window such as 28 days, and see why 100% is the wrong target for almost everything.",
+    "The gap between the target and perfection is the error budget: the number of failed or slow checkouts Dashbite can afford this month. You will calculate one, track how incidents and risky deploys spend it, and write a budget policy that says what changes when it runs low, so that the decision to slow down releases is made in advance rather than argued about during an outage. Finally you will separate internal SLOs from SLAs, the contractual promises made to partners with money attached, and see why the internal target is always the stricter of the two."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Three terms that sound alike and mean different things.",
+      "visual": {
+        "template": "table",
+        "columns": ["Term", "Meaning", "Example"],
+        "rows": [
+          { "cells": ["SLI", "a measurement", "% of checkouts OK in < 2 s"] },
+          { "cells": ["SLO", "a target for it", "99.9% over 28 days"] },
+          { "cells": ["SLA", "a contract", "99.5%, or partners get credit"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Good SLI, reflecting what customers feel, or not?",
+      "bins": [
+        { "icon": "user", "label": "good SLI" },
+        { "icon": "x", "label": "not an SLI" }
+      ],
+      "items": [
+        { "text": "% of checkouts that succeed within 2 s", "bin": 0 },
+        { "text": "% of searches answered within 300 ms", "bin": 0 },
+        { "text": "Database CPU below 70%", "bin": 1 },
+        { "text": "Number of servers running", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "SLIs measure the customer's experience. CPU and server counts are causes, not outcomes." },
+        "wrong": { "body": "Pick measures customers would notice: successful, fast requests. Resource numbers aren't SLIs." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "What's a good SLI for order tracking?",
+      "options": [
+        "% of status changes that reach the app within 10 s",
+        "Number of WebSocket servers",
+        "Average CPU of the tracking service"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Customers care that “courier picked up” shows quickly. Measure exactly that." },
+        "wrong": { "body": "Measure what the customer sees: updates arriving quickly." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "An SLO combines an SLI, a target and a window.",
+      "visual": {
+        "template": "code",
+        "title": "slo/checkout.yaml",
+        "language": "yaml",
+        "code": "slo: checkout-availability\nsli:\n  good: status < 500 and latency < 2s\n  total: all checkout requests\ntarget: 99.9%\nwindow: 28 days"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Dashbite expects 10 million checkouts in 28 days, with a 99.9% SLO. How many can fail or be slow?",
+      "options": ["10,000", "1,000", "100,000"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "0.1% of 10 million is 10,000. That's the error budget for the window." },
+        "wrong": { "body": "The budget is 100% − 99.9% = 0.1% of 10,000,000 = 10,000 bad checkouts." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Halfway through the window, two incidents have spent most of the budget.",
+      "visual": {
+        "template": "bars",
+        "unit": "bad checkouts",
+        "values": [
+          { "label": "budget", "value": 10000, "tint": "muted" },
+          { "label": "bad deploy", "value": 4000, "tint": "wrong" },
+          { "label": "PSP outage", "value": 3500, "tint": "wrong" },
+          { "label": "remaining", "value": 2500, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "Checkout's SLO should be 100%.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "It's unreachable, every extra nine costs far more, and a zero budget means no room for any change." },
+        "wrong": { "title": "It's false", "body": "100% is unreachable and leaves no budget for deploys or experiments." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "multi",
+      "prompt": "Why does 99.9% make more sense for checkout than 99.999%?",
+      "options": [
+        { "text": "Customers' own phones and networks fail more often than 0.001%", "correct": true },
+        { "text": "Each extra nine costs much more redundancy and process", "correct": true },
+        { "text": "The budget leaves room to ship features", "correct": true },
+        { "text": "Customers don't care about failures", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Beyond a point, customers can't notice the difference, but the business pays for it." },
+        "wrong": { "body": "Networks fail more than five nines, extra nines are costly, and the budget funds change." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "A budget policy, agreed in advance, says what happens as the budget runs down.",
+      "visual": {
+        "template": "table",
+        "columns": ["Budget left", "Policy"],
+        "rows": [
+          { "cells": ["over 50%", "ship normally"] },
+          { "cells": ["25–50%", "extra review for risky changes"] },
+          { "cells": ["under 25%", "only low-risk releases"] },
+          { "cells": ["used up", "freeze features; fix reliability"] }
+        ],
+        "highlight": [{ "row": 3, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The checkout budget is used up on day 20. A team wants to launch a new promo flow tomorrow. What does the policy say?",
+      "options": [
+        "Wait: work on reliability until the budget recovers",
+        "Launch, since the SLO is only a guideline",
+        "Lower the SLO so the budget isn't used up"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "That's the point of agreeing the policy beforehand: no argument mid-crisis." },
+        "wrong": { "body": "The agreed policy freezes risky launches until reliability improves. Moving the target hides the problem." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "If checkout ends the month with 90% of its budget unspent, the team could have shipped faster or taken more risks.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "An unspent budget is reliability customers didn't need. Budgets cut both ways." },
+        "wrong": { "title": "It's true", "body": "A barely used budget means room for faster releases or experiments." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "Dashbite promises partners 99.5% in its SLA. Why is the internal SLO 99.9%?",
+      "options": [
+        "So the team reacts long before the contract is broken",
+        "Because SLAs are always measured differently",
+        "So partners get more credits"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The internal target is the early warning. Breaking the SLA costs money and trust." },
+        "wrong": { "body": "Keep a margin: miss the internal target and you still have time before the paid promise breaks." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "Which should count against checkout's error budget?",
+      "options": [
+        { "text": "A 503 returned by checkout", "correct": true },
+        { "text": "A successful checkout that took 4 s", "correct": true },
+        { "text": "A gateway timeout before checkout replied", "correct": true },
+        { "text": "A card declined by the customer's bank", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Count what Dashbite got wrong. A correct decline isn't a failure of the system." },
+        "wrong": { "body": "Errors, slow successes and timeouts count. A bank's correct decline doesn't." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Where should checkout's SLI be measured?",
+      "options": [
+        "At the gateway or load balancer, close to the customer",
+        "Inside each checkout server's own logs",
+        "From the database's slow-query log"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A crashed server logs nothing. Measuring at the edge catches failures the servers never saw." },
+        "wrong": { "body": "Measure as close to the customer as you can, so failures before the server count too." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put setting up a new SLO in order.",
+      "items": [
+        "Pick a customer journey, like checkout",
+        "Choose the SLI that reflects it",
+        "Set a target based on past performance",
+        "Work out the error budget",
+        "Agree the budget policy with product teams"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "From journey to measurement to target to budget to agreement." },
+        "wrong": { "body": "Journey, SLI, target, budget, then the policy everyone agrees to." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "The idea of an error budget comes from one of the best-known operations teams.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Google's SRE book argues that 100% is the wrong reliability target for basically everything, and uses error budgets to balance shipping features against reliability."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "SLIs measure what customers feel; SLOs set targets over a window.",
+        "The error budget is the gap to 100%: failures you can afford.",
+        "An agreed policy decides what slows down when the budget runs out.",
+        "Keep internal SLOs stricter than the SLAs you promise partners."
+      ]
+    }
+  ]
+}

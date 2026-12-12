@@ -1,0 +1,292 @@
+{
+  "description": "Suggest searches as people type: tries, storing the top suggestions at each prefix, building them offline from search logs, caching, and splitting by prefix.",
+  "overview": [
+    "As a customer types “ram” into Dashbite's search box, suggestions should appear before the next key press: ramen, ramen near me, Ramsay's Kitchen. That gives the service a few tens of milliseconds end to end, for every key press of every customer. Running a full search for each partial word would be far too slow, and the search index from the storage unit is built to find documents, not to guess the rest of a word.",
+    "This lesson builds autocomplete around a trie, a tree where each step down adds one character, so every prefix is a node. Walking the tree for a long prefix and then searching below it for the most popular completions is still too slow, so each node stores its own top few suggestions, already ranked. A lookup becomes a walk of a few characters and a read of a short list.",
+    "Keeping those lists up to date on every search would mean constant writes to the busiest nodes, so the trie is built offline instead. A batch job, like the ones in the data processing unit, counts searches from the logs, weights recent ones more, filters out anything inappropriate, and builds a fresh trie that replaces the old one. Because the same short prefixes are requested over and over, results are cached at the edge and in the browser. Finally, you will split the trie across servers by prefix, and see why splitting at the first letter alone leads to uneven shards."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Suggestions must appear between key presses.",
+      "visual": {
+        "template": "bars",
+        "unit": "ms",
+        "values": [
+          { "label": "gap between key presses", "value": 150 },
+          { "label": "autocomplete budget", "value": 50, "tint": "accent" },
+          { "label": "full search query", "value": 220, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A trie: each step down adds a character, so every prefix is a node.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "r", "icon": "tree", "label": "r", "x": 0.1, "y": 0.5 },
+          { "id": "ra", "icon": "circle-dot", "label": "ra", "x": 0.35, "y": 0.5 },
+          {
+            "id": "ram",
+            "icon": "circle-dot",
+            "label": "ram",
+            "x": 0.6,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          {
+            "id": "rame",
+            "icon": "circle-dot",
+            "label": "rame…",
+            "caption": "ramen",
+            "x": 0.9,
+            "y": 0.15
+          },
+          {
+            "id": "rams",
+            "icon": "circle-dot",
+            "label": "rams…",
+            "caption": "ramsay's",
+            "x": 0.9,
+            "y": 0.85
+          }
+        ],
+        "edges": [
+          { "from": "r", "to": "ra" },
+          { "from": "ra", "to": "ram" },
+          { "from": "ram", "to": "rame" },
+          { "from": "ram", "to": "rams" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Finding the best completions for “r” by searching below it is slow. Why?",
+      "options": [
+        "Everything starting with r sits below that node: thousands of terms to rank",
+        "Tries can't store short words",
+        "The walk to the node is slow"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Short prefixes have huge subtrees, and they're the most common requests."
+        },
+        "wrong": { "body": "Reaching the node is quick; ranking everything below it is the cost." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Store each node's top suggestions on the node itself, already ranked.",
+      "visual": {
+        "template": "table",
+        "columns": ["Prefix", "Top suggestions"],
+        "rows": [
+          { "cells": ["ra", "ramen, ravioli, ramen near me"] },
+          { "cells": ["ram", "ramen, ramen near me, ramsay's kitchen"] },
+          { "cells": ["rams", "ramsay's kitchen, ramsgate pizza"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "With top lists stored on each node, a lookup costs about the same for “r” as for “ramsay”.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Walk a few characters, read a short list. No subtree search."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Every node already holds its answer, so all lookups are tiny."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "Why not update the top lists live on every search?",
+      "options": [
+        "Short prefixes like “r” would be written constantly, and ranking barely changes minute to minute",
+        "Tries can't be updated",
+        "Searches are secret"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Building offline keeps reads fast and simple." },
+        "wrong": { "body": "Constant writes to hot nodes cost a lot for almost no change." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Build the trie offline from search logs, then swap it in.",
+      "visual": {
+        "template": "steps",
+        "title": "hourly build",
+        "in": { "icon": "log", "label": "search logs" },
+        "out": { "icon": "tree", "label": "new trie" },
+        "steps": [
+          "Count searches per term",
+          "Weight recent searches more",
+          "Filter blocked terms",
+          "Build trie with top lists",
+          "Swap in atomically"
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A new restaurant, “Ramen Ronin”, opens today. It has no search history. How does it appear?",
+      "options": [
+        "Add catalogue names as candidates alongside popular searches",
+        "It can't until people search for it",
+        "Rebuild the trie every second"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Mix signals: what people search, plus what exists and is nearby."
+        },
+        "wrong": {
+          "body": "Seed suggestions from the restaurant catalogue as well as search logs."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Filtering offensive or harmful suggestions belongs in the offline build.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Filter once when building. Keep a fast blocklist at serving time for emergencies."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "The build is where terms are chosen, so that's where to filter."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How can most autocomplete requests avoid the servers entirely?",
+      "options": [
+        "Cache short prefixes at the CDN and in the browser for a few minutes",
+        "Make servers faster",
+        "Send the whole trie to the phone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Everyone asks for “r”, “ra”, “ram”. Edge caching from the caching unit."
+        },
+        "wrong": { "body": "Popular prefixes repeat endlessly, so cache them close to users." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "The app sends a request on every key press. What else reduces load?",
+      "options": [
+        "Wait about 100 ms after typing pauses before sending",
+        "Send two requests per key",
+        "Only suggest after 10 characters"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Fast typists skip intermediate prefixes. Debouncing cuts requests a lot."
+        },
+        "wrong": { "body": "Debounce: only send once typing pauses briefly." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "Split the trie across servers by prefix. First letters aren't evenly popular.",
+      "visual": {
+        "template": "bars",
+        "unit": "share of searches",
+        "values": [
+          { "label": "c (chicken, curry…)", "value": 14, "tint": "warn" },
+          { "label": "p (pizza, pho…)", "value": 12, "tint": "warn" },
+          { "label": "q", "value": 0.4 },
+          { "label": "x, z", "value": 0.2 }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "How should prefixes be split across servers?",
+      "options": [
+        "By ranges sized on real traffic, like c–ch, ci–cz, q–t",
+        "One server per letter",
+        "Randomly per request"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Range partitioning with split points chosen from the data, as in the sharding lessons."
+        },
+        "wrong": { "body": "Choose ranges by traffic, so each shard carries a similar load." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which make autocomplete fast?",
+      "options": [
+        { "text": "Top suggestions stored on each node", "correct": true },
+        { "text": "Offline builds swapped in atomically", "correct": true },
+        { "text": "Edge caching and debouncing", "correct": true },
+        { "text": "Running a full search per key press", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Precompute, cache, and send fewer requests." },
+        "wrong": {
+          "body": "Precomputed lists, offline builds and caching. Not a full search per key."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Large social networks built this early on.",
+      "visual": {
+        "template": "fact",
+        "company": "LinkedIn",
+        "icon": "search",
+        "text": "LinkedIn open-sourced Cleo, a typeahead library, in 2012. It answered prefix queries over large sets of names in a few milliseconds, combining in-memory prefix indexes with precomputed scores."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A trie turns every prefix into a node.",
+        "Store each node's ranked top suggestions, so lookups are tiny.",
+        "Build offline from search logs and the catalogue; swap atomically.",
+        "Cache at the edge, debounce typing, split by traffic-sized ranges."
+      ]
+    }
+  ]
+}

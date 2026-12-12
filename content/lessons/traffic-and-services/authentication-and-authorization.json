@@ -1,0 +1,272 @@
+{
+  "description": "Know who is calling and what they may do: sessions vs signed tokens, short-lived access tokens, OAuth for partners, roles, scopes and per-object checks.",
+  "overview": [
+    "Every request to Dashbite carries two questions. Who is this? And are they allowed to do what they are asking? The first is authentication, the second authorization, and mixing them up is behind many of the worst security bugs. In the gateway lesson you saw that checking credentials at the front door saves every service from doing it. This lesson looks at what the gateway is actually checking, and at the checks that can never live at the front door.",
+    "You will compare the two common ways to remember a logged-in customer. A server-side session is a random ID that points to a record in a shared store, easy to revoke but needing a lookup on every request. A signed token such as a JWT carries the customer's ID and role inside it, so any service can verify it without a lookup, but it is hard to take back once issued. The usual answer combines them: short-lived access tokens and a longer-lived refresh token that the server can revoke.",
+    "Then you will let a partner's point-of-sale system act for a restaurant without ever seeing the owner's password, using OAuth and narrow scopes. Finally you will design permissions with roles, and find the most common API vulnerability of all: a valid token used to read an order that belongs to someone else. Preventing it needs an ownership check on every object, inside the service that owns the data."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Two different questions, answered in two different places.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Authentication",
+            "items": [{ "icon": "id-card", "label": "who are you?" }],
+            "text": "Prove identity: password, code, token."
+          },
+          {
+            "label": "Authorization",
+            "items": [{ "icon": "shield-check", "label": "may you do this?" }],
+            "text": "Check permission for this action on this object."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "Authentication or authorization?",
+      "bins": [
+        { "icon": "id-card", "label": "authentication" },
+        { "icon": "shield-check", "label": "authorization" }
+      ],
+      "items": [
+        { "text": "Checking a one-time login code", "bin": 0 },
+        { "text": "Verifying a token's signature", "bin": 0 },
+        { "text": "Only owners may change menu prices", "bin": 1 },
+        { "text": "Customers see only their own orders", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Proving identity is authentication; deciding what that identity may do is authorization." },
+        "wrong": { "body": "Codes and signatures prove who you are. Price and order rules decide what you may do." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "After login, the server must remember who the customer is. There are two common ways.",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "Session ID", "Signed token (JWT)"],
+        "rows": [
+          { "cells": ["Contains", "random ID only", "user, role, expiry"] },
+          { "cells": ["Check", "look up in store", "verify signature"] },
+          { "cells": ["Revoke", "delete the record", "hard until expiry"] }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "A JWT's middle part is just readable JSON. The signature proves Dashbite issued it and nobody changed it.",
+      "visual": {
+        "template": "code",
+        "title": "decoded access token",
+        "language": "json",
+        "code": "{\n  \"sub\": \"cust_481\",\n  \"role\": \"customer\",\n  \"iat\": 1765558200,\n  \"exp\": 1765559100\n}\n+ signature (private key)"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "How can the orders service trust this token without calling the login service?",
+      "options": [
+        "Check the signature with the public key, and the expiry",
+        "Decode the JSON and read the user ID",
+        "Ask the customer to log in again"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only the login service holds the private key, so a valid signature proves the token is genuine." },
+        "wrong": { "body": "Anyone can write JSON. The signature check is what proves the token wasn't forged or edited." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "A JWT's contents are encrypted, so it's a safe place for a customer's phone number.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A JWT is signed, not encrypted. Anyone holding it can read the payload." },
+        "wrong": { "title": "It's false", "body": "The payload is only encoded, not encrypted. Keep personal data out of it." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A customer's phone is stolen. Their token is valid for 30 days. What's the problem?",
+      "options": [
+        "Every service will accept it until it expires",
+        "The thief can't use it without the password",
+        "Tokens are revoked automatically when phones are stolen"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "Services verify tokens locally, so there's nothing to delete. That's why access tokens should be short-lived." },
+        "wrong": { "body": "A signed token works for anyone who holds it until it expires. Long lifetimes make theft costly." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The usual combination: a short access token for every call, and a refresh token the server can revoke.",
+      "visual": {
+        "template": "steps",
+        "title": "token refresh",
+        "in": { "icon": "client", "label": "app" },
+        "out": { "icon": "key", "label": "new access token" },
+        "steps": [
+          "Access token expires after 15 min",
+          "App sends its refresh token to login service",
+          "Login service checks it hasn't been revoked",
+          "Issues a fresh 15-minute access token"
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "With 15-minute access tokens, revoking a refresh token locks a thief out within about 15 minutes.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The stolen access token runs out and can't be renewed. The window shrinks from 30 days to 15 minutes." },
+        "wrong": { "title": "It's true", "body": "Once the refresh token is revoked, the current access token expires within 15 minutes and can't be replaced." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "OAuth lets a restaurant owner grant a partner's system limited access, without sharing a password.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "p", "icon": "tablet", "label": "partner POS", "x": 0.08, "y": 0.5 },
+          { "id": "o", "icon": "user", "label": "owner approves", "x": 0.5, "y": 0.05 },
+          { "id": "a", "icon": "key", "label": "Dashbite auth", "x": 0.5, "y": 0.95, "tint": "accent" },
+          { "id": "api", "icon": "server", "label": "Dashbite API", "x": 0.92, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "p", "to": "o", "label": "1. ask" },
+          { "from": "o", "to": "a", "label": "2. consent" },
+          { "from": "a", "to": "p", "label": "3. token" },
+          { "from": "p", "to": "api", "label": "4. scoped calls" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "multi",
+      "prompt": "Why is OAuth better than giving the partner the owner's password?",
+      "options": [
+        { "text": "The partner only gets the scopes the owner approved", "correct": true },
+        { "text": "The owner can revoke the partner without changing their password", "correct": true },
+        { "text": "The partner never sees the password", "correct": true },
+        { "text": "Partners no longer need rate limits", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Limited, revocable and password-free." },
+        "wrong": { "body": "Scoped access, separate revocation and no shared password are the gains. Rate limits still apply." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Give each partner the narrowest scope it needs.",
+      "pairs": [
+        { "left": "Kitchen display that shows new orders", "right": "orders:read" },
+        { "left": "POS that marks orders ready", "right": "orders:write" },
+        { "left": "Inventory tool that hides sold-out dishes", "right": "menus:write" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Least privilege: a leaked token can only do what its scope allows." },
+        "wrong": { "body": "Displays read orders, POS systems update them, inventory tools edit menus." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Inside Dashbite, permissions are grouped into roles rather than granted one person at a time.",
+      "visual": {
+        "template": "table",
+        "columns": ["Role", "May"],
+        "rows": [
+          { "cells": ["customer", "order; see own orders"] },
+          { "cells": ["restaurant staff", "see and update its orders"] },
+          { "cells": ["restaurant owner", "staff + edit menu, prices"] },
+          { "cells": ["support agent", "view orders, issue refunds"] }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Customer 481, with a valid token, calls `GET /orders/982` and sees a stranger's address. Which check is missing?",
+      "options": [
+        "That order 982 belongs to the caller",
+        "That the token's signature is valid",
+        "That the caller has the customer role"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Identity and role were fine. Nobody checked ownership of this specific object." },
+        "wrong": { "body": "The token was valid and the role allowed viewing orders. The missing check is whether this order is theirs." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "Since the gateway checks every token, internal services don't need to check permissions.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "The gateway can verify who's calling, but only the orders service knows who owns order 982." },
+        "wrong": { "title": "It's false", "body": "Object-level checks need the data, which lives in the service. Check permissions there too." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "sort",
+      "prompt": "Where does each check belong?",
+      "bins": [
+        { "icon": "gateway", "label": "gateway" },
+        { "icon": "service", "label": "owning service" }
+      ],
+      "items": [
+        { "text": "Token signature and expiry", "bin": 0 },
+        { "text": "Partner has the orders:read scope", "bin": 0 },
+        { "text": "Order 982 belongs to customer 481", "bin": 1 },
+        { "text": "This staff member works at restaurant 42", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Generic checks at the edge; checks that need the data where the data lives." },
+        "wrong": { "body": "Signatures and scopes can be checked at the edge. Ownership needs the service's own data." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "This bug tops the industry's list.",
+      "visual": {
+        "template": "fact",
+        "company": "OWASP",
+        "icon": "book-open",
+        "text": "Broken object level authorization, reading or changing another user's object by changing its ID, is number one in the OWASP API Security Top 10 (2023)."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Authentication proves who is calling; authorization decides what they may do.",
+        "Signed tokens verify without lookups but are hard to revoke; keep them short-lived.",
+        "OAuth gives partners scoped, revocable access without passwords.",
+        "Check ownership of every object inside the service that owns it."
+      ]
+    }
+  ]
+}

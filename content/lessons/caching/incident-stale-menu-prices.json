@@ -1,7 +1,7 @@
 {
   "description": "Incident review: Dashbite's menus show old prices while checkout charges new ones. Trace the stale cache, stop the damage, and fix how invalidation works.",
   "overview": [
-    "This lesson is an incident. At 11:40 on a Monday, Dashbite's support team starts getting the same complaint again and again: the menu says a burrito costs $9.50, but checkout charges $11.00. Nothing has crashed, every dashboard is green, and yet customers are being charged more than the price they were shown.",
+    "This lesson is an incident. At 11:40 on a Monday, Dashbite's support team starts getting the same complaint again and again: the menu says a burrito costs €9.50, but checkout charges €11.00. Nothing has crashed, every dashboard is green, and yet customers are being charged more than the price they were shown.",
     "You will work the incident the way an on-call engineer would. First you read the alert and the support log to understand the symptoms. Then you compare what the cache holds with what the database says, find the bulk price update that changed thousands of rows without telling the cache, and choose how to stop the damage quickly without taking the menu service down.",
     "The last part is the postmortem. You will separate the quick mitigation from the lasting fix, design invalidation that cannot be bypassed by a script, and decide which safety nets, such as a shorter TTL on prices and a checkout check against the shown price, make the next mistake less costly. Everything here uses ideas from the caching unit, put under pressure."
   ],
@@ -30,7 +30,7 @@
           {
             "time": "11:12",
             "level": "warn",
-            "text": "Menu said burrito $9.50, charged $11.00"
+            "text": "Menu said burrito €9.50, charged €11.00"
           },
           {
             "time": "11:19",
@@ -115,22 +115,22 @@
           {
             "cells": [
               "Taco Loco",
-              "$9.50",
-              "$11.00"
+              "€9.50",
+              "€11.00"
             ]
           },
           {
             "cells": [
               "Pizza Roma",
-              "$14.00",
-              "$15.50"
+              "€14.00",
+              "€15.50"
             ]
           },
           {
             "cells": [
               "Sushi Go",
-              "$18.00",
-              "$19.80"
+              "€18.00",
+              "€19.80"
             ]
           }
         ],

@@ -1,0 +1,329 @@
+{
+  "description": "Checkpoint for the Inside the database unit: data modelling, indexes, storage engines, transactions, concurrency control and unique IDs.",
+  "overview": [
+    "This checkpoint covers the Inside the database unit in nineteen questions. It starts with the shape of data: deciding what to normalise and what to copy on purpose, why an order keeps the price that was paid, when to denormalise a hot number onto a row, and whether to embed related data in a document or reference it. Then it turns to indexes, asking which queries a composite index can serve, what order its columns should go in, and why a function on a column can hide it from its index.",
+    "The middle section goes below the query. You will explain how the write-ahead log keeps a committed order through a crash, follow a write through an LSM tree, decide what a Bloom filter's answers mean, and match Dashbite workloads to B-tree or LSM engines.",
+    "The final questions are about many writers at once. You will name the anomaly behind a lost credit and an empty on-call rota, choose the isolation level that fixes a report, and pick between row locks, version checks, atomic conditional updates and constraints. You will avoid a deadlock, and finally choose IDs for shards, offline phones, short links and invoices. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "choice",
+      "prompt": "A restaurant changes its address. In a normalised schema, what changes?",
+      "options": ["One row in restaurants", "Every past order's row", "Every dish row"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Each fact lives once; orders refer to the restaurant by ID."
+        },
+        "wrong": { "body": "Normalised data stores the address once, on the restaurant." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "true_false",
+      "statement": "Storing the price paid on each order item is a mistake, because it duplicates the dish's price.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "It's a snapshot of history. Receipts must show what was charged, not today's price."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "The price paid is a historical fact, not a duplicate of the current price."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "sort",
+      "prompt": "Embed or reference?",
+      "bins": [{ "icon": "box", "label": "embed" }, { "icon": "link", "label": "reference" }],
+      "items": [
+        { "text": "Items in an order", "bin": 0 },
+        { "text": "Delivery address on an order", "bin": 0 },
+        { "text": "Reviews of a restaurant", "bin": 1 },
+        { "text": "Customer on an order", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Embed small, bounded data read together; reference what grows or is shared."
+        },
+        "wrong": {
+          "body": "Items and the address are bounded: embed. Reviews grow and customers are shared: reference."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "multi",
+      "prompt": "Which queries can use an index on `(city_id, cuisine, rating)`?",
+      "options": [
+        { "text": "`WHERE city_id = 7`", "correct": true },
+        { "text": "`WHERE city_id = 7 AND cuisine = 'thai'`", "correct": true },
+        { "text": "`... AND cuisine = 'thai' ORDER BY rating DESC`", "correct": true },
+        { "text": "`WHERE cuisine = 'thai'`", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Indexes work from the leftmost column." },
+        "wrong": { "body": "Without city_id first, the index's sort order doesn't help." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "A query filters `restaurant_id = ?` and `created_at > ?`. Best column order?",
+      "options": [
+        "(restaurant_id, created_at)",
+        "(created_at, restaurant_id)",
+        "Order doesn't matter"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Equality first, range last." },
+        "wrong": { "body": "Put the equality column first so the range is one contiguous scan." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "An index on `phone` helps `WHERE replace(phone, ' ', '') = ?`.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A function on the column hides it from the index. Index the expression or store a normalised value."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "The index is sorted by phone as stored, not by the function's result."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "A commit is confirmed, then the server loses power before data pages reach disk. Why is the order safe?",
+      "options": [
+        "The write-ahead log was flushed before the commit was confirmed",
+        "Replicas always have it",
+        "Memory survives power cuts"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Recovery replays the log." },
+        "wrong": { "body": "The log reached disk first; replaying it restores the change." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "order",
+      "prompt": "Follow a write through an LSM engine.",
+      "items": [
+        "Append to the log",
+        "Insert into the memtable",
+        "Flush to an SSTable",
+        "Merge SSTables in compaction"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Log, memory, sorted file, background merge." },
+        "wrong": { "body": "Log, memtable, SSTable flush, then compaction." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "A Bloom filter for an SSTable says “maybe here”. What do you know?",
+      "options": [
+        "The key might be in the file; read it to find out",
+        "The key is definitely in the file",
+        "The key is definitely not in the file"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Only “not here” is certain. “Maybe” can be a false positive."
+        },
+        "wrong": {
+          "body": "Bloom filters give false positives, never false negatives. “Maybe” means check."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "sort",
+      "prompt": "B-tree or LSM engine?",
+      "bins": [{ "icon": "tree", "label": "B-tree" }, { "icon": "list-ordered", "label": "LSM" }],
+      "items": [
+        { "text": "Orders read and updated row by row", "bin": 0 },
+        { "text": "Customer profiles", "bin": 0 },
+        { "text": "50,000 location pings a second", "bin": 1 },
+        { "text": "An append-only event history", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Read and update in place: B-tree. Heavy ingest: LSM."
+        },
+        "wrong": {
+          "body": "Row updates and reads suit B-trees; write-heavy streams suit LSM trees."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Two agents add €5 credit at the same moment and the balance rises by only €5. What is this?",
+      "options": ["A lost update", "A dirty read", "Write skew"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Two read-modify-writes, and one overwrote the other."
+        },
+        "wrong": { "body": "Both read the same value and wrote over each other: a lost update." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "Snapshot isolation stops two dispatchers from both going off call when each checks that two are on call.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "That's write skew: different rows, no conflict. Use serializable or lock the rows read."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Snapshot isolation allows write skew because the two updates touch different rows."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A finance report runs two queries and their totals disagree because orders arrived in between. Which level fixes it?",
+      "options": ["Snapshot", "Read committed", "None"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Both queries read from the same moment." },
+        "wrong": { "body": "A snapshot gives every query in the transaction the same view." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Pick a concurrency approach.",
+      "pairs": [
+        { "left": "Owner edits a form for five minutes", "right": "Optimistic version check" },
+        { "left": "Hot deal counter", "right": "Atomic conditional update" },
+        { "left": "Short transfer touching two rows", "right": "Row locks in a fixed order" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "No locks during think time; atomic statements for counters; short ordered locks for multi-row work."
+        },
+        "wrong": {
+          "body": "Long edits: versions. Counters: atomic updates. Short multi-row work: ordered locks."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "`UPDATE deals SET left = left - 1 WHERE id = 7 AND left > 0` updates no rows. What does that mean?",
+      "options": ["Sold out", "Deadlock", "The deal doesn't need updating"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The condition failed, so nothing was claimed." },
+        "wrong": { "body": "No row matched `left > 0`: the deal is sold out." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Wallet transfers deadlock now and then. What's the fix?",
+      "options": ["Lock wallets in ID order", "Hold locks longer", "Remove all locks"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "A fixed order makes a waiting cycle impossible." },
+        "wrong": {
+          "body": "Deadlocks come from opposite lock orders. Always lock the lower ID first."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "true_false",
+      "statement": "A UNIQUE constraint on (promo_code, customer_id) still protects a one-per-customer code if the app's check races.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The database enforces it; the second insert fails."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Constraints can't be raced. Only one insert succeeds."
+        }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "match",
+      "prompt": "Match each need to an ID scheme.",
+      "pairs": [
+        { "left": "Orders across 16 shards, sorted by time", "right": "Snowflake / UUIDv7" },
+        { "left": "Key created on an offline phone", "right": "Random UUID" },
+        { "left": "dshb.it short link", "right": "Base62" },
+        { "left": "Gapless invoice numbers", "right": "Transactional counter" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each scheme fits a different mix of coordination, order and length."
+        },
+        "wrong": {
+          "body": "Shards: Snowflake/UUIDv7. Offline: random UUID. Short: base62. Gapless: a counter in the transaction."
+        }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "choice",
+      "prompt": "Why do random UUID primary keys slow down inserts on a big table?",
+      "options": [
+        "Inserts land on random index pages instead of appending at the end",
+        "UUIDs can't be indexed",
+        "UUIDs collide often"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Scattered inserts need more pages in memory and cause more page splits."
+        },
+        "wrong": {
+          "body": "Random keys scatter writes across the B-tree. Time-ordered IDs append."
+        }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Inside the database, covered",
+      "points": [
+        "Normalise facts, snapshot history, denormalise hot derived values carefully.",
+        "B-tree indexes work from the left; engines trade read, write and space costs.",
+        "Know which anomalies your isolation level allows.",
+        "Use atomic updates, locks, versions and constraints; choose IDs per job."
+      ]
+    }
+  ]
+}

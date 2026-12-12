@@ -1,0 +1,223 @@
+{
+  "description": "Store each piece of content once and sync files across devices: content hashes, splitting files into blocks, sending only changed blocks, and sync conflicts.",
+  "overview": [
+    "Dashbite's restaurant partners now have a shared folder for each restaurant, synced between the kitchen tablet, the manager's laptop and the owner's phone. It holds menu photos, price lists, allergen sheets and hygiene certificates. Many files are identical across restaurants, such as the same supplier's allergen sheet uploaded by five hundred kitchens, and many change only slightly, such as a forty-page price list where one price changed.",
+    "This lesson builds that sync on content addressing. Each file is split into blocks, and each block is named by a hash of its contents. Storage keeps each distinct block once, however many files contain it, so the five hundred allergen sheets cost the space of one. A file becomes a list of block hashes, and a device that wants to upload asks first which hashes the server already has, sending only the missing blocks. When one price changes in a large file, only the block containing it is new.",
+    "You will see why fixed-size blocks fail when bytes are inserted at the start of a file, and how splitting at points chosen by the content itself fixes it. Then you will handle the hard part of any sync system: two devices editing the same file while one is offline. You will use the version numbers from the concurrency lessons to detect the conflict, and keep both versions as a conflicted copy instead of silently losing someone's work. Finally, you will consider what deduplication across customers means for privacy."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The same files appear again and again across restaurants.",
+      "visual": {
+        "template": "bars",
+        "unit": "copies uploaded",
+        "values": [
+          { "label": "supplier allergen sheet", "value": 500, "tint": "warn" },
+          { "label": "hygiene rating template", "value": 1200, "tint": "warn" },
+          { "label": "unique menu photo", "value": 1 }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Content addressing: name each block by the hash of its bytes. Identical content gets the identical name.",
+      "visual": {
+        "template": "code",
+        "title": "blocks",
+        "language": "text",
+        "code": "allergens.pdf = [b_3f9a, b_77c1, b_e012]\nblocks/b_3f9a  (stored once)\nblocks/b_77c1  (stored once)\nblocks/b_e012  (stored once)"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "Five hundred restaurants uploading the same allergen sheet store its blocks once.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Each restaurant's file is a list of hashes pointing at the same blocks." },
+        "wrong": { "title": "It's true", "body": "Same bytes, same hashes, same stored blocks." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Before uploading, the device asks which blocks the server already has.",
+      "visual": {
+        "template": "log",
+        "title": "sync: price-list.pdf (40 MB)",
+        "lines": [
+          { "time": "10:02:00", "text": "file = 10 blocks" },
+          { "time": "10:02:00", "text": "server has 9 of 10" },
+          { "time": "10:02:01", "text": "uploading block b_51d0 (4 MB)" },
+          { "time": "10:02:02", "text": "commit new file version" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "One price changed in a 40 MB price list. With 4 MB blocks, how much is uploaded?",
+      "options": ["About 4 MB, the one changed block", "All 40 MB", "Nothing"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Only new blocks travel. This is delta sync." },
+        "wrong": { "body": "The unchanged blocks are already stored; only the changed one is sent." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The problem with fixed-size blocks: insert one byte at the start and every block boundary shifts.",
+      "visual": {
+        "template": "table",
+        "columns": ["Block", "Before", "After inserting 1 byte"],
+        "rows": [
+          { "cells": ["1", "b_aa", "b_x1 (changed)"] },
+          { "cells": ["2", "b_bb", "b_x2 (changed)"] },
+          { "cells": ["3", "b_cc", "b_x3 (changed)"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "wrong" },
+          { "row": 1, "tint": "wrong" },
+          { "row": 2, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Content-defined chunking cuts blocks where a rolling hash of the bytes matches a pattern. Why does that help?",
+      "options": [
+        "Boundaries follow the content, so an insertion only changes the blocks around it",
+        "Blocks become all the same size",
+        "Hashes are faster to compute"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "After the edit, the same content produces the same cut points again." },
+        "wrong": { "body": "Cut points depend on content, not position, so they don't all shift." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Each file version is a list of block hashes, with a version number.",
+      "visual": {
+        "template": "table",
+        "columns": ["File", "Version", "Blocks"],
+        "rows": [
+          { "cells": ["price-list.pdf", "7", "b_aa, b_bb, … b_51d0"] },
+          { "cells": ["price-list.pdf", "6", "b_aa, b_bb, … b_e9f2"] }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The laptop and tablet both edit version 6 while the laptop is offline.",
+      "visual": {
+        "template": "log",
+        "title": "sync server",
+        "lines": [
+          { "time": "11:00", "text": "tablet: update price-list.pdf from v6 → v7 ✓" },
+          { "time": "11:20", "level": "warn", "text": "laptop: update price-list.pdf from v6 → conflict" }
+        ]
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "How does the server know the laptop's edit conflicts?",
+      "options": [
+        "Its update says it's based on v6, but the file is already at v7",
+        "The laptop's clock is behind",
+        "The file got bigger"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Optimistic concurrency again: the expected version doesn't match." },
+        "wrong": { "body": "The update names its base version. v6 is no longer current, so it conflicts." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "What should happen to the laptop's edit?",
+      "options": [
+        "Save it as “price-list (Manager's laptop conflicted copy).pdf” beside v7",
+        "Overwrite v7 with it",
+        "Throw it away"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Nobody's work is lost silently. A person merges the two." },
+        "wrong": { "body": "Keep both. Silent overwrites lose someone's work." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "“Last write wins” by timestamp is a safe way to resolve file conflicts.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Clocks disagree, and the loser's edits vanish without anyone knowing." },
+        "wrong": { "title": "It's false", "body": "It silently drops one person's changes, chosen by unreliable clocks." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "Deduplicating across customers, a server could reveal that someone already uploaded a given file. What's a safe policy?",
+      "options": [
+        "Deduplicate only within one restaurant's account for private files",
+        "Deduplicate everything globally and say so",
+        "Never hash files"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If an upload is instant, a user learns the file exists elsewhere. Scope it." },
+        "wrong": { "body": "Global dedup can leak whether a file exists. Limit it for private data." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "What does content addressing give the sync system?",
+      "options": [
+        { "text": "Each distinct block stored once", "correct": true },
+        { "text": "Uploads that send only missing blocks", "correct": true },
+        { "text": "Easy integrity checks: the name is the hash", "correct": true },
+        { "text": "Automatic merging of conflicting edits", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Conflicts still need versions and a human." },
+        "wrong": { "body": "Dedup, delta uploads and integrity. Not conflict resolution." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "File sync services were built this way.",
+      "visual": {
+        "template": "fact",
+        "company": "Dropbox",
+        "icon": "boxes",
+        "text": "Dropbox splits files into blocks of up to 4 MB and identifies each block by its SHA-256 hash. A client uploads only the blocks the server doesn't already have, and conflicting edits are saved as a “conflicted copy”."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Name blocks by content hash and store each distinct block once.",
+        "Upload only blocks the server lacks; changes cost only changed blocks.",
+        "Content-defined chunking keeps boundaries stable after insertions.",
+        "Detect conflicts with base versions and keep conflicted copies."
+      ]
+    }
+  ]
+}

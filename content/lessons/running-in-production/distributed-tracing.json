@@ -1,0 +1,326 @@
+{
+  "description": "Follow one request across many services: traces and spans, passing context through calls and queues, reading a waterfall, and head vs tail sampling.",
+  "overview": [
+    "A Dashbite checkout now touches the gateway, checkout, menus, promotions, payments, orders and loyalty. When a checkout takes two seconds, metrics show that it is slow and logs show what each service did, but neither says where the two seconds went. Distributed tracing answers exactly that question.",
+    "A trace is the story of one request, recorded as a tree of spans. Each span is one piece of work, such as a call to payments or a database query, with a start time, a duration and a few attributes. Laid out as a waterfall, the spans show at a glance which call was slow, which calls ran one after another when they could have run in parallel, and which service was retrying. In this lesson you will read a waterfall and pick the span worth fixing first.",
+    "Tracing only works if every service passes the trace context along, in HTTP headers between services and in message headers through queues; one service that drops it splits the story in two. You will also decide what to record on a span and what must never go there, such as card numbers. Recording every span of every request would cost more than the system it watches, so you will compare head sampling, which decides at the start, with tail sampling, which decides at the end and can keep every slow or failed request. Finally you will combine metrics, logs and traces into one investigation."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A trace records one request as a tree of spans. Each span is one piece of work with a start and a duration.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "c",
+            "icon": "cart",
+            "label": "checkout",
+            "caption": "1,840 ms",
+            "x": 0.1,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          {
+            "id": "m",
+            "icon": "restaurant",
+            "label": "menus",
+            "caption": "40 ms",
+            "x": 0.55,
+            "y": 0.05
+          },
+          {
+            "id": "p",
+            "icon": "payment",
+            "label": "payments",
+            "caption": "210 ms",
+            "x": 0.9,
+            "y": 0.5
+          },
+          {
+            "id": "l",
+            "icon": "trophy",
+            "label": "loyalty",
+            "caption": "1,450 ms",
+            "x": 0.55,
+            "y": 0.95,
+            "tint": "wrong"
+          }
+        ],
+        "edges": [
+          { "from": "c", "to": "m" },
+          { "from": "c", "to": "p" },
+          { "from": "c", "to": "l", "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "The same trace as a waterfall: when each span started and how long it took.",
+      "visual": {
+        "template": "table",
+        "columns": ["Span", "Starts at", "Takes"],
+        "rows": [
+          { "cells": ["checkout", "0 ms", "1,840 ms"] },
+          { "cells": ["  menus.get", "5 ms", "40 ms"] },
+          { "cells": ["  payments.charge", "50 ms", "210 ms"] },
+          { "cells": ["  loyalty.add_points", "265 ms", "1,450 ms"] }
+        ],
+        "highlight": [{ "row": 3, "tint": "wrong" }]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Which change would cut this checkout's time the most?",
+      "options": [
+        "Speed up loyalty, or move it out of the request",
+        "Speed up menus",
+        "Speed up payments"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Loyalty is 1,450 of the 1,840 ms. It could even be a background job, as in the async unit."
+        },
+        "wrong": { "body": "Fix the longest span first: loyalty takes almost 80% of the time." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Each service passes the trace context to the next one, usually in a standard header.",
+      "visual": {
+        "template": "code",
+        "title": "HTTP request to payments",
+        "language": "http",
+        "code": "POST /charges HTTP/2\ntraceparent: 00-4bf92f35...-00f067aa...-01\ncontent-type: application/json"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Checkout's trace stops at the orders service, though orders calls dispatch. What's the likely cause?",
+      "options": [
+        "Orders doesn't forward the trace header",
+        "Dispatch is too fast to trace",
+        "Traces can only have two levels"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Without the header, dispatch starts a new, unconnected trace. Tracing libraries forward it automatically when installed everywhere."
+        },
+        "wrong": {
+          "body": "A service that doesn't pass the context on breaks the chain into separate traces."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "When checkout publishes an “order placed” event, tracing follows it through the queue to every consumer automatically.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "The producer must put the trace context into the message headers, and consumers must read it."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Queues don't carry HTTP headers. Put the context in message headers so consumers can continue the trace."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Waterfalls also show calls that wait for each other without needing to.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "One after another",
+            "tint": "warn",
+            "items": [{ "icon": "list-ordered", "label": "one by one" }],
+            "text": "menus, promos, recs: 40 + 60 + 300 = 400 ms"
+          },
+          {
+            "label": "In parallel",
+            "tint": "right",
+            "items": [{ "icon": "columns-3", "label": "all three at once" }],
+            "text": "the slowest: 300 ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "true_false",
+      "statement": "Running independent calls in parallel makes the total time roughly the time of the slowest call.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Independent calls can overlap, so you only wait for the longest one."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "When nothing depends on the others, the total is about the slowest call, not the sum."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "multi",
+      "prompt": "Which attributes belong on a payments span?",
+      "options": [
+        { "text": "Endpoint and status code", "correct": true },
+        { "text": "Retry count", "correct": true },
+        { "text": "Payment provider's region", "correct": true },
+        { "text": "The customer's card number", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Record what helps explain slowness and failures. Never secrets or card data."
+        },
+        "wrong": {
+          "body": "Status, retries and routing help debugging. Card numbers must never be recorded."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Recording every span is expensive at Dashbite's volume, so traces are sampled. Two ways to choose which to keep:",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "Head sampling", "Tail sampling"],
+        "rows": [
+          { "cells": ["Decides", "when the request starts", "after it finishes"] },
+          { "cells": ["Keeps", "a random 1%", "slow, failed + a few others"] },
+          { "cells": ["Cost", "cheap", "must buffer whole traces"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Dashbite wants a trace for every checkout that fails or takes over 2 s. Which sampling does that?",
+      "options": ["Tail sampling", "1% head sampling", "No sampling, but only on Mondays"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Only after the request ends do you know it was slow or failed."
+        },
+        "wrong": {
+          "body": "Head sampling decides before the outcome is known. Tail sampling can keep every slow or failed request."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "With 1% head sampling, you'll have a trace for only about 1 in 100 of the rare failing requests.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Head sampling is blind to outcomes, so rare problems are sampled as rarely as everything else."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "The choice is random and made up front, so 99% of failing requests have no trace."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "match",
+      "prompt": "Match each question to the best tool.",
+      "pairs": [
+        { "left": "Is checkout's error rate up?", "right": "Metrics" },
+        { "left": "Where did this slow checkout spend its time?", "right": "Traces" },
+        { "left": "What exactly did payments say about order 981?", "right": "Logs" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Metrics for trends, traces for where time went, logs for the details."
+        },
+        "wrong": {
+          "body": "Rates: metrics. Time across services: traces. Exact event details: logs."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "order",
+      "prompt": "Checkout's p99 doubled. Investigate.",
+      "items": [
+        "See the p99 rise on the latency graph",
+        "Open a trace of one slow checkout",
+        "Find the longest span",
+        "Search that service's logs by trace ID"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Metric, then trace, then logs: each one narrows the search."
+        },
+        "wrong": {
+          "body": "Start from the metric, jump to a slow trace, find the long span, then read its logs."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "How do you jump from a trace to the matching log lines?",
+      "options": [
+        "Include the trace ID in every structured log line",
+        "Search logs by timestamp only",
+        "Logs and traces can't be connected"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "With the trace ID as a log field, one query finds every line from that request."
+        },
+        "wrong": {
+          "body": "Put the trace ID in your structured logs, like the request ID from the last lesson."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Most tracing systems descend from one paper.",
+      "visual": {
+        "template": "fact",
+        "company": "Google",
+        "icon": "book-open",
+        "text": "Google's 2010 Dapper paper described tracing requests across services with trees of spans and sampling. It inspired open-source tracers such as Twitter's Zipkin and Uber's Jaeger."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A trace is a tree of spans showing where one request spent its time.",
+        "Every service must pass the trace context on, including through queues.",
+        "Waterfalls reveal the slowest call and calls that could run in parallel.",
+        "Tail sampling keeps slow and failed requests; head sampling is cheaper but blind."
+      ]
+    }
+  ]
+}

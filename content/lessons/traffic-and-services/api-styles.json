@@ -1,0 +1,296 @@
+{
+  "description": "Choose an API style for each caller: REST resources for partners, gRPC between services, GraphQL for apps, and the problems each one brings along.",
+  "overview": [
+    "Earlier in the course you kept Dashbite's public API healthy with rate limits, pagination and careful versioning. This lesson steps back to a question that comes before all of that: what shape should an API have in the first place? Dashbite now has very different callers. Partners integrate once with a public API, dozens of internal services call each other millions of times a minute, and the mobile app wants exactly the data for one screen in one round trip.",
+    "You will compare the three styles you will meet most often. REST models the system as resources addressed by URLs and manipulated with HTTP methods, which makes it familiar, cacheable and easy to call from anything. gRPC describes methods in a schema file and sends compact binary messages over HTTP/2, with generated clients, deadlines and streaming, which makes it a strong fit between services. GraphQL exposes one endpoint where the client asks for exactly the fields it needs, which suits apps with many different screens.",
+    "Each style also has its classic trap. You will design REST endpoints that keep `GET` safe, see why browsers need help to call gRPC, and find the N+1 query problem hiding behind an innocent GraphQL query, along with the batching that fixes it. You will finish by matching each Dashbite caller to a style, and by listing the rules from earlier lessons, such as pagination, idempotency keys and deadlines, that apply whichever style you choose."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Three API styles, three ways to describe what a caller can ask for.",
+      "visual": {
+        "template": "table",
+        "columns": ["Style", "Shape", "Wire format"],
+        "rows": [
+          { "cells": ["REST", "resources + HTTP verbs", "usually JSON"] },
+          { "cells": ["gRPC", "methods in a schema", "binary protobuf"] },
+          { "cells": ["GraphQL", "one endpoint, client picks fields", "JSON"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "REST names things with URLs and uses HTTP methods for what to do with them.",
+      "visual": {
+        "template": "code",
+        "title": "partner API",
+        "language": "text",
+        "code": "GET    /restaurants/42/menu\nGET    /orders?status=open&limit=20\nPOST   /orders\nPATCH  /orders/981   {\"status\":\"ready\"}\nDELETE /webhooks/7"
+      }
+    },
+    {
+      "id": "s03",
+      "type": "match",
+      "prompt": "Match each HTTP method to its promise.",
+      "pairs": [
+        { "left": "GET", "right": "Read only; safe to repeat or cache" },
+        { "left": "PUT", "right": "Replace the whole thing; idempotent" },
+        { "left": "POST", "right": "Create or act; not idempotent by default" },
+        { "left": "DELETE", "right": "Remove; idempotent" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Proxies, caches and retries rely on these promises." },
+        "wrong": {
+          "body": "GET is safe, PUT and DELETE are idempotent, POST is neither unless you add an idempotency key."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "A partner needs to cancel an order. Which endpoint is the right design?",
+      "options": [
+        "`POST /orders/981/cancellation`",
+        "`GET /cancelOrder?id=981`",
+        "`GET /orders/981?cancel=true`"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Changing state needs a method that isn't GET. Crawlers, prefetchers and caches assume GET changes nothing."
+        },
+        "wrong": {
+          "body": "Never change state with GET: a link preview or prefetch could cancel the order. Use POST or PATCH."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "gRPC starts from a schema. Tools generate typed clients and servers in each language from it.",
+      "visual": {
+        "template": "code",
+        "title": "dispatch.proto",
+        "language": "protobuf",
+        "code": "service Dispatch {\n  rpc Assign(AssignRequest)\n      returns (Assignment);\n  rpc Track(TrackRequest)\n      returns (stream Location);\n}\nmessage AssignRequest {\n  string order_id = 1;\n  int32 prep_minutes = 2;\n}"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "multi",
+      "prompt": "Why does Dashbite use gRPC between its own services?",
+      "options": [
+        { "text": "Compact binary messages and HTTP/2 connections", "correct": true },
+        { "text": "Generated, typed clients in every language", "correct": true },
+        { "text": "Built-in deadlines and streaming", "correct": true },
+        { "text": "Any browser can call it directly", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Efficiency, types and deadlines matter most for high-volume internal calls."
+        },
+        "wrong": {
+          "body": "Compact messages, generated clients, deadlines and streaming are the wins. Browsers need a proxy."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "A web page can call a gRPC service as easily as a REST endpoint.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Browsers don't expose the HTTP/2 features gRPC needs, so web pages go through a translating proxy (gRPC-Web) or a REST/GraphQL layer."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Browsers need gRPC-Web and a proxy. That's one reason public APIs stay REST."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The app's restaurant screen needs data from three places. With GraphQL it asks for exactly those fields in one request.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "REST",
+            "tint": "warn",
+            "items": [
+              { "icon": "client", "label": "app" },
+              { "icon": "server", "label": "3 calls" }
+            ],
+            "text": "Restaurant, menu and reviews, each with extra fields."
+          },
+          {
+            "label": "GraphQL",
+            "tint": "right",
+            "items": [
+              { "icon": "client", "label": "app" },
+              { "icon": "server", "label": "1 query" }
+            ],
+            "text": "One round trip, only the fields shown."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "The query is shaped like the screen.",
+      "visual": {
+        "template": "code",
+        "title": "RestaurantScreen.graphql",
+        "language": "graphql",
+        "code": "query {\n  restaurant(id: 42) {\n    name\n    rating\n    menu { name price }\n    reviews(first: 3) { text }\n  }\n}"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The home screen lists 50 restaurants with their ratings. The server runs 1 query for the list, then 1 per restaurant for its rating. What's wrong?",
+      "options": [
+        "The N+1 problem: batch the 50 rating lookups into one",
+        "Nothing; 51 queries is normal",
+        "GraphQL can't return lists"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Exactly",
+          "body": "Each field resolver ran on its own. A batching loader collects the 50 IDs and makes one query."
+        },
+        "wrong": {
+          "body": "One query per item is the N+1 problem. Batch the lookups so 51 queries become 2."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "GraphQL responses are as easy to cache at a CDN as REST `GET` requests.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Queries usually arrive as POSTs to one URL, so the URL doesn't identify the response. Persisted queries with IDs help."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "One endpoint and POST bodies defeat URL-based caches. Teams use persisted query IDs to cache them."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "match",
+      "prompt": "Pick a style for each Dashbite caller.",
+      "pairs": [
+        { "left": "Partners' point-of-sale integrations", "right": "REST" },
+        { "left": "Orders calling dispatch 5,000 times a second", "right": "gRPC" },
+        { "left": "The customer app's many screens", "right": "GraphQL" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Outsiders get familiar REST, services get efficient gRPC, the app gets flexible queries."
+        },
+        "wrong": { "body": "Public: REST. Internal and high volume: gRPC. App screens: GraphQL." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A GraphQL query asks for every restaurant, every menu and every review at once. How do you protect the server?",
+      "options": [
+        "Limit query depth and cost, and require pagination on lists",
+        "Turn off GraphQL for logged-in users",
+        "Add more servers until it works"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Flexible queries need limits. Score each query's cost and reject or rate-limit expensive ones."
+        },
+        "wrong": {
+          "body": "Cap depth and cost and force pagination. More servers won't keep up with unbounded queries."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which rules from earlier lessons apply whichever style you choose?",
+      "options": [
+        { "text": "Paginate large lists", "correct": true },
+        { "text": "Use idempotency keys for unsafe retries", "correct": true },
+        { "text": "Evolve additively and tolerate unknown fields", "correct": true },
+        { "text": "Pass deadlines down the call chain", "correct": true },
+        { "text": "gRPC needs no rate limits", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "The style is the envelope. Pagination, idempotency, evolution and deadlines are about what's inside."
+        },
+        "wrong": {
+          "body": "Every style needs pagination, idempotency, safe evolution, deadlines and limits."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "sort",
+      "prompt": "Which style's strength is this?",
+      "bins": [{ "icon": "globe", "label": "REST" }, { "icon": "plug", "label": "gRPC" }],
+      "items": [
+        { "text": "Callable with curl and any HTTP library", "bin": 0 },
+        { "text": "Responses cached by URL at a CDN", "bin": 0 },
+        { "text": "Typed clients generated from a schema", "bin": 1 },
+        { "text": "Two-way streaming on one connection", "bin": 1 },
+        { "text": "Small binary payloads", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "REST wins on reach and caching; gRPC on types, streams and efficiency."
+        },
+        "wrong": {
+          "body": "Universal tooling and URL caching are REST's. Generated types, streaming and binary payloads are gRPC's."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "Large public APIs often offer more than one style.",
+      "visual": {
+        "template": "fact",
+        "company": "GitHub",
+        "icon": "book-open",
+        "text": "GitHub launched a public GraphQL API in 2016 next to its REST API, because integrations were making many REST calls to gather the data for a single view."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "REST: resources and HTTP verbs; keep GET safe; easy to call and cache.",
+        "gRPC: schema-first, binary, typed and streaming; ideal between services.",
+        "GraphQL: clients pick fields; watch for N+1 queries and costly queries.",
+        "Pagination, idempotency, safe evolution and deadlines apply to all three."
+      ]
+    }
+  ]
+}

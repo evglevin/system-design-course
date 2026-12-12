@@ -1,0 +1,220 @@
+{
+  "description": "Upload big files reliably from phones on shaky networks: multipart uploads in parallel parts, resuming after failures, checksums, and cleaning up abandoned uploads.",
+  "overview": [
+    "Restaurants now post short videos to Kitchen Stories, and a two-minute kitchen video from a modern phone can be several hundred megabytes. In the object storage lesson you sent uploads straight from the phone to storage with a presigned URL, which works well for a photo. For a large video over a restaurant's patchy Wi-Fi, a single long request is fragile: if the connection drops at ninety percent, the whole upload starts again from zero.",
+    "This lesson splits large uploads into parts. The app asks Dashbite's API to start a multipart upload, receives a presigned URL for each part, and sends parts of a few megabytes each, several at a time. Each part succeeds or fails on its own, so a dropped connection costs one part, not the whole file, and an upload can resume after the app is closed by asking which parts already arrived. When every part is in, a final call assembles them into one object.",
+    "You will also make sure the file that arrives is the file that was sent, using checksums for each part and for the whole object, and you will keep uploads from being abused with limits on size and type set when the URLs are created. Finally, you will deal with what is left behind. Started but never completed uploads keep their parts in storage, invisible in normal listings but still billed, so you will add a lifecycle rule that aborts them after a few days. You will meet that rule again at the end of this unit."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "One long request for a 400 MB video over patchy Wi-Fi.",
+      "visual": {
+        "template": "log",
+        "title": "upload video.mp4",
+        "lines": [
+          { "time": "14:02:00", "text": "PUT 400 MB started" },
+          { "time": "14:05:40", "text": "362 MB sent (90%)" },
+          { "time": "14:05:41", "level": "error", "text": "connection reset" },
+          { "time": "14:05:45", "level": "warn", "text": "retrying from 0 MB" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A multipart upload splits the file into parts that are uploaded separately, then assembled.",
+      "visual": {
+        "template": "steps",
+        "title": "multipart upload",
+        "in": { "icon": "video", "label": "400 MB video" },
+        "out": { "icon": "object", "label": "one object" },
+        "steps": ["Start: get an upload ID", "Get a presigned URL per part", "Upload 8 MB parts, 4 at a time", "Complete: list parts and checksums"]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "The connection drops while part 46 of 50 is uploading. What's lost?",
+      "options": ["Only part 46, which is retried", "The whole upload", "Parts 1 to 46"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Each part is its own request. Finished parts stay in storage." },
+        "wrong": { "body": "Parts succeed independently, so only the interrupted one is resent." }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Why upload 4 parts at a time?",
+      "options": [
+        "Parallel requests use the connection better and finish sooner",
+        "Storage requires it",
+        "To use less memory"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "One request rarely fills a connection, especially with high latency." },
+        "wrong": { "body": "Several parts in flight keep the link busy, so the upload is faster." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Bigger parts are always better because there are fewer requests.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A failed 100 MB part costs 100 MB to resend. On weak networks, smaller parts are safer." },
+        "wrong": { "title": "It's false", "body": "Each failure resends a whole part, so big parts hurt on bad connections." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "The app is closed mid-upload. On reopen it asks which parts already arrived and sends only the rest.",
+      "visual": {
+        "template": "table",
+        "columns": ["Part", "Status", "Action"],
+        "rows": [
+          { "cells": ["1–31", "stored", "skip"] },
+          { "cells": ["32", "missing", "upload"] },
+          { "cells": ["33–50", "missing", "upload"] }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What must the app keep locally to resume after being closed?",
+      "options": [
+        "The upload ID and which file it belongs to",
+        "The whole video in memory",
+        "Nothing; storage remembers the phone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "With the upload ID it can list stored parts and continue." },
+        "wrong": { "body": "Save the upload ID. Storage can then say which parts it has." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "Checksums prove each part arrived intact, and the whole object too.",
+      "visual": {
+        "template": "code",
+        "title": "complete upload",
+        "language": "text",
+        "code": "part 1  sha256=9f2c…  ✓\npart 2  sha256=41ab…  ✓\n...\nobject  sha256=c07e…  ✓ assembled"
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Where should the app compute each part's checksum?",
+      "options": [
+        "On the phone before sending, so storage can reject a corrupted part",
+        "On the server after the upload",
+        "Nowhere; networks don't corrupt data"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "End to end: the sender computes it, the receiver checks it." },
+        "wrong": { "body": "Compute at the source and verify at the destination." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "multi",
+      "prompt": "What should the API check before handing out part URLs?",
+      "options": [
+        { "text": "The user may upload to this restaurant", "correct": true },
+        { "text": "Declared size is under the limit", "correct": true },
+        { "text": "Content type is an allowed video format", "correct": true },
+        { "text": "The video is good quality", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Presigned URLs carry the permission, so check before signing." },
+        "wrong": { "body": "Authorise, limit size and restrict types. Quality is checked later." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Uploads started but never completed leave their parts behind: hidden from normal listings, but billed.",
+      "visual": {
+        "template": "bars",
+        "unit": "GB in incomplete uploads",
+        "values": [
+          { "label": "week 1", "value": 40 },
+          { "label": "week 4", "value": 180 },
+          { "label": "week 12", "value": 620, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "How do you clean up abandoned uploads?",
+      "options": [
+        "A bucket lifecycle rule that aborts incomplete uploads after a few days",
+        "Ask users to finish their uploads",
+        "Delete the whole bucket monthly"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Storage removes the orphaned parts for you. Remember this rule later in the unit." },
+        "wrong": { "body": "Set a lifecycle rule to abort incomplete multipart uploads automatically." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "order",
+      "prompt": "Put a resumable video upload in order.",
+      "items": [
+        "API checks permission and size, starts the upload",
+        "App uploads parts in parallel with checksums",
+        "App is closed; on reopen it lists stored parts",
+        "App uploads the missing parts",
+        "App completes the upload; the API records the video"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Start, upload, resume, finish, record." },
+        "wrong": { "body": "Authorise and start, upload parts, resume what's missing, then complete." }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "The database should record the video only after the upload completes.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "Or record it as pending, and mark it ready on completion. Never point at a missing object." },
+        "wrong": { "title": "It's true", "body": "A row for an object that doesn't exist yet leads to broken videos." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Cloud storage supports this directly.",
+      "visual": {
+        "template": "fact",
+        "company": "Amazon S3",
+        "icon": "upload",
+        "text": "S3 multipart uploads allow up to 10,000 parts per object and objects up to 50 TB. AWS recommends a lifecycle rule to abort incomplete multipart uploads, because their stored parts are billed until they are completed or aborted."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Multipart uploads send parts separately, in parallel, then assemble them.",
+        "A failure costs one part; resuming lists stored parts by upload ID.",
+        "Checksums per part and object prove the file arrived intact.",
+        "Abort incomplete uploads with a lifecycle rule, or pay for them."
+      ]
+    }
+  ]
+}

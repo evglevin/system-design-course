@@ -1,0 +1,336 @@
+{
+  "description": "Checkpoint for the Data processing unit: batch jobs, stream processing, windows and late events, exactly-once results, sketches and analytical databases.",
+  "overview": [
+    "This checkpoint covers the Data processing unit in nineteen questions. It starts with batch: what map, shuffle and reduce each do, how to shrink the shuffle without getting averages wrong, how to make a job safe to rerun, and what to do about one huge key that keeps a single machine busy.",
+    "The middle section moves to streams. You will separate stateless from stateful steps, rebuild a task's state after a crash, partition two inputs so they can be joined, and compare the lambda and kappa architectures. Then you will choose windows, decide which time to count by, read a watermark and handle events that arrive late. You will also explain what exactly-once processing promises and what it doesn't.",
+    "The final questions are about answering big questions cheaply. You will pick a HyperLogLog, a count-min sketch or a Bloom filter for each question, decide where approximate answers are fine, and lay out analytical data by column in a star schema with rollups. Last, you will revisit the double-counted dashboard. Missed questions return once before the end, and nothing in the course is locked by your score."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "order",
+      "prompt": "Put a MapReduce job in order.",
+      "items": [
+        "Split input into chunks",
+        "Map each record to key and value pairs",
+        "Shuffle pairs to reducers by key",
+        "Reduce each key's values",
+        "Write output"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Split, map, shuffle, reduce, write." },
+        "wrong": { "body": "Input is split and mapped, shuffled by key, then reduced and written." }
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "To shrink the shuffle for an average, what should each mapper send per key?",
+      "options": ["Sum and count", "Its local average", "Every value"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Sums and counts combine exactly. Averages of averages don't."
+        },
+        "wrong": { "body": "Send sum and count, so groups of different sizes combine correctly." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "A batch job that writes each run to a new folder and then switches to it is safe to rerun.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Each run replaces the output in one step, so partial runs never mix in."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Fresh output plus one switch means reruns can't leave duplicates."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "One chain has 30% of orders and its reducer finishes an hour after the rest. What helps?",
+      "options": [
+        "Split its key into sub-keys, then combine the partial results",
+        "Add more reducers",
+        "Give it a faster disk"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "More reducers don't help: one key still goes to one reducer."
+        },
+        "wrong": { "body": "A single key lands on a single reducer. Split the key." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Stateless or stateful step?",
+      "bins": [
+        { "icon": "filter", "label": "stateless" },
+        { "icon": "memory", "label": "stateful" }
+      ],
+      "items": [
+        { "text": "Drop test orders", "bin": 0 },
+        { "text": "Convert currencies", "bin": 0 },
+        { "text": "Count clicks per window", "bin": 1 },
+        { "text": "Join orders with the menu table", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Stateful steps remember earlier events or tables." },
+        "wrong": { "body": "Filters and conversions are stateless; counts and joins keep state." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "choice",
+      "prompt": "A stream task's machine dies. How does its replacement rebuild its local state?",
+      "options": [
+        "By replaying the compacted changelog topic",
+        "By starting from zero",
+        "From the database replica"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Local state is backed up to a changelog for exactly this."
+        },
+        "wrong": { "body": "The changelog holds the latest state per key. Replay it." }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "What's the main cost of the lambda architecture?",
+      "options": [
+        "Two codebases computing the same results, which drift apart",
+        "It can't reprocess data",
+        "It has no batch layer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Kappa uses one stream job and reprocesses by replaying the log."
+        },
+        "wrong": { "body": "Lambda duplicates logic in batch and speed layers." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "match",
+      "prompt": "Which window for each feature?",
+      "pairs": [
+        { "left": "Orders per hour", "right": "Tumbling" },
+        { "left": "Average kitchen time, last 15 min", "right": "Sliding" },
+        { "left": "One browsing visit", "right": "Session" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Fixed buckets, moving windows, and gaps between activity."
+        },
+        "wrong": { "body": "Hourly counts tumble, moving averages slide, visits are sessions." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "Windowing by processing time gives the same results when you replay a week of events.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A replay runs much faster than real time. Event time is stable."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Processing time changes on replay. Window by event time."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "What does shortening the watermark delay do?",
+      "options": [
+        "Results appear sooner, but more events arrive late",
+        "Results become more complete",
+        "It removes late events"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Waiting less trades completeness for speed." },
+        "wrong": { "body": "A shorter wait closes windows sooner, leaving more stragglers." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "sort",
+      "prompt": "Update the window for late events, or drop and count them?",
+      "bins": [
+        { "icon": "refresh", "label": "update" },
+        { "icon": "trash", "label": "drop and count" }
+      ],
+      "items": [
+        { "text": "Clicks billed to restaurants", "bin": 0 },
+        { "text": "Daily payout totals", "bin": 0 },
+        { "text": "“Busy now” badge", "bin": 1 },
+        { "text": "Live kitchen queue screen", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Money must be complete; live views have moved on." },
+        "wrong": { "body": "Billed numbers need late events. Live screens don't." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "What must a checkpoint save together?",
+      "options": ["Input offsets and operator state", "Only the output", "Only the offsets"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Together, they let a restart resume without double counting or gaps."
+        },
+        "wrong": { "body": "Offsets and state must match, or events are counted twice or skipped." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "true_false",
+      "statement": "Exactly-once processing also makes emails sent by the job go out exactly once.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Outside effects need idempotency keys of their own."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "The guarantee covers state and transactional outputs, not outside calls."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "match",
+      "prompt": "Which structure for each question?",
+      "pairs": [
+        { "left": "Distinct users today", "right": "HyperLogLog" },
+        { "left": "How often “ramen” was searched", "right": "Count-min sketch" },
+        { "left": "Have we crawled this URL?", "right": "Bloom filter" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Distinct count, frequency, membership." },
+        "wrong": {
+          "body": "HyperLogLog for distinct, count-min for frequency, Bloom for membership."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "choice",
+      "prompt": "Eight tasks each keep a HyperLogLog of users. How do you get the total?",
+      "options": ["Merge the sketches", "Add the estimates", "Take the largest"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Merging handles users seen on several tasks." },
+        "wrong": { "body": "Adding counts shared users twice. Merge the sketches." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "A query sums `total` by `cuisine` over a billion orders with 40 columns. Why is a column store faster?",
+      "options": [
+        "It reads only the two columns needed, and they compress well",
+        "It has more indexes",
+        "It keeps whole rows together"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Reading 2 of 40 columns, compressed, is a fraction of the work."
+        },
+        "wrong": { "body": "Column stores skip unneeded columns and compress the rest." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "sort",
+      "prompt": "Fact or dimension?",
+      "bins": [{ "icon": "table", "label": "fact" }, { "icon": "tags", "label": "dimension" }],
+      "items": [
+        { "text": "Orders with totals", "bin": 0 },
+        { "text": "Refunds with amounts", "bin": 0 },
+        { "text": "Restaurants and cuisines", "bin": 1 },
+        { "text": "Dates and holidays", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Facts are events with numbers; dimensions describe them."
+        },
+        "wrong": { "body": "Orders are facts. Restaurants and dates are dimensions." }
+      }
+    },
+    {
+      "id": "s18",
+      "type": "choice",
+      "prompt": "A stream job restarted with empty state and offsets from midnight. Its sink adds increments. What happens?",
+      "options": [
+        "Everything since midnight is counted twice",
+        "Nothing; it recovers exactly",
+        "Clicks since midnight are lost"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The double-counted dashboard: replayed increments are added on top."
+        },
+        "wrong": { "body": "Replayed increments are added to totals that already include them." }
+      }
+    },
+    {
+      "id": "s19",
+      "type": "multi",
+      "prompt": "Which make a billing stream job safe?",
+      "options": [
+        { "text": "Upsert absolute counts per window", "correct": true },
+        { "text": "Restore state with offsets on every restart", "correct": true },
+        { "text": "Compare totals with a batch recount", "correct": true },
+        { "text": "Use approximate counting", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Approximate counts are for dashboards, never bills." },
+        "wrong": {
+          "body": "Idempotent output, consistent restores and reconciliation. Not sketches for money."
+        }
+      }
+    },
+    {
+      "id": "s20",
+      "type": "recap",
+      "title": "Data processing, covered",
+      "points": [
+        "Batch jobs map, shuffle and reduce, and must be safe to rerun.",
+        "Stream jobs keep state backed by the log and window by event time.",
+        "Exactly-once means checkpoints plus idempotent or transactional output.",
+        "Sketches answer big counts cheaply; column stores answer big scans."
+      ]
+    }
+  ]
+}

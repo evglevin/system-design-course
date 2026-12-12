@@ -4,7 +4,7 @@ export const SITE_URL = (
 ).replace(/\/$/, '')
 export const SITE_NAME = 'System Design Course'
 export const SITE_DESCRIPTION =
-  'A free, interactive system design course: 57 short lessons on caching, replication, sharding, queues, storage, APIs, resilience and distributed data.'
+  'A free, interactive system design course: 126 short lessons on caching, sharding, queues, storage, APIs, resilience, consistency, databases, consensus, streams, location, real-time features and media.'
 
 export function absoluteUrl(path: string): string {
   if (path === '/' || path === '') return `${SITE_URL}/`

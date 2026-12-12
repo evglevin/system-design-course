@@ -1,0 +1,299 @@
+{
+  "description": "Track thousands of moving couriers: frequent location pings, the latest position in memory, history in a time-series store, pushing updates to watchers, and battery.",
+  "overview": [
+    "Every active Dashbite courier's phone sends its position every four seconds. At the Friday peak that is two hundred thousand couriers across the country, or fifty thousand updates a second, the figure you met when choosing a store for them, and three groups of readers want them. Dispatch wants to know which free couriers are near a restaurant. Customers want to watch their courier move on a map. Analysts want the routes afterwards, to improve delivery estimates. Writing each ping as an update to a row in the orders database would bring it to its knees.",
+    "This lesson splits the problem by what each reader needs, using tools from earlier units. The latest position of each courier is small, constantly overwritten and read all the time, so it lives in an in-memory key-value store, indexed by cell so dispatch can ask who is nearby. The full history is append-only and read later in bulk, so it goes to the event log and on to a time-series store. Customers watching a map get updates pushed over the live connections you built in the APIs unit, through publish-subscribe, so only the people watching a courier receive their position.",
+    "You will also take care of the phone itself. Sending a precise position every second drains a battery fast, so you will vary the rate with what the courier is doing, and smooth out noisy GPS readings. Finally, you will decide what to do when pings stop, which is a failure detection problem in a new setting."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Two hundred thousand couriers at peak, one ping every four seconds.",
+      "visual": {
+        "template": "code",
+        "title": "load estimate",
+        "language": "text",
+        "code": "200,000 couriers ÷ 4 s = 50,000 pings/s\nping ≈ 100 bytes\n≈ 5 MB/s of history at peak"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "Three readers want very different things from the same pings.",
+      "visual": {
+        "template": "table",
+        "columns": ["Reader", "Needs", "Freshness"],
+        "rows": [
+          { "cells": ["Dispatch", "free couriers near a point", "seconds"] },
+          { "cells": ["Customer map", "one courier's position", "seconds"] },
+          { "cells": ["Analysts", "every route, afterwards", "hours"] }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why not update a `couriers` row in the orders database on each ping?",
+      "options": [
+        "Thousands of overwrites a second burden a database built for durable transactions",
+        "Databases can't store coordinates",
+        "Rows can't be updated"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Each write is logged, replicated and locked, for data that's stale in four seconds anyway."
+        },
+        "wrong": {
+          "body": "It's the volume and the waste: durable transactions for values that expire in seconds."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Split by need: latest position in memory, history to the log, updates pushed to watchers.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "c", "icon": "courier", "label": "courier app", "x": 0.05, "y": 0.5 },
+          { "id": "g", "icon": "gateway", "label": "location service", "x": 0.3, "y": 0.5 },
+          {
+            "id": "k",
+            "icon": "memory",
+            "label": "latest by cell",
+            "x": 0.65,
+            "y": 0.1,
+            "tint": "accent"
+          },
+          { "id": "l", "icon": "log", "label": "event log", "x": 0.65, "y": 0.5 },
+          { "id": "t", "icon": "chart-line", "label": "time-series", "x": 0.95, "y": 0.5 },
+          { "id": "p", "icon": "radio-tower", "label": "pub/sub", "x": 0.65, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "c", "to": "g" },
+          { "from": "g", "to": "k" },
+          { "from": "g", "to": "l" },
+          { "from": "l", "to": "t" },
+          { "from": "g", "to": "p" }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Dispatch asks for free couriers within 2 km of a restaurant. How is the in-memory store organised?",
+      "options": [
+        "Couriers indexed by cell, searched across the restaurant's cell and neighbours",
+        "One big list scanned each time",
+        "Sorted by courier name"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Geohashes or cells from earlier in this unit, applied to moving points."
+        },
+        "wrong": {
+          "body": "Index by cell, then check the cell and its neighbours, as in the geohash lesson."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "When a courier crosses into a new cell, the old cell's entry must be removed.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Move them between cells in one step, or they appear in two places."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Otherwise the courier is listed in both cells and may be dispatched twice."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "The in-memory store is lost in a restart. How bad is it?",
+      "options": [
+        "Mild: every courier pings again within 4 seconds and it refills",
+        "Catastrophic: the positions are gone forever",
+        "Dispatch must be rebuilt from backups"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Latest positions are temporary state. History is safe in the log."
+        },
+        "wrong": {
+          "body": "Positions refresh every few seconds, so losing them costs only a few seconds."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A customer watching their order subscribes to that courier's channel. Only they get the updates.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "s", "icon": "service", "label": "location service", "x": 0.08, "y": 0.5 },
+          {
+            "id": "p",
+            "icon": "topic",
+            "label": "courier:812",
+            "x": 0.45,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "a", "icon": "phone", "label": "customer 5501", "x": 0.88, "y": 0.15 },
+          { "id": "b", "icon": "phone", "label": "customer 5502", "x": 0.88, "y": 0.85 }
+        ],
+        "edges": [
+          { "from": "s", "to": "p" },
+          { "from": "p", "to": "a", "label": "WebSocket" },
+          { "from": "p", "to": "b", "label": "WebSocket" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why a channel per courier instead of broadcasting every position to every connected customer?",
+      "options": [
+        "Each customer only cares about one courier; broadcasting multiplies traffic enormously",
+        "Channels are more secure only",
+        "WebSockets can't broadcast"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "50,000 pings a second to 500,000 open apps would be 25 billion messages a second."
+        },
+        "wrong": { "body": "Send each position only to people watching that courier." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Battery: send often only when it matters.",
+      "visual": {
+        "template": "table",
+        "columns": ["Courier is", "Ping every", "Why"],
+        "rows": [
+          { "cells": ["delivering", "4 s", "customer is watching"] },
+          { "cells": ["waiting, free", "15 s", "dispatch needs rough position"] },
+          { "cells": ["stationary", "60 s", "nothing is changing"] },
+          { "cells": ["off shift", "never", "privacy and battery"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "A courier's position jumps 400 m into a river and back. What should the service do?",
+      "options": [
+        "Smooth readings and drop impossible jumps based on speed",
+        "Show every reading as it comes",
+        "Ignore all readings from that phone"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "GPS is noisy near tall buildings. A bike can't move 400 m in 4 s."
+        },
+        "wrong": { "body": "Filter readings that imply impossible speeds, and smooth the rest." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "A delivering courier's pings stop for 2 minutes. What's the right response?",
+      "options": [
+        "Mark the position stale, show the last known spot, and alert support if it continues",
+        "Reassign the order immediately",
+        "Show the courier as on time"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Silence could be a tunnel or a dead battery. Like failure detection, suspect before acting."
+        },
+        "wrong": { "body": "Silence is ambiguous. Show it honestly, wait a bit, then escalate." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "sort",
+      "prompt": "In memory, or in the time-series store?",
+      "bins": [
+        { "icon": "memory", "label": "in memory" },
+        { "icon": "chart-line", "label": "time-series" }
+      ],
+      "items": [
+        { "text": "Where courier 812 is now", "bin": 0 },
+        { "text": "Free couriers near a restaurant", "bin": 0 },
+        { "text": "Courier 812's route last Tuesday", "bin": 1 },
+        { "text": "Average speed by hour in Porto", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Now goes in memory; history goes to time-series." },
+        "wrong": {
+          "body": "Current positions in memory; anything about the past in the time-series store."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Which make live tracking scale?",
+      "options": [
+        { "text": "Latest position in memory, indexed by cell", "correct": true },
+        { "text": "Pushing updates only to watchers", "correct": true },
+        { "text": "Adapting ping rate to what the courier is doing", "correct": true },
+        { "text": "Writing every ping to the orders database", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Each reader gets the shape it needs, at the cost it can afford."
+        },
+        "wrong": { "body": "Memory, targeted push and adaptive pings. Not the orders database." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Delivery companies run this at large scale.",
+      "visual": {
+        "template": "fact",
+        "company": "Uber",
+        "icon": "navigation",
+        "text": "Uber's driver app sends GPS updates every few seconds during a trip. Uber has written about matching these noisy readings to the road network, a technique called map matching, before using them for ETAs and fares."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Keep each courier's latest position in memory, indexed by cell.",
+        "Send history through the log to a time-series store.",
+        "Push positions only to people watching that courier.",
+        "Adapt ping rates, filter noisy GPS, and treat silence as suspicion."
+      ]
+    }
+  ]
+}

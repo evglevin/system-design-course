@@ -1,0 +1,271 @@
+{
+  "description": "Find restaurants near a point: why two B-tree ranges are not enough, geohashes that turn places into sortable strings, prefixes as areas, neighbours and edges.",
+  "overview": [
+    "The Dashbite home screen shows restaurants within a few kilometres of the customer. With a few hundred restaurants, the app simply measured the distance to every one. With eighty thousand across the country, that query now scans the whole table on every app open. The indexes lesson taught you to make queries fast with sorted B-tree indexes. The trouble is that location has two dimensions, and a sorted index has one.",
+    "This lesson starts with the obvious attempt: index latitude and longitude separately and query a box. Each index narrows only one direction, so the database still reads a long strip of restaurants across the whole country, then throws most of them away. The fix is to turn two numbers into one sortable value that keeps nearby places close together.",
+    "A geohash does this by repeatedly halving the world, alternately by longitude and latitude, and writing down which half the point falls in. The result is a short string such as eycs21, where every extra character narrows the area, and places that share a prefix lie in the same cell. A prefix search on an ordinary index now finds every restaurant in a cell. You will choose a precision for a two-kilometre search, see why cells shrink from east to west away from the equator, learn why you must also search the eight neighbouring cells, and see the edge cases where two places very close together have quite different geohashes."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Measuring the distance to every restaurant was fine for 300 of them. Not for 80,000 on every app open.",
+      "visual": {
+        "template": "code",
+        "title": "nearby restaurants",
+        "language": "sql",
+        "code": "SELECT * FROM restaurants\nWHERE distance(lat, lng, :lat, :lng)\n      < 2000\n-- full table scan"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "Indexing `lat` and `lng` separately and querying a box: why is it still slow?",
+      "options": [
+        "Each index matches a strip across the whole country; the database must intersect them",
+        "B-trees can't store decimals",
+        "Boxes can't be queried"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A latitude range matches every place at that latitude, coast to coast."
+        },
+        "wrong": {
+          "body": "One-dimensional indexes return long strips. Most rows are thrown away."
+        }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "A geohash halves the world again and again, alternating longitude and latitude, and records each choice.",
+      "visual": {
+        "template": "steps",
+        "title": "encoding a point",
+        "in": { "icon": "map-pin", "label": "38.72, −9.14" },
+        "out": { "icon": "hash", "label": "eycs2" },
+        "steps": [
+          "East or west half? → bit",
+          "North or south half? → bit",
+          "Repeat, narrowing the box",
+          "Every 5 bits → one character"
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Each extra character makes the cell smaller. Cells are fixed in degrees, so away from the equator they get narrower from east to west.",
+      "visual": {
+        "template": "table",
+        "columns": ["Length", "Example", "Cell in Lisbon (w × h)"],
+        "rows": [
+          { "cells": ["4", "eycs", "30 × 19 km"] },
+          { "cells": ["5", "eycs2", "3.8 × 4.9 km"] },
+          { "cells": ["6", "eycs21", "950 × 610 m"] },
+          { "cells": ["7", "eycs210", "120 × 150 m"] }
+        ]
+      }
+    },
+    {
+      "id": "s05",
+      "type": "true_false",
+      "statement": "Restaurants whose geohashes start with `eycs2` are all in the same cell, about 4 × 5 km in Lisbon.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "A shared prefix means the same cell. That's what makes it indexable."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Every point in a cell shares that cell's prefix."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Store the geohash on each restaurant, index it, and a prefix search finds a cell.",
+      "visual": {
+        "template": "code",
+        "title": "restaurants in one cell",
+        "language": "sql",
+        "code": "CREATE INDEX ON restaurants (geohash);\n\nSELECT * FROM restaurants\nWHERE geohash LIKE 'eycs2%';"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why can an ordinary B-tree index serve this prefix query?",
+      "options": [
+        "Strings sharing a prefix are next to each other in sorted order",
+        "B-trees understand maps",
+        "It can't; it needs a full scan"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "A prefix is a range, like the leftmost-column rule from the indexes lesson."
+        },
+        "wrong": { "body": "Sorted strings keep shared prefixes together, so it's one range scan." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "The customer is near the western edge of their cell. A restaurant 50 metres away sits in the cell to the west, whose geohash differs from the fourth character on.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "grid", "label": "eyckx" },
+          { "icon": "grid", "label": "eycs8" },
+          { "icon": "grid", "label": "eycs9" },
+          { "icon": "restaurant", "label": "eyckr", "tint": "warn" },
+          { "icon": "user", "label": "eycs2 (you)", "tint": "accent" },
+          { "icon": "grid", "label": "eycs3" },
+          { "icon": "grid", "label": "eyckp" },
+          { "icon": "grid", "label": "eycs0" },
+          { "icon": "grid", "label": "eycs1" }
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "How do you avoid missing restaurants just across a cell boundary?",
+      "options": [
+        "Search your cell and its 8 neighbours, then filter by exact distance",
+        "Only search your own cell",
+        "Use a longer geohash"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Nine prefix scans cover every direction. Exact distance removes the corners."
+        },
+        "wrong": { "body": "Always include the neighbours, then check real distances." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "true_false",
+      "statement": "Two points 10 metres apart always share a long geohash prefix.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Either side of a boundary they can differ from the first character. That's why neighbours matter."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Points just either side of a major boundary can have very different geohashes."
+        }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "The search radius is 2 km, in Lisbon. Which geohash length should you search with?",
+      "options": [
+        "5 characters: 3.8 × 4.9 km, at least the radius in both directions",
+        "6 characters: smaller is always better",
+        "4 characters: one big cell"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Your cell plus its neighbours reach at least one full cell in every direction, so cells no smaller than the radius cover it in nine scans."
+        },
+        "wrong": {
+          "body": "Cells smaller than the radius leave gaps beyond the neighbours; huge ones return too much. Use the smallest cells at least as big as the radius."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "order",
+      "prompt": "Put the nearby search in order.",
+      "items": [
+        "Compute the customer's geohash at length 5",
+        "Find its 8 neighbours",
+        "Prefix-scan all 9 cells",
+        "Compute exact distances",
+        "Keep those within 2 km, nearest first"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Cells narrow the search cheaply; exact distance makes it correct."
+        },
+        "wrong": { "body": "Cell, neighbours, scans, then exact distance filtering and sorting." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "multi",
+      "prompt": "What are geohashes good for?",
+      "options": [
+        { "text": "Finding places near a point with an ordinary index", "correct": true },
+        { "text": "A key for caching results per area", "correct": true },
+        { "text": "Grouping nearby places on the same shard", "correct": true },
+        { "text": "Calculating driving time", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "A geohash is just a string, so caches and shards can use it too."
+        },
+        "wrong": {
+          "body": "Geohashes find and group nearby places. Driving time needs the road network."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "In central Lisbon a 2 km search returns 1,500 restaurants; in the countryside, 2. What's the weakness?",
+      "options": [
+        "Fixed-size cells ignore how dense places are",
+        "Geohashes don't work in cities",
+        "The index is too small"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Cells adapted to density solve this. That's the next lesson."
+        },
+        "wrong": { "body": "Every cell is the same size, whether it holds 1,500 places or 2." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "You can use this in databases you already know.",
+      "visual": {
+        "template": "fact",
+        "company": "Redis",
+        "icon": "map-pin",
+        "text": "Redis's GEOADD and GEOSEARCH commands store places in a sorted set, using a 52-bit geohash as the score. A radius search scans the ranges of the centre cell and its neighbours, then filters by exact distance."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Two one-dimensional indexes can't find nearby places efficiently.",
+        "A geohash turns a point into a string; shared prefixes mean shared cells.",
+        "Search your cell and its 8 neighbours, then filter by real distance.",
+        "Choose cell size by radius; fixed cells struggle with uneven density."
+      ]
+    }
+  ]
+}

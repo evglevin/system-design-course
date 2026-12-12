@@ -13,8 +13,8 @@
       "visual": {
         "template": "split",
         "panels": [
-          { "label": "Database", "tint": "right", "items": [{ "icon": "database", "label": "$12.50" }], "text": "new price" },
-          { "label": "Cache", "tint": "wrong", "items": [{ "icon": "cache", "label": "$11.00" }], "text": "old copy" }
+          { "label": "Database", "tint": "right", "items": [{ "icon": "database", "label": "€12.50" }], "text": "new price" },
+          { "label": "Cache", "tint": "wrong", "items": [{ "icon": "cache", "label": "€11.00" }], "text": "old copy" }
         ]
       }
     },
@@ -131,10 +131,10 @@
         "template": "log",
         "title": "menu:42 timeline",
         "lines": [
-          { "time": "t1", "level": "info", "text": "Reader A: cache miss, reads DB → $11.00" },
-          { "time": "t2", "level": "info", "text": "Writer: DB price = $12.50" },
+          { "time": "t1", "level": "info", "text": "Reader A: cache miss, reads DB → €11.00" },
+          { "time": "t2", "level": "info", "text": "Writer: DB price = €12.50" },
           { "time": "t3", "level": "info", "text": "Writer: cache.delete(menu:42)" },
-          { "time": "t4", "level": "warn", "text": "Reader A: cache.set(menu:42, $11.00)" }
+          { "time": "t4", "level": "warn", "text": "Reader A: cache.set(menu:42, €11.00)" }
         ]
       }
     },
@@ -142,11 +142,11 @@
       "id": "s10",
       "type": "choice",
       "prompt": "After that timeline, what does the cache hold for `menu:42`?",
-      "options": ["$11.00, the old price", "$12.50, the new price", "Nothing, it was deleted"],
+      "options": ["€11.00, the old price", "€12.50, the new price", "Nothing, it was deleted"],
       "answer": 0,
       "check": {
         "right": { "title": "Yes", "body": "Reader A wrote its old read back after the delete. The stale price now sits there until something removes it." },
-        "wrong": { "body": "Look at t4: the slow reader set the value it read at t1, after the delete. The cache now holds the old $11.00." }
+        "wrong": { "body": "Look at t4: the slow reader set the value it read at t1, after the delete. The cache now holds the old €11.00." }
       }
     },
     {

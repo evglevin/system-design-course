@@ -1,0 +1,328 @@
+{
+  "description": "How database indexes find rows fast: B-trees, range queries, composite index column order, covering indexes, write costs and reading query plans.",
+  "overview": [
+    "In the database scaling lesson, a missing index was the first cheap fix to try before buying bigger machines. This lesson explains why that fix works so well, and how to choose indexes that help instead of quietly slowing everything down. Without an index, finding one customer's orders in a table of two hundred million rows means reading every row. With one, the database walks a B-tree: a shallow, sorted tree whose leaves point to rows, so a lookup touches only a handful of pages whatever the table's size. Because the keys are sorted, the same tree also answers range queries such as “orders since yesterday” and returns rows already in order.",
+    "Most real queries filter on more than one column, so you will design composite indexes for Dashbite's restaurant dashboard and learn the rule that decides whether a query can use them: an index is useful only from its leftmost columns, so equality filters go first and ranges or sort columns last. You will see how a covering index answers a query without touching the table at all, and why an index on a column where nearly every row has the same value rarely helps.",
+    "Indexes are not free. Every insert and update must change every index on the table, so you will weigh read speed against write cost, read query plans to check which index a query really uses, and add an index to a huge production table without locking it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Finding customer 481's orders among 200 million rows. Without an index, the database reads them all.",
+      "visual": {
+        "template": "bars",
+        "unit": "pages read",
+        "values": [
+          { "label": "full scan", "value": 2500000, "tint": "wrong" },
+          { "label": "with index", "value": 5, "tint": "right" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A B-tree index keeps keys sorted in a shallow tree. Each step down narrows the search; leaves point to the rows.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          {
+            "id": "root",
+            "icon": "tree",
+            "label": "split at 500",
+            "x": 0.5,
+            "y": 0.05,
+            "tint": "accent"
+          },
+          { "id": "a", "icon": "index", "label": "1–499", "x": 0.2, "y": 0.5 },
+          { "id": "b", "icon": "index", "label": "500–999", "x": 0.8, "y": 0.5 },
+          {
+            "id": "l1",
+            "icon": "doc",
+            "label": "leaf 470–489",
+            "x": 0.2,
+            "y": 0.95,
+            "tint": "right"
+          },
+          { "id": "t", "icon": "database", "label": "rows", "x": 0.8, "y": 0.95 }
+        ],
+        "edges": [
+          { "from": "root", "to": "a", "tint": "right" },
+          { "from": "root", "to": "b" },
+          { "from": "a", "to": "l1", "tint": "right" },
+          { "from": "l1", "to": "t", "label": "row pointers" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "choice",
+      "prompt": "Why does a lookup in a B-tree over 200 million rows touch only about four pages?",
+      "options": [
+        "Each page holds hundreds of keys, so a few levels cover billions of rows",
+        "The index is kept entirely in the CPU cache",
+        "The database guesses where the row is"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "With hundreds of children per page, 4 levels reach hundreds of millions of rows."
+        },
+        "wrong": {
+          "body": "Wide pages make the tree shallow: each level multiplies the reach by hundreds."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "true_false",
+      "statement": "An index on `created_at` also speeds up `WHERE created_at > now() - interval '1 day'`.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Keys are sorted, so a range is one walk down the tree and a scan along the leaves."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "B-trees are sorted. Ranges and ordering come almost for free."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "The restaurant dashboard filters by restaurant and status, newest first. A composite index covers all three columns, in this order.",
+      "visual": {
+        "template": "code",
+        "title": "migration.sql",
+        "language": "sql",
+        "code": "CREATE INDEX idx_orders_dashboard\n  ON orders (restaurant_id,\n             status,\n             created_at);"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "multi",
+      "prompt": "Which queries can use `(restaurant_id, status, created_at)` efficiently?",
+      "options": [
+        { "text": "`WHERE restaurant_id = 42`", "correct": true },
+        { "text": "`WHERE restaurant_id = 42 AND status = 'open'`", "correct": true },
+        { "text": "`... AND status = 'open' ORDER BY created_at DESC`", "correct": true },
+        { "text": "`WHERE status = 'open'` on its own", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "An index helps from its leftmost column onwards. Skipping restaurant_id skips the whole sort order."
+        },
+        "wrong": {
+          "body": "The leftmost-prefix rule: queries must start with restaurant_id to use this index."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "Think of a phone book sorted by surname, then first name. It's no help for finding everyone called “Ana”.",
+      "visual": {
+        "template": "table",
+        "columns": ["restaurant_id", "status", "created_at"],
+        "rows": [
+          { "cells": ["42", "delivered", "18:02"] },
+          { "cells": ["42", "open", "19:10"] },
+          { "cells": ["42", "open", "19:14"] },
+          { "cells": ["57", "open", "19:11"] }
+        ],
+        "highlight": [{ "row": 1, "tint": "right" }, { "row": 2, "tint": "right" }]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "A query filters `customer_id = ?` and `created_at > ?`. Which index column order is best?",
+      "options": [
+        "`(customer_id, created_at)`",
+        "`(created_at, customer_id)`",
+        "Either order works the same"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Equality first narrows to one customer; the range then scans a short, sorted stretch."
+        },
+        "wrong": {
+          "body": "Put equality columns first and range columns last, so the range stays contiguous."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "If an index contains every column a query needs, the database can answer without reading the table at all.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "That's a covering index: one walk of the index and no jumps to table rows."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "A covering index holds all the needed columns, so the table lookup is skipped."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Every index must be updated on every insert. More indexes, slower writes.",
+      "visual": {
+        "template": "bars",
+        "unit": "inserts/s",
+        "values": [
+          { "label": "1 index", "value": 9000, "tint": "right" },
+          { "label": "3 indexes", "value": 6200 },
+          { "label": "6 indexes", "value": 3800, "tint": "warn" },
+          { "label": "10 indexes", "value": 2100, "tint": "wrong" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "To be safe, put an index on every column of the orders table.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Each index slows writes and uses memory. Index for the queries you actually run."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "Unused indexes cost every write and crowd memory. Add them for real queries."
+        }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "concept",
+      "text": "The query plan shows what the database actually does. Read it before and after adding an index.",
+      "visual": {
+        "template": "log",
+        "title": "EXPLAIN orders WHERE customer_id = 481",
+        "lines": [
+          { "level": "warn", "text": "before: Seq Scan on orders rows=200000000" },
+          { "level": "warn", "text": "before: time 41,200 ms" },
+          { "level": "info", "text": "after: Index Scan using idx_orders_customer" },
+          { "level": "info", "text": "after: rows=37, time 0.4 ms" }
+        ]
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "There's an index on `email`, but `WHERE lower(email) = 'ana@x.pt'` still scans the whole table. Why?",
+      "options": [
+        "The index stores email, not lower(email), so it can't be used",
+        "Indexes don't work on text",
+        "The table is too big for indexes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Wrapping the column in a function hides it from the index. Index the expression, or store emails lower-cased."
+        },
+        "wrong": {
+          "body": "The index is sorted by email as written. A function on the column needs an index on that expression."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "sort",
+      "prompt": "Worth a B-tree index?",
+      "bins": [{ "icon": "index", "label": "worth it" }, { "icon": "x", "label": "not worth it" }],
+      "items": [
+        { "text": "orders.customer_id, used on every profile page", "bin": 0 },
+        { "text": "orders (restaurant_id, status) for dashboards", "bin": 0 },
+        { "text": "is_paid flag, true on half the rows", "bin": 1 },
+        { "text": "Free-text delivery notes, searched by word", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Index selective columns used by frequent queries. Word search belongs in a search index."
+        },
+        "wrong": {
+          "body": "Frequent, selective filters deserve indexes. A flag that matches half the table doesn't, and word search needs a search index."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Add an index to the 200-million-row orders table in production.",
+      "items": [
+        "Check the slow query's plan",
+        "Build the index online, without locking writes",
+        "Watch disk I/O and replication lag while it builds",
+        "Confirm the plan now uses the index",
+        "Drop any index it makes redundant"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Plan, build without blocking, watch, verify, tidy up."
+        },
+        "wrong": {
+          "body": "Check the plan, build online, monitor, verify, then remove what's now redundant."
+        }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "choice",
+      "prompt": "Building the index normally would lock the table against writes for 40 minutes. What should Dashbite use?",
+      "options": [
+        "The database's online or concurrent index build",
+        "Build it during the dinner rush to get it over with",
+        "Stop taking orders for 40 minutes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Online builds take longer but let writes continue, such as Postgres's CREATE INDEX CONCURRENTLY."
+        },
+        "wrong": {
+          "body": "Use an online build, which keeps accepting writes while the index is created."
+        }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "The structure behind most database indexes is over fifty years old.",
+      "visual": {
+        "template": "fact",
+        "company": "Boeing",
+        "icon": "book-open",
+        "text": "Rudolf Bayer and Edward McCreight invented the B-tree while working at Boeing Research Labs and published it in 1972. Most relational databases still use B-tree variants for their indexes."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "A B-tree index is shallow and sorted: lookups and ranges touch a few pages.",
+        "Composite indexes work from the left: equality columns first, ranges last.",
+        "Covering indexes skip the table; every index slows writes.",
+        "Read query plans, and build big indexes online in production."
+      ]
+    }
+  ]
+}

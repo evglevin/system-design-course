@@ -1,0 +1,247 @@
+{
+  "description": "Stop concurrent writers from corrupting data: pessimistic row locks, optimistic version checks, atomic conditional updates, constraints and deadlocks.",
+  "overview": [
+    "Every Friday Dashbite runs a flash deal: a hundred portions of a popular ramen for five euros, released at six o'clock. Thousands of customers tap “Buy” within the same few seconds. The code that handles them is three lines long: read how many portions are left, check that it is above zero, write the new number. Under real concurrency, those three lines sell far more than a hundred portions.",
+    "The previous lesson named this kind of race; this one gives you the tools to prevent it. You will compare the two classic strategies. Pessimistic concurrency control locks the row before reading it, with `SELECT ... FOR UPDATE`, so a second buyer waits until the first is done. Optimistic concurrency control does not lock at all; it adds a version number to the row and makes each update succeed only if the version has not changed since it was read, retrying when it has.",
+    "Often the best tool is simpler than either: a single conditional update that checks and changes the row in one atomic statement, like the conditional write you used for single-use promo codes. Behind every approach sits a safety net that cannot be raced, database constraints such as `CHECK` and `UNIQUE`. You will also meet the cost of locking, deadlocks, where two transactions each wait for the other, and learn the habits that avoid them: lock in a consistent order, and never hold a lock while waiting on something slow like a payment provider."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "The first version of the flash deal: read, check, write.",
+      "visual": {
+        "template": "code",
+        "title": "flash_deal.py",
+        "language": "python",
+        "code": "def buy(deal_id):\n    left = db.get_left(deal_id)\n    if left <= 0:\n        return \"sold out\"\n    db.set_left(deal_id, left - 1)\n    return create_order(deal_id)"
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "With 1 portion left, two buyers run `buy` at the same moment. What happens?",
+      "options": [
+        "Both read 1, both pass the check, both get an order",
+        "The second buyer sees sold out",
+        "The database refuses the second write"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Both reads happen before either write. That's the lost update: one portion, two orders." },
+        "wrong": { "body": "Both read 1 before anyone writes, so both pass the check and both buy." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Two classic strategies for concurrent writers.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Pessimistic",
+            "items": [{ "icon": "lock", "label": "lock first" }],
+            "text": "Assume conflicts. Others wait their turn."
+          },
+          {
+            "label": "Optimistic",
+            "items": [{ "icon": "git-compare", "label": "check at write" }],
+            "text": "Assume no conflict. Retry if there was one."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "Pessimistic: lock the row as you read it. Another transaction asking for the same lock waits.",
+      "visual": {
+        "template": "code",
+        "title": "buy (pessimistic)",
+        "language": "sql",
+        "code": "BEGIN;\nSELECT portions_left FROM deals\n  WHERE id = 7 FOR UPDATE;\n-- app checks > 0\nUPDATE deals SET portions_left =\n  portions_left - 1 WHERE id = 7;\nCOMMIT;"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "Buyer B runs the same `SELECT ... FOR UPDATE` while A holds the lock. What does B see?",
+      "options": [
+        "It waits until A commits, then reads the new value",
+        "It reads the old value immediately",
+        "It gets an error straight away"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "B blocks, then reads 0 after A commits, and correctly sees sold out." },
+        "wrong": { "body": "The lock makes B wait for A, so B reads the value A wrote." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Optimistic: each row carries a version. The update only succeeds if the version hasn't changed since you read it.",
+      "visual": {
+        "template": "code",
+        "title": "edit_profile.sql",
+        "language": "sql",
+        "code": "-- read: name, hours, version = 7\nUPDATE restaurants\n  SET hours = '11-23', version = 8\n  WHERE id = 42 AND version = 7;\n-- 0 rows updated? someone else\n-- changed it: reload and retry"
+      }
+    },
+    {
+      "id": "s07",
+      "type": "order",
+      "prompt": "Put an optimistic update in order.",
+      "items": [
+        "Read the row and its version",
+        "Compute the change in the app",
+        "Update only where the version still matches",
+        "If no row was updated, reload and try again"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "No locks are held while the app thinks; conflicts are caught at write time." },
+        "wrong": { "body": "Read with version, compute, conditional update, retry on 0 rows." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "match",
+      "prompt": "Pick an approach for each situation.",
+      "pairs": [
+        { "left": "Owner edits opening hours in a form for minutes", "right": "Optimistic version check" },
+        { "left": "Thousands of buyers on one hot deal row", "right": "Atomic conditional update" },
+        { "left": "Moving credit between two accounts in one transaction", "right": "Pessimistic row locks" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Never hold locks during human think time; use atomic statements for hot counters; lock for short multi-row work." },
+        "wrong": { "body": "Long edits: optimistic. Hot counter: one atomic update. Short multi-row change: locks." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Often the best fix is one statement that checks and changes the row atomically.",
+      "visual": {
+        "template": "code",
+        "title": "buy (atomic)",
+        "language": "sql",
+        "code": "UPDATE deals\n  SET portions_left = portions_left - 1\n  WHERE id = 7 AND portions_left > 0\n  RETURNING portions_left;"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "The atomic update returns no row. What does that mean?",
+      "options": ["The deal is sold out", "The database is down", "The buyer got the last portion"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "The WHERE clause failed, so nothing changed: no portions left. Tell the buyer it's sold out." },
+        "wrong": { "body": "No updated row means `portions_left > 0` was false: sold out." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Constraints are the last line of defence. The database enforces them, whatever the code does.",
+      "visual": {
+        "template": "code",
+        "title": "schema.sql",
+        "language": "sql",
+        "code": "ALTER TABLE deals ADD CHECK\n  (portions_left >= 0);\nALTER TABLE promo_uses ADD UNIQUE\n  (promo_code, customer_id);"
+      }
+    },
+    {
+      "id": "s12",
+      "type": "true_false",
+      "statement": "With a UNIQUE constraint on (promo_code, customer_id), a customer can't use a one-per-customer code twice, even if the app's own check races.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The second insert fails on the constraint. The app turns that error into “already used”." },
+        "wrong": { "title": "It's true", "body": "Constraints are checked inside the database and can't be raced. One insert wins." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Locks have a cost: a deadlock, where each transaction waits for a lock the other holds.",
+      "visual": {
+        "template": "log",
+        "title": "database",
+        "lines": [
+          { "time": "18:00:01.10", "level": "info", "text": "T1 locks wallet 481" },
+          { "time": "18:00:01.11", "level": "info", "text": "T2 locks wallet 902" },
+          { "time": "18:00:01.12", "level": "warn", "text": "T1 waits for wallet 902" },
+          { "time": "18:00:01.13", "level": "warn", "text": "T2 waits for wallet 481" },
+          { "time": "18:00:02.13", "level": "error", "text": "deadlock detected: T2 aborted" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Transfers between wallets keep deadlocking. What's the standard fix?",
+      "options": [
+        "Always lock wallets in the same order, e.g. lowest ID first",
+        "Lock more rows per transaction",
+        "Turn off deadlock detection"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "If everyone locks 481 before 902, nobody can hold 902 while waiting for 481." },
+        "wrong": { "body": "Deadlocks need opposite lock orders. A fixed order makes the cycle impossible." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "true_false",
+      "statement": "It's fine to hold a row lock on the order while calling the payment provider, which takes up to 2 seconds.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Everyone else touching that row waits behind a slow network call. Keep locks short; call out first, or use pending states as in sagas." },
+        "wrong": { "title": "It's false", "body": "Never hold locks across slow external calls. Queues of waiting transactions build up fast." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "sort",
+      "prompt": "Strength of pessimistic or optimistic control?",
+      "bins": [
+        { "icon": "lock", "label": "pessimistic" },
+        { "icon": "git-compare", "label": "optimistic" }
+      ],
+      "items": [
+        { "text": "Few wasted retries when conflicts are common", "bin": 0 },
+        { "text": "Simple reasoning for short multi-row changes", "bin": 0 },
+        { "text": "No locks held while a user edits a form", "bin": 1 },
+        { "text": "Works across a REST API with ETags", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Lock when conflicts are frequent and work is short; check versions when conflicts are rare or slow." },
+        "wrong": { "body": "Locks suit frequent conflicts and short work; versions suit rare conflicts and long edits." }
+      }
+    },
+    {
+      "id": "s17",
+      "type": "concept",
+      "text": "You've probably met optimistic concurrency as a user.",
+      "visual": {
+        "template": "fact",
+        "company": "Wikipedia",
+        "icon": "book-open",
+        "text": "When two people edit the same Wikipedia page, nobody holds a lock. If the page changed after you started editing, saving shows an edit conflict instead of overwriting the other person's work."
+      }
+    },
+    {
+      "id": "s18",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Read, check, write races under concurrency and oversells.",
+        "Pessimistic locks make others wait; optimistic versions detect conflicts at write time.",
+        "Atomic conditional updates and constraints are often the simplest safe fix.",
+        "Lock in a fixed order, keep locks short, and never hold them across slow calls."
+      ]
+    }
+  ]
+}

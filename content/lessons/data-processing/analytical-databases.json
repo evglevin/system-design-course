@@ -1,0 +1,284 @@
+{
+  "description": "Why analytics needs a different database: OLTP and OLAP, columnar storage and compression, fact and dimension tables, and pre-aggregated rollups.",
+  "overview": [
+    "Dashbite's analysts used to run their questions on a read replica of the orders database, as you set up in the data at scale unit. Questions like revenue per cuisine per city for the last year now take twenty minutes, and while they run, the replica falls behind. The batch and stream jobs in this unit produce plenty of data, but the analysts need somewhere built for asking questions of it.",
+    "This lesson explains why that place is a different kind of database. The orders database is built for online transaction processing, OLTP: many small reads and writes of whole rows, found through indexes. Analytics is online analytical processing, OLAP: a few huge queries that scan millions of rows but read only a handful of columns. Analytical databases store data by column instead of by row, so a query reads only the columns it needs, and similar values next to each other compress extremely well.",
+    "You will lay out the warehouse as a star schema, with one big fact table of orders surrounded by smaller dimension tables of restaurants, dates and customers, and see why analysts find it easy to query. Then you will speed up the busiest dashboards with rollups, tables of pre-aggregated totals built by the batch and stream jobs from earlier lessons, and decide when they are worth the extra storage and the work of keeping them correct."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Two very different workloads.",
+      "visual": {
+        "template": "table",
+        "columns": ["What", "OLTP: orders app", "OLAP: analysts"],
+        "rows": [
+          { "cells": ["Queries", "many, small", "few, huge"] },
+          { "cells": ["Reads", "whole rows by key", "few columns, many rows"] },
+          { "cells": ["Writes", "constant, one row", "bulk loads"] },
+          { "cells": ["Latency", "milliseconds", "seconds are fine"] }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "sort",
+      "prompt": "OLTP or OLAP?",
+      "bins": [{ "icon": "order", "label": "OLTP" }, { "icon": "chart-column", "label": "OLAP" }],
+      "items": [
+        { "text": "Place an order", "bin": 0 },
+        { "text": "Show one customer's order history", "bin": 0 },
+        { "text": "Revenue per cuisine per city, last year", "bin": 1 },
+        { "text": "Average delivery time by hour of day", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Single records are OLTP. Scans and aggregates over history are OLAP."
+        },
+        "wrong": { "body": "Touching a few rows is OLTP; summarising millions is OLAP." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "Row storage keeps each order together. Column storage keeps each column together.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Row store",
+            "items": [{ "icon": "rows", "label": "5501, r42, €24…" }],
+            "text": "Great for reading one whole order."
+          },
+          {
+            "label": "Column store",
+            "tint": "accent",
+            "items": [{ "icon": "columns-3", "label": "thai, thai, pizza…" }],
+            "text": "Great for scanning one column."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "Orders have 40 columns. A query sums `total` by `cuisine`. How much does a column store read compared with a row store?",
+      "options": ["About 2 of 40 columns, so a small fraction", "The same amount", "Twice as much"],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "It skips the other 38 columns entirely. Disk reads drop by roughly 20 times."
+        },
+        "wrong": { "body": "Only the cuisine and total columns are read, not whole rows." }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "concept",
+      "text": "Similar values sit next to each other, so columns compress very well.",
+      "visual": {
+        "template": "code",
+        "title": "run-length encoding",
+        "language": "text",
+        "code": "city: Lisbon Lisbon Lisbon ... ×48,000\n      Porto Porto ... ×9,500\n→ (Lisbon, 48000) (Porto, 9500)"
+      }
+    },
+    {
+      "id": "s06",
+      "type": "true_false",
+      "statement": "A column store is also the best choice for the orders app's single-row updates.",
+      "answer": false,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Updating one order touches every column file. Row stores suit that work."
+        },
+        "wrong": {
+          "title": "It's false",
+          "body": "One row is spread over 40 column files, so small writes are slow."
+        }
+      }
+    },
+    {
+      "id": "s07",
+      "type": "concept",
+      "text": "A star schema: one large fact table of events, joined to small dimension tables that describe them.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          {
+            "id": "f",
+            "icon": "table",
+            "label": "fact_orders",
+            "caption": "1 billion rows",
+            "x": 0.5,
+            "y": 0.5,
+            "tint": "accent"
+          },
+          { "id": "r", "icon": "restaurant", "label": "dim_restaurant", "x": 0.1, "y": 0.1 },
+          { "id": "d", "icon": "calendar", "label": "dim_date", "x": 0.9, "y": 0.1 },
+          { "id": "c", "icon": "user", "label": "dim_customer", "x": 0.1, "y": 0.9 },
+          { "id": "z", "icon": "map-pin", "label": "dim_city", "x": 0.9, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "f", "to": "r" },
+          { "from": "f", "to": "d" },
+          { "from": "f", "to": "c" },
+          { "from": "f", "to": "z" }
+        ]
+      }
+    },
+    {
+      "id": "s08",
+      "type": "sort",
+      "prompt": "Fact or dimension?",
+      "bins": [{ "icon": "table", "label": "fact" }, { "icon": "tags", "label": "dimension" }],
+      "items": [
+        { "text": "Each order with its total", "bin": 0 },
+        { "text": "Each delivery with its minutes", "bin": 0 },
+        { "text": "Restaurant name and cuisine", "bin": 1 },
+        { "text": "Day of week, holiday flag", "bin": 1 }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Facts are events with numbers. Dimensions describe who, what, where and when."
+        },
+        "wrong": {
+          "body": "Orders are facts; restaurants and dates describe them, so they're dimensions."
+        }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "choice",
+      "prompt": "Why is the warehouse denormalised more than the orders database?",
+      "options": [
+        "Fewer joins make huge scans simpler and faster, and data changes in bulk",
+        "Warehouses don't support joins",
+        "To save space"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The data modelling trade-off again, decided the other way for read-heavy analytics."
+        },
+        "wrong": {
+          "body": "Analytics favours simple, fast reads over the write safety normalisation gives."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Rollups: pre-aggregated totals for the busiest questions.",
+      "visual": {
+        "template": "table",
+        "columns": ["Date", "City", "Cuisine", "Revenue"],
+        "rows": [
+          { "cells": ["2026-11-03", "Lisbon", "thai", "€41,220"] },
+          { "cells": ["2026-11-03", "Lisbon", "pizza", "€58,900"] },
+          { "cells": ["2026-11-03", "Porto", "thai", "€6,410"] }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "The revenue dashboard reads the rollup instead of fact_orders. What's the gain?",
+      "options": [
+        "It scans thousands of rows instead of a billion",
+        "It becomes more accurate",
+        "It needs no batch jobs"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "The aggregation was done once, ahead of time, by a batch or stream job."
+        },
+        "wrong": { "body": "Pre-aggregation turns a billion-row scan into a tiny one." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "What are the costs of rollups?",
+      "options": [
+        { "text": "Extra storage and jobs to build them", "correct": true },
+        { "text": "Questions at finer detail can't use them", "correct": true },
+        { "text": "Late or corrected data means rebuilding them", "correct": true },
+        { "text": "They make the fact table slower", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Build rollups for the hottest questions only." },
+        "wrong": {
+          "body": "Rollups cost storage, jobs and rebuilds, and only answer what they were built for."
+        }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "choice",
+      "prompt": "A refund for an order from last Tuesday arrives today. What must happen to Tuesday's rollup?",
+      "options": [
+        "Rebuild Tuesday's partition, as rerunnable batch jobs do",
+        "Nothing; rollups are final",
+        "Delete Tuesday"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Overwrite that date's output in one step, as in the batch lesson."
+        },
+        "wrong": {
+          "body": "Rerun the job for Tuesday and replace its output, so totals stay correct."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "true_false",
+      "statement": "Analysts should query the warehouse instead of a replica of the orders database.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Huge scans slow a replica and let it lag. The warehouse is built for them."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Replicas serve the app. Analytics belongs in a column store fed by pipelines."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "Analytical databases are built for this.",
+      "visual": {
+        "template": "fact",
+        "company": "ClickHouse",
+        "icon": "columns-3",
+        "text": "ClickHouse began at Yandex to power Yandex.Metrica, a web analytics service, storing data by column and compressing it so queries could aggregate billions of rows in seconds. It was open-sourced in 2016."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "OLTP handles small row lookups; OLAP scans many rows, few columns.",
+        "Column stores read only needed columns and compress very well.",
+        "Star schemas join a large fact table to small dimensions.",
+        "Rollups pre-aggregate hot questions and are rebuilt when data changes."
+      ]
+    }
+  ]
+}

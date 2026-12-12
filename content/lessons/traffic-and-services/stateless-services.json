@@ -1,0 +1,265 @@
+{
+  "description": "Keep app servers stateless so any copy can serve any request: shared session stores, the cost of sticky sessions, autoscaling and DNS across regions.",
+  "overview": [
+    "A load balancer can only spread requests freely if it does not matter which server gets them. That is true only when the servers are stateless: they keep nothing about a customer in their own memory or on their own disk between requests. Early Dashbite broke that rule. Carts lived in the memory of whichever server created them, so the balancer had to keep sending each customer back to the same machine, and a single crash or deploy emptied thousands of carts.",
+    "In this lesson you will sort Dashbite's data into what may live on a server and what must live somewhere shared, and move sessions and carts into the kind of key-value store you met in the storage unit. You will weigh sticky sessions honestly: they are sometimes useful, but they make load uneven and turn every server into something you cannot lose.",
+    "Statelessness is what makes elastic capacity possible. You will look at autoscaling, which adds and removes servers as traffic rises and falls through the day, and at the details that make it safe: choosing the metric to scale on, leaving headroom while new servers boot, and draining a server before it is removed. Finally you will step out one level, to DNS, which spreads customers across Dashbite's regions before any load balancer sees them, and see why its caching makes regional failover slower than you might expect."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "A stateful server keeps customer data in its own memory. A stateless one keeps it in a shared store, so any server can serve any request.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Stateful",
+            "tint": "wrong",
+            "items": [{ "icon": "server", "label": "api 2" }, { "icon": "cart", "label": "cart in memory" }],
+            "text": "The customer must come back to api 2."
+          },
+          {
+            "label": "Stateless",
+            "tint": "right",
+            "items": [{ "icon": "server", "label": "any api" }, { "icon": "cache", "label": "shared store" }],
+            "text": "Any server can read the cart."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "choice",
+      "prompt": "A customer's cart is held in api 2's memory. The balancer sends their next request to api 3. What do they see?",
+      "options": ["An empty cart", "Their cart, copied over automatically", "An error page"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "api 3 has never seen this cart. Nothing copies memory between servers for you." },
+        "wrong": { "body": "The cart only exists in api 2's memory, so api 3 finds nothing: an empty cart." }
+      }
+    },
+    {
+      "id": "s03",
+      "type": "concept",
+      "text": "The fix: every server reads and writes sessions and carts in one shared key-value store.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "lb", "icon": "lb", "label": "balancer", "x": 0.08, "y": 0.5 },
+          { "id": "a", "icon": "server", "label": "api 1", "x": 0.48, "y": 0.05 },
+          { "id": "b", "icon": "server", "label": "api 2", "x": 0.48, "y": 0.5 },
+          { "id": "c", "icon": "server", "label": "api 3", "x": 0.48, "y": 0.95 },
+          { "id": "s", "icon": "cache", "label": "session store", "x": 0.9, "y": 0.5, "tint": "accent" }
+        ],
+        "edges": [
+          { "from": "lb", "to": "a" },
+          { "from": "lb", "to": "b" },
+          { "from": "lb", "to": "c" },
+          { "from": "a", "to": "s" },
+          { "from": "b", "to": "s" },
+          { "from": "c", "to": "s" }
+        ]
+      }
+    },
+    {
+      "id": "s04",
+      "type": "concept",
+      "text": "The handler loads everything it needs from the request and shared stores. Nothing survives on the server between requests.",
+      "visual": {
+        "template": "code",
+        "title": "cart_handler.py",
+        "language": "python",
+        "code": "def add_item(req):\n    sid = req.cookies[\"sid\"]\n    cart = sessions.get(f\"cart:{sid}\") or []\n    cart.append(req.json[\"dish_id\"])\n    sessions.set(f\"cart:{sid}\", cart,\n                 ttl=86400)\n    return {\"items\": len(cart)}"
+      }
+    },
+    {
+      "id": "s05",
+      "type": "sort",
+      "prompt": "Fine on the server, or must it live somewhere shared?",
+      "bins": [
+        { "icon": "server", "label": "on the server" },
+        { "icon": "database", "label": "shared" }
+      ],
+      "items": [
+        { "text": "Variables used while handling one request", "bin": 0 },
+        { "text": "A local cache of menus, rebuilt on a miss", "bin": 0 },
+        { "text": "A customer's login session", "bin": 1 },
+        { "text": "The cart", "bin": 1 },
+        { "text": "A receipt photo the customer uploaded", "bin": 1 }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Anything you'd mind losing when the server disappears belongs in a shared store." },
+        "wrong": { "body": "Per-request data and rebuildable caches can stay. Sessions, carts and uploads must survive the server, so they go to shared stores." }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Sticky sessions are the other option: the balancer pins each customer to one server, usually with a cookie.",
+      "visual": {
+        "template": "table",
+        "columns": ["Sticky sessions", "Effect"],
+        "rows": [
+          { "cells": ["No code changes", "quick to adopt"] },
+          { "cells": ["Uneven load", "heavy users pile up"] },
+          { "cells": ["Server dies", "its sessions are gone"] },
+          { "cells": ["Scale in or deploy", "must wait or lose state"] }
+        ],
+        "highlight": [{ "row": 0, "tint": "right" }]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "true_false",
+      "statement": "With sticky sessions, it's safe to keep carts only in server memory.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "Stickiness only routes the customer back. If that server crashes or is redeployed, the cart is lost." },
+        "wrong": { "title": "It's false", "body": "Sticky routing doesn't protect the data. A crash or deploy still wipes the cart." }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "choice",
+      "prompt": "Why do stateless servers make scaling easy?",
+      "options": [
+        "Servers can be added or removed at any time without moving data",
+        "Stateless servers need less CPU",
+        "They don't need a load balancer"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Exactly", "body": "A new server is useful the moment it's ready, and removing one loses nothing." },
+        "wrong": { "body": "The win is that servers are interchangeable: add or remove them freely, with no data to move." }
+      }
+    },
+    {
+      "id": "s09",
+      "type": "concept",
+      "text": "Autoscaling adds servers as traffic rises and removes them when it falls. Dashbite's fleet follows the dinner rush.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "requests (k/s)", "tint": "accent", "values": [4, 3, 9, 14, 8, 22, 30, 12] },
+          { "label": "api servers", "tint": "right", "values": [10, 10, 14, 20, 14, 30, 40, 18] }
+        ],
+        "x_labels": ["03", "07", "11", "13", "16", "19", "20", "23"],
+        "caption": "hour of day"
+      }
+    },
+    {
+      "id": "s10",
+      "type": "choice",
+      "prompt": "Which signal should Dashbite's API fleet scale on?",
+      "options": [
+        "Requests or CPU per server, aiming for about 60% busy",
+        "Disk space used",
+        "Number of customers registered"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Scale on a signal that tracks load right now, and target below 100% so there's room for spikes." },
+        "wrong": { "body": "Use a live load signal such as CPU or requests per server, with headroom below full." }
+      }
+    },
+    {
+      "id": "s11",
+      "type": "true_false",
+      "statement": "A new server takes a few minutes to boot and warm up, so autoscaling needs headroom rather than starting at 100% busy.",
+      "answer": true,
+      "check": {
+        "right": { "title": "Correct", "body": "The spare capacity carries the extra traffic while new servers start." },
+        "wrong": { "title": "It's true", "body": "Scaling is not instant. Without headroom, the fleet overloads before new servers arrive." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "multi",
+      "prompt": "The autoscaler is about to remove a server. What must happen first?",
+      "options": [
+        { "text": "The balancer stops sending it new requests", "correct": true },
+        { "text": "Requests already in flight finish", "correct": true },
+        { "text": "Background work it holds is handed back to the queue", "correct": true },
+        { "text": "Its sessions are copied to another server", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Drain it like a deploy. A stateless server has no sessions to copy." },
+        "wrong": { "body": "Drain new requests, finish in-flight work and release queued jobs. Sessions are already in the shared store." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "concept",
+      "text": "Before any balancer, DNS decides which region a customer reaches. Geo-aware DNS answers with the nearest healthy region.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "u", "icon": "client", "label": "customer in Lisbon", "x": 0.1, "y": 0.5 },
+          { "id": "d", "icon": "globe", "label": "DNS", "x": 0.45, "y": 0.5 },
+          { "id": "eu", "icon": "lb", "label": "eu-west", "x": 0.9, "y": 0.1, "tint": "right" },
+          { "id": "us", "icon": "lb", "label": "us-east", "x": 0.9, "y": 0.9, "muted": true }
+        ],
+        "edges": [
+          { "from": "u", "to": "d", "label": "lookup" },
+          { "from": "d", "to": "eu", "tint": "right" },
+          { "from": "d", "to": "us", "tint": "muted", "style": "dashed" }
+        ]
+      }
+    },
+    {
+      "id": "s14",
+      "type": "choice",
+      "prompt": "Dashbite's DNS record has a 1-hour TTL. eu-west fails and the record is changed. What happens?",
+      "options": [
+        "Some customers keep using the old address for up to an hour",
+        "Every customer switches within a second",
+        "DNS refuses to change the record"
+      ],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "Resolvers cache the answer for its TTL, just like any cache. Records used for failover keep short TTLs, such as 60 s." },
+        "wrong": { "body": "DNS answers are cached for the TTL. Clients keep the old address until it expires." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Put a customer's request on its way through Dashbite.",
+      "items": [
+        "DNS returns the nearest region's address",
+        "The region's load balancer picks a server",
+        "Any API server takes the request",
+        "It loads the session from the shared store"
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "DNS picks the region, the balancer picks the server, and shared stores make the server's identity irrelevant." },
+        "wrong": { "body": "DNS first, then the balancer, then any server, which reads the session from the shared store." }
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "This rule has a well-known name.",
+      "visual": {
+        "template": "fact",
+        "company": "Heroku",
+        "icon": "book-open",
+        "text": "The Twelve-Factor App, published by Heroku engineers in 2011, says processes should be stateless and share nothing: anything that must persist goes in a backing service such as a database."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Stateless servers keep sessions, carts and files in shared stores.",
+        "Sticky sessions are a shortcut that makes load uneven and servers precious.",
+        "Autoscale on a live load signal, with headroom while new servers boot.",
+        "DNS picks the region first, and its TTL slows down regional failover."
+      ]
+    }
+  ]
+}

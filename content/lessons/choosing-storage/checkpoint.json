@@ -53,7 +53,7 @@
       "items": [
         { "text": "Rate-limit counter per API key", "bin": 0 },
         { "text": "Feature flags by name", "bin": 0 },
-        { "text": "All orders over $50 in Porto", "bin": 1 },
+        { "text": "All orders over €50 in Porto", "bin": 1 },
         { "text": "Average basket size by month", "bin": 1 }
       ],
       "check": {

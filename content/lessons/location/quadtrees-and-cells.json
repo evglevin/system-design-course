@@ -1,0 +1,321 @@
+{
+  "description": "Adapt location cells to density: quadtrees that split busy areas, hierarchical cell systems like S2 and H3, covering a radius, and sharding and caching by cell.",
+  "overview": [
+    "The geohash search from the last lesson works, but it ends on a problem. Cells at a given length are the same size whatever is inside them, so a length-5 cell in central Lisbon holds four thousand restaurants while one in the Alentejo holds three. Searches in busy areas return far too much, and searches in quiet areas return almost nothing unless you widen them.",
+    "A quadtree solves this by letting density decide the cell size. Start with one square covering the map, and whenever a square holds more than a set number of places, split it into four. Busy city centres end up with many small squares, and empty countryside stays in a few big ones. To find nearby restaurants you walk down to the customer's square and widen outwards until you have enough results.",
+    "Large companies mostly use a related idea: a fixed hierarchy of cells covering the whole planet, such as Google's S2 or Uber's H3, where every cell has an ID and splits into smaller children. You will cover a search circle with a handful of cells of mixed sizes, then use cell IDs the way earlier units used other keys: as a shard key, so nearby restaurants live on the same shard, and as a cache key, so customers in the same cell share one cached result. You will also see why some cells get hot, and what to do about it."
+  ],
+  "screens": [
+    {
+      "id": "s01",
+      "type": "concept",
+      "text": "Same cell size, very different numbers of restaurants.",
+      "visual": {
+        "template": "bars",
+        "unit": "restaurants per length-5 cell",
+        "values": [
+          { "label": "central Lisbon", "value": 4000, "tint": "wrong" },
+          { "label": "Porto", "value": 650 },
+          { "label": "market town", "value": 40 },
+          { "label": "Alentejo", "value": 3, "tint": "warn" }
+        ]
+      }
+    },
+    {
+      "id": "s02",
+      "type": "concept",
+      "text": "A quadtree: whenever a square holds more than 100 places, split it into four.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.2,
+        "nodes": [
+          { "id": "r", "icon": "map", "label": "whole map", "x": 0.5, "y": 0.05 },
+          {
+            "id": "a",
+            "icon": "grid",
+            "label": "north-west",
+            "caption": "4,200 places",
+            "x": 0.15,
+            "y": 0.5,
+            "tint": "warn"
+          },
+          {
+            "id": "b",
+            "icon": "grid",
+            "label": "north-east",
+            "caption": "60 places",
+            "x": 0.85,
+            "y": 0.5
+          },
+          { "id": "a1", "icon": "grid", "label": "split again", "x": 0.05, "y": 0.95 },
+          { "id": "a2", "icon": "grid", "label": "split again", "x": 0.3, "y": 0.95 }
+        ],
+        "edges": [
+          { "from": "r", "to": "a" },
+          { "from": "r", "to": "b" },
+          { "from": "a", "to": "a1" },
+          { "from": "a", "to": "a2" }
+        ]
+      }
+    },
+    {
+      "id": "s03",
+      "type": "true_false",
+      "statement": "In a quadtree, every leaf square holds at most about 100 places, whatever its size.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "City squares are tiny, rural squares are huge, but each holds a manageable number."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "Squares split until each holds no more than the limit."
+        }
+      }
+    },
+    {
+      "id": "s04",
+      "type": "choice",
+      "prompt": "A customer wants the 20 nearest restaurants. How does the quadtree find them?",
+      "options": [
+        "Find the customer's leaf, then add neighbouring leaves until 20 are found",
+        "Scan every leaf",
+        "Always search a fixed 5 km"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "In a city that's one small square; in the countryside it widens until it has enough."
+        },
+        "wrong": {
+          "body": "Start at the customer's square and expand outwards until there are enough results."
+        }
+      }
+    },
+    {
+      "id": "s05",
+      "type": "choice",
+      "prompt": "The quadtree lives in memory on each search server. Restaurants open and close every day. What's simplest?",
+      "options": [
+        "Rebuild it regularly from the database and apply changes from a stream",
+        "Store it only in the database",
+        "Never update it"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "It's a derived index, like a search index, so it can be rebuilt and kept fresh by events."
+        },
+        "wrong": {
+          "body": "Treat it as derived data: rebuild from the source of truth and apply changes as they come."
+        }
+      }
+    },
+    {
+      "id": "s06",
+      "type": "concept",
+      "text": "Cell systems like S2 and H3 divide the whole planet into a fixed hierarchy. Every cell has an ID and smaller children.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "S2 (Google)",
+            "items": [{ "icon": "grid", "label": "square-ish cells" }],
+            "text": "Cube faces split into four, 30 levels deep."
+          },
+          {
+            "label": "H3 (Uber)",
+            "tint": "accent",
+            "items": [{ "icon": "hexagon", "label": "hexagons" }],
+            "text": "Each neighbour at the same distance."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "choice",
+      "prompt": "Why do hexagons suit things like pricing areas?",
+      "options": [
+        "All six neighbours are the same distance away, which makes smoothing between areas easier",
+        "They're faster to draw",
+        "They have no edges"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Squares have edge neighbours and corner neighbours at different distances."
+        },
+        "wrong": {
+          "body": "Every hexagon neighbour is equally far, so spreading values across them is simpler."
+        }
+      }
+    },
+    {
+      "id": "s08",
+      "type": "concept",
+      "text": "A covering: describe the search circle as a few cells of mixed sizes, then look up each cell's ID range.",
+      "visual": {
+        "template": "steps",
+        "title": "5 km search with S2",
+        "in": { "icon": "map-pin", "label": "point + radius" },
+        "out": { "icon": "restaurant", "label": "nearby places" },
+        "steps": [
+          "Cover the circle with about 8 cells",
+          "Turn each cell into an ID range",
+          "Range-scan the index",
+          "Filter by exact distance"
+        ]
+      }
+    },
+    {
+      "id": "s09",
+      "type": "true_false",
+      "statement": "A cell's children have IDs inside the parent's ID range, so one range scan finds everything in a cell.",
+      "answer": true,
+      "check": {
+        "right": {
+          "title": "Correct",
+          "body": "Like geohash prefixes: a parent covers a contiguous range of descendants."
+        },
+        "wrong": {
+          "title": "It's true",
+          "body": "The IDs are designed so a cell is one range, just as a prefix was."
+        }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "concept",
+      "text": "Cell IDs make good shard keys: nearby restaurants land on the same shard.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "q", "icon": "search", "label": "nearby search", "x": 0.08, "y": 0.5 },
+          {
+            "id": "r",
+            "icon": "router",
+            "label": "router",
+            "caption": "by cell",
+            "x": 0.4,
+            "y": 0.5
+          },
+          { "id": "s1", "icon": "shard", "label": "Lisbon cells", "x": 0.85, "y": 0.1 },
+          {
+            "id": "s2",
+            "icon": "shard",
+            "label": "Porto cells",
+            "x": 0.85,
+            "y": 0.9,
+            "muted": true
+          }
+        ],
+        "edges": [
+          { "from": "q", "to": "r" },
+          { "from": "r", "to": "s1", "tint": "accent" },
+          { "from": "r", "to": "s2", "style": "dashed", "tint": "muted" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "choice",
+      "prompt": "Shard by cell at a coarse level. What problem from the sharding lessons returns?",
+      "options": [
+        "Hot shards: central Lisbon cells get far more traffic",
+        "Cross-shard joins on every query",
+        "Shards can't be rebalanced"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Split busy areas into finer cells and spread them, just as with hot keys."
+        },
+        "wrong": { "body": "Range-style keys group nearby data, so busy areas become hot spots." }
+      }
+    },
+    {
+      "id": "s12",
+      "type": "choice",
+      "prompt": "How can the nearby list be cached?",
+      "options": [
+        "Cache results per cell, so everyone in the cell shares one entry",
+        "Cache per exact customer location",
+        "It can't be cached"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Exact coordinates almost never repeat. Cells give a high hit rate."
+        },
+        "wrong": { "body": "Round locations to a cell for the cache key; exact points never hit." }
+      }
+    },
+    {
+      "id": "s13",
+      "type": "match",
+      "prompt": "Match each structure to its strength.",
+      "pairs": [
+        { "left": "Geohash", "right": "Simple strings in any index" },
+        { "left": "Quadtree", "right": "Adapts to density in memory" },
+        { "left": "S2 or H3", "right": "Fixed global cells with IDs" }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "All three turn 2D nearness into something you can index, shard and cache."
+        },
+        "wrong": {
+          "body": "Geohash is simplest, quadtrees adapt, S2 and H3 give stable global IDs."
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "type": "multi",
+      "prompt": "Where can Dashbite use cell IDs?",
+      "options": [
+        { "text": "Finding restaurants near a customer", "correct": true },
+        { "text": "Surge pricing per area", "correct": true },
+        { "text": "Caching nearby results", "correct": true },
+        { "text": "Storing customer passwords", "correct": false }
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Cells are a shared language for anything tied to place."
+        },
+        "wrong": { "body": "Search, pricing areas and caches all use cells. Passwords don't." }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "concept",
+      "text": "One of these came from a ride-hailing company.",
+      "visual": {
+        "template": "fact",
+        "company": "Uber",
+        "icon": "hexagon",
+        "text": "Uber open-sourced H3 in 2018. It divides the globe into hexagonal cells at 16 resolutions, and Uber uses it to analyse supply, demand and pricing by area."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "recap",
+      "title": "Today you learned",
+      "points": [
+        "Quadtrees split busy squares, so cell size follows density.",
+        "S2 and H3 give the planet fixed hierarchical cells with IDs.",
+        "Cover a circle with a few cells and range-scan their IDs.",
+        "Cell IDs work as shard and cache keys; watch for hot cells."
+      ]
+    }
+  ]
+}
