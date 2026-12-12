@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Check, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RichText } from '~/components/RichText'
-import { StudyPoints } from '~/components/StudyPoints'
+import { RecapPoints } from '~/components/StudyPoints'
 import { VisualView } from '~/components/visuals/Visual'
 import { isQuestion, type QuestionScreen, type Screen } from '~/content/schema'
 import { kindLabel, type LessonMeta, neighbours } from '~/content/track'
@@ -183,7 +183,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
           </div>
           <div className="flex w-full flex-col items-center justify-center">
             {screen.type === 'concept' && <VisualView visual={screen.visual} />}
-            {screen.type === 'recap' && <StudyPoints points={screen.points} completed />}
+            {screen.type === 'recap' && <RecapPoints points={screen.points} />}
             {question && answer && (
               <QuestionView
                 screen={question}

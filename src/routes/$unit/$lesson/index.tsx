@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Play, RotateCcw } from 'lucide-react'
+import { Check, ChevronRight, Clock, Play, RotateCcw, Trophy } from 'lucide-react'
 import { CourseMenu } from '~/components/CourseMenu'
 import { LogoMark } from '~/components/Logo'
 import { plainText, RichText } from '~/components/RichText'
 import { StudyPoints } from '~/components/StudyPoints'
+import { TrailMarker } from '~/components/TrailMarker'
 import { MarginSketch } from '~/components/track/MarginSketch'
 import { loadOverview, requireLesson } from '~/content/route-data'
 import { findUnit, kindLabel, type LessonMeta, neighbours } from '~/content/track'
@@ -132,17 +133,12 @@ function LessonOverview() {
           </div>
 
           {data.learn.length > 0 && (
-            <section className="mt-9">
+            <section id="learn" className="mt-9 scroll-mt-24">
               <h2 className="ink-subtitle mb-4">What you'll learn</h2>
               <StudyPoints points={data.learn} />
             </section>
           )}
         </article>
-
-        <nav aria-label="More lessons" className="mt-7 grid gap-3 sm:grid-cols-2">
-          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : null}
-          {next && <NeighbourLink lesson={next} dir="next" />}
-        </nav>
 
         {unit && (
           <section className="mt-10" aria-labelledby="unit-lessons">
@@ -150,30 +146,46 @@ function LessonOverview() {
               Unit {unit.number} · {unit.title}
             </h2>
             <p className="mt-2 font-hand text-[17px] leading-relaxed text-text2">{unit.goal}</p>
-            <ol className="note-card mt-5 overflow-hidden">
-              {unit.lessons.map((l) => (
-                <li key={l.key} className="border-b border-border last:border-b-0">
-                  <Link
-                    to="/$unit/$lesson"
-                    params={{ unit: l.unitSlug, lesson: l.slug }}
-                    className={`flex items-center gap-3 px-4 py-3 text-[15px] hover:bg-surface-hover ${
-                      l.key === meta.key ? 'bg-blue-soft font-semibold text-blue' : ''
-                    }`}
-                    aria-current={l.key === meta.key ? 'page' : undefined}
-                  >
-                    <span className="w-22 shrink-0 font-hand text-base text-text2">
-                      {kindLabel(l)}
-                    </span>
-                    <span className="min-w-0 flex-1">{l.title}</span>
-                    {progress.completed[l.key] && (
-                      <Check size={16} strokeWidth={3} className="text-green" aria-label="done" />
-                    )}
-                  </Link>
-                </li>
-              ))}
+            <ol className="pencil-trail lesson-trail mt-5">
+              {unit.lessons.map((lesson) => {
+                const complete = Boolean(progress.completed[lesson.key])
+                return (
+                  <li key={lesson.key} data-done={complete}>
+                    <Link
+                      to="/$unit/$lesson"
+                      params={{ unit: lesson.unitSlug, lesson: lesson.slug }}
+                      aria-current={lesson.key === meta.key ? 'page' : undefined}
+                    >
+                      <TrailMarker>
+                        {lesson.kind === 'checkpoint' ? (
+                          <Trophy size={18} strokeWidth={2.25} />
+                        ) : (
+                          <span className={lesson.number >= 10 ? 'text-[17px]' : undefined}>
+                            {lesson.number}
+                          </span>
+                        )}
+                        {complete && <Check className="trail-check" size={19} strokeWidth={3.5} />}
+                      </TrailMarker>
+                      <span>
+                        {lesson.kind !== 'checkpoint' && (
+                          <span className="sr-only">{kindLabel(lesson)}, </span>
+                        )}
+                        <span className="trail-title">{lesson.title}</span>
+                        {complete && <span className="sr-only">, completed</span>}
+                      </span>
+                      <ChevronRight className="trail-chevron" size={18} aria-hidden="true" />
+                    </Link>
+                  </li>
+                )
+              })}
             </ol>
           </section>
         )}
+
+        <nav aria-label="More lessons" className="lesson-pager">
+          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : null}
+          {next && <NeighbourLink lesson={next} dir="next" />}
+        </nav>
       </main>
     </div>
   )
@@ -181,35 +193,34 @@ function LessonOverview() {
 
 function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'next' }) {
   return (
-    <Link
-      to="/$unit/$lesson"
-      params={{ unit: lesson.unitSlug, lesson: lesson.slug }}
-      className={`group flex items-center gap-3 rounded-xl border-2 border-border-strong bg-surface p-4 hover:border-blue ${
-        dir === 'next' ? 'sm:col-start-2' : ''
-      }`}
-    >
-      {dir === 'prev' && (
-        <ArrowLeft
-          size={18}
-          className="shrink-0 text-text3 group-hover:text-blue"
-          aria-hidden="true"
+    <Link to="/$unit/$lesson" params={{ unit: lesson.unitSlug, lesson: lesson.slug }} rel={dir}>
+      <svg
+        className="pager-arrow"
+        viewBox="0 0 58 48"
+        fill="none"
+        stroke="#262244"
+        strokeWidth="2.7"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path
+          fill="#262244"
+          d="M5 19 29 18 29 8Q29 5 32 7L54 25Q56 27 53 29L31 45Q28 46 28 43L28 34 6 35Q3 35 3 32L3 22Z"
         />
-      )}
-      <span className={`min-w-0 flex-1 ${dir === 'prev' ? 'text-right' : ''}`}>
-        <span className="block font-hand text-base text-blue">
-          {dir === 'prev' ? 'Previous' : 'Next'} · {kindLabel(lesson)}
+        <path
+          fill="currentColor"
+          d="M6 15Q17 14 29 15L29 5Q29 2 32 4L54 21Q56 23 53 25L31 41Q28 42 28 39L28 31 6 32Q3 32 3 29L3 18Q3 15 6 15Z"
+        />
+        <path d="M9 20 33 19 33 12" stroke="white" opacity=".8" />
+      </svg>
+      <span>
+        <span className="pager-label">
+          {dir === 'prev' ? 'Previous' : 'Next'}
+          {lesson.kind !== 'checkpoint' && ` · ${kindLabel(lesson)}`}
         </span>
-        <span className="mt-0.5 block text-[15px] font-medium group-hover:text-blue">
-          {lesson.title}
-        </span>
+        <span className="pager-title">{lesson.title}</span>
       </span>
-      {dir === 'next' && (
-        <ArrowRight
-          size={18}
-          className="shrink-0 text-text3 group-hover:text-blue"
-          aria-hidden="true"
-        />
-      )}
     </Link>
   )
 }

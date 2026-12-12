@@ -1,13 +1,25 @@
 import { Check } from 'lucide-react'
 import { RichText } from './RichText'
+import { TrailMarker } from './TrailMarker'
 
-export function StudyPoints({
-  points,
-  completed = false,
-}: {
-  points: string[]
-  completed?: boolean
-}) {
+type Props = { points: string[] }
+
+export function StudyPoints({ points }: Props) {
+  return (
+    <ol className="pencil-trail study-trail">
+      {points.map((point, index) => (
+        <li key={point}>
+          <TrailMarker>{index + 1}</TrailMarker>
+          <div>
+            <RichText text={point} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export function RecapPoints({ points }: Props) {
   return (
     <ol className="note-card w-full divide-y divide-border px-4 sm:px-5">
       {points.map((point, i) => (
@@ -18,14 +30,12 @@ export function StudyPoints({
           <span className="min-w-0 flex-1">
             <RichText text={point} />
           </span>
-          {completed && (
-            <Check
-              size={20}
-              strokeWidth={3}
-              className="mt-1 shrink-0 text-green"
-              aria-hidden="true"
-            />
-          )}
+          <Check
+            size={20}
+            strokeWidth={3}
+            className="mt-1 shrink-0 text-green"
+            aria-hidden="true"
+          />
         </li>
       ))}
     </ol>

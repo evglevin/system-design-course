@@ -232,6 +232,135 @@
     gap: 5px;
   }
 }
+
+.pencil-trail {
+  --trail-gap: 16px;
+  font: 18px / 1.45 var(--hand);
+  text-wrap: pretty;
+}
+.pencil-trail li {
+  position: relative;
+}
+.study-trail {
+  padding: 5px 0 6px;
+}
+.study-trail li {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr);
+  gap: var(--trail-gap);
+  align-items: start;
+}
+.study-trail li:where(:not(:last-child)) {
+  padding-bottom: 24px;
+}
+.pencil-trail li:not(:last-child)::after {
+  pointer-events: none;
+  content: "";
+  position: absolute;
+  top: 42px;
+  bottom: 1px;
+  left: 19px;
+  border-left: 2px dashed var(--trail-ink, var(--violet));
+  opacity: 0.58;
+  rotate: -5deg;
+}
+.trail-marker {
+  width: 39px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--trail-ink, var(--violet));
+  font-size: 21px;
+  -webkit-text-stroke: 0.5px;
+  rotate: -6deg;
+}
+.pencil-circle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.pencil-trail li:nth-child(even) .trail-marker {
+  rotate: 8deg;
+  translate: 2px;
+}
+.pencil-trail li:nth-child(even)::after {
+  rotate: 6deg;
+}
+.study-trail div {
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.lesson-trail {
+  --trail-ink: var(--pencil);
+}
+.lesson-trail a {
+  display: grid;
+  grid-template-columns: 39px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--trail-gap);
+  padding: 10px 4px 10px 0;
+  border-radius: 8px;
+}
+.lesson-trail li:not(:last-child)::after {
+  top: calc(50% + 22px);
+  bottom: -7px;
+}
+.lesson-trail li[data-done="true"] {
+  --trail-ink: var(--green-deep);
+}
+.lesson-trail .trail-marker > span {
+  translate: 0 2px;
+}
+.trail-check {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #09754d;
+  color: white;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.trail-title {
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: 0.25px;
+}
+.trail-chevron {
+  color: var(--pencil);
+}
+.lesson-trail a:is(:hover, :focus-visible) {
+  color: var(--violet);
+}
+.lesson-trail a:is(:hover, :focus-visible) .trail-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lesson-trail a[aria-current] .trail-marker {
+  color: white;
+  -webkit-text-stroke: 0.65px;
+}
+.lesson-trail a[aria-current] .pencil-circle {
+  z-index: -1;
+  color: var(--accent);
+  fill: var(--accent);
+}
+.lesson-trail a[aria-current] .trail-title {
+  box-decoration-break: clone;
+  background: linear-gradient(-1deg, transparent 4%, var(--marker) 5% 90%, transparent 92%);
+  padding: 0 5px;
+  margin-inline: -5px;
+  color: #262244;
+  -webkit-text-stroke: 0.5px;
+}
+@media (max-width: 550px) {
+  .pencil-trail {
+    --trail-gap: 10px;
+    font-size: 17px;
+  }
+}
+
 .lesson-progress {
   flex: 1;
   background: var(--surface);
@@ -327,4 +456,78 @@
 }
 .diagram-node.muted::after {
   content: none;
+}
+
+.lesson-pager {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px;
+  margin-top: 32px;
+  padding-block: 22px 15px;
+  font: 18px / 1.3 var(--hand);
+}
+.lesson-pager::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: var(--pencil);
+  opacity: 0.55;
+  mask: url("./ink/divider.svg") center / 100% 100% no-repeat;
+}
+.lesson-pager :where(a) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 3px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.lesson-pager a[rel="next"] {
+  grid-column: 2;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.pager-arrow {
+  width: 48px;
+  flex: none;
+  color: #ffda5d;
+  rotate: -5deg;
+  filter: drop-shadow(0 2px 0 white) drop-shadow(0 -2px 0 white) drop-shadow(2px 0 0 white)
+    drop-shadow(-2px 0 0 white) drop-shadow(0 2px 1px #26224429);
+}
+[rel="prev"] .pager-arrow {
+  color: #c6b7ff;
+  scale: -1 1;
+  rotate: 5deg;
+}
+.pager-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  color: var(--violet);
+}
+.pager-title {
+  display: block;
+  -webkit-text-stroke: 0.35px;
+  text-wrap: balance;
+}
+.lesson-pager a:is(:hover, :focus-visible) .pager-title {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 550px) {
+  .lesson-pager {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    font-size: 17px;
+  }
+  .lesson-pager a[rel="next"] {
+    grid-column: 1;
+  }
+  .pager-arrow {
+    width: 41px;
+  }
 }
