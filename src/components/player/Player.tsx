@@ -1,7 +1,8 @@
 import { useNavigate } from '@tanstack/react-router'
-import { X } from 'lucide-react'
+import { ArrowRight, Check, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RichText } from '~/components/RichText'
+import { StudyPoints } from '~/components/StudyPoints'
 import { VisualView } from '~/components/visuals/Visual'
 import { isQuestion, type QuestionScreen, type Screen } from '~/content/schema'
 import { kindLabel, type LessonMeta, neighbours } from '~/content/track'
@@ -13,7 +14,6 @@ import { BuildScreen } from './screens/Build'
 import { ChoiceScreen, MultiScreen } from './screens/Choice'
 import { MatchScreen } from './screens/Match'
 import { OrderScreen } from './screens/Order'
-import { RecapList } from './screens/Recap'
 import { SortScreen } from './screens/Sort'
 import { TrueFalseScreen } from './screens/TrueFalse'
 import { WireScreen } from './screens/Wire'
@@ -120,6 +120,12 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
     return () => window.removeEventListener('keydown', onKey)
   }, [onPrimary])
 
+  // Keep the entire feedback in view on shorter screens without covering the answers.
+  const footerRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (checked) footerRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [checked])
+
   if (result) {
     return <LessonDone meta={meta} result={result} next={neighbours(meta).next} />
   }
@@ -140,54 +146,44 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
     question && checked ? (correct ? question.check.right : question.check.wrong) : undefined
 
   return (
-    <div className="bg-dots flex min-h-dvh flex-col">
-      <div className="mx-auto flex w-full max-w-[592px] flex-1 flex-col px-4">
-        <header className="sticky top-0 z-10 -mx-4 bg-bg/80 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate({ to: '/' })}
-              className="-ml-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-text3 hover:text-text"
-              aria-label="Close lesson"
-            >
-              <X size={22} strokeWidth={1.75} />
-            </button>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between font-mono text-[11px] font-semibold tracking-[0.06em] text-blue uppercase">
-                <span className="truncate">
-                  {kindLabel(meta)}
-                  {step.attempt > 0 && <span className="text-orange"> · Try again</span>}
-                </span>
-                <span>
-                  <span aria-hidden="true">
-                    {shown} / {total}
-                  </span>
-                  <span className="sr-only">
-                    Screen {shown} of {total}
-                  </span>
-                </span>
-              </div>
-              <div
-                className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-border"
-                aria-hidden="true"
-              >
-                <div
-                  className="h-full rounded-full bg-blue transition-[width] duration-300"
-                  style={{ width: `${(shown / total) * 100}%` }}
-                />
-              </div>
-            </div>
-            <span className="w-8 shrink-0" aria-hidden="true" />
+    <div className="graph-paper">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[632px] flex-col px-5">
+        <header className="flex items-center gap-4 pt-[var(--top)]">
+          <button
+            type="button"
+            onClick={() => navigate({ to: '/' })}
+            className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text2 hover:bg-blue-soft hover:text-blue"
+            aria-label="Close lesson"
+          >
+            <X size={25} strokeWidth={2.25} />
+          </button>
+          <div className="lesson-progress" aria-hidden="true">
+            <div style={{ width: `${(shown / total) * 100}%` }} />
           </div>
+          <span className="font-hand text-lg text-text2" aria-hidden="true">
+            {shown} / {total}
+          </span>
+          <span className="sr-only">
+            Screen {shown} of {total}
+          </span>
         </header>
 
-        <main key={`${pos}-${step.attempt}`} className="animate-screen-in flex flex-1 flex-col">
-          <h1 className="mx-auto mt-5 max-w-[500px] text-center text-[22px] leading-[1.3] font-semibold tracking-[-0.4px] text-balance sm:mt-8 sm:text-[26px]">
-            <RichText text={heading} />
-          </h1>
-          <div className="flex flex-1 flex-col items-center justify-center py-8">
+        <main
+          key={`${pos}-${step.attempt}`}
+          className="animate-screen-in flex flex-1 flex-col items-center justify-center gap-7 py-7 sm:gap-10"
+        >
+          <div className="w-full text-center">
+            <span className="marker-label">
+              {kindLabel(meta)}
+              {step.attempt > 0 && ' · Try again'}
+            </span>
+            <h1 className={`lesson-prompt ${screen.type === 'concept' ? 'concept' : ''}`}>
+              <RichText text={heading} />
+            </h1>
+          </div>
+          <div className="flex w-full flex-col items-center justify-center">
             {screen.type === 'concept' && <VisualView visual={screen.visual} />}
-            {screen.type === 'recap' && <RecapList screen={screen} />}
+            {screen.type === 'recap' && <StudyPoints points={screen.points} completed />}
             {question && answer && (
               <QuestionView
                 screen={question}
@@ -199,20 +195,24 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
           </div>
         </main>
 
-        <footer className="sticky bottom-0 -mx-4 bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <footer
+          ref={footerRef}
+          className="flex flex-col items-center gap-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]"
+        >
           {fb && <Feedback right={correct} title={fb.title} body={fb.body} />}
           <button
             ref={actionRef}
             type="button"
             onClick={onPrimary}
             disabled={primaryDisabled}
-            className={`h-[52px] w-full rounded-xl text-[17px] font-semibold transition-colors ${
-              primaryDisabled
-                ? 'border-[1.5px] border-border-strong bg-surface/60 text-text3'
-                : 'bg-accent text-on-accent hover:bg-accent-deep'
-            }`}
+            className="paper-action lesson-action"
           >
             {primary}
+            {primary === 'Continue' ? (
+              <ArrowRight size={20} aria-hidden="true" />
+            ) : (
+              <Check size={20} aria-hidden="true" />
+            )}
           </button>
         </footer>
       </div>
@@ -309,9 +309,9 @@ function QuestionView({
 
 export function PlayerSkeleton() {
   return (
-    <div className="bg-dots min-h-dvh">
-      <div className="mx-auto max-w-[592px] px-4 pt-4">
-        <div className="ml-11 h-[3px] rounded-full bg-border" />
+    <div className="graph-paper">
+      <div className="mx-auto max-w-[632px] px-5 pt-7">
+        <div className="lesson-progress mr-16 ml-12" />
         <div className="mx-auto mt-10 h-7 w-3/4 animate-pulse rounded bg-border" />
         <div className="mx-auto mt-3 h-7 w-1/2 animate-pulse rounded bg-border" />
       </div>

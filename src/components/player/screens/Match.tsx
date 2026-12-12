@@ -82,13 +82,13 @@ export function MatchScreen({ screen, answer, onAnswer, checked }: QProps<'match
   const tone = (paired: boolean, selected: boolean, ok?: boolean) =>
     checked
       ? ok
-        ? 'border-green text-text'
-        : 'border-red text-red'
+        ? 'border-green bg-green-light text-text'
+        : 'border-red bg-red-light text-red'
       : selected
         ? 'border-blue bg-blue-soft'
         : paired
-          ? 'border-blue'
-          : 'border-border-strong hover:border-blue/60'
+          ? 'border-blue bg-surface'
+          : 'border-border-strong bg-surface hover:border-blue'
 
   return (
     <div className="w-full">
@@ -123,7 +123,7 @@ export function MatchScreen({ screen, answer, onAnswer, checked }: QProps<'match
               disabled={checked}
               onClick={() => tapLeft(row)}
               aria-pressed={pick?.side === 'l' && pick.i === row}
-              className={`col-start-1 flex min-h-[54px] items-center justify-center rounded-[10px] border-[1.5px] bg-surface px-2 py-2 text-center text-[15px] leading-tight ${tone(pairs[row] !== undefined, pick?.side === 'l' && pick.i === row, pairs[row] === row)}`}
+              className={`col-start-1 flex min-h-[54px] items-center justify-center answer-tile px-2 py-2 text-center text-[15px] leading-tight ${tone(pairs[row] !== undefined, pick?.side === 'l' && pick.i === row, pairs[row] === row)}`}
             >
               <span>
                 <RichText text={p.left} />
@@ -138,7 +138,7 @@ export function MatchScreen({ screen, answer, onAnswer, checked }: QProps<'match
               disabled={checked}
               onClick={() => tapRight(r)}
               aria-pressed={pick?.side === 'r' && pick.i === r}
-              className={`col-start-2 flex min-h-[54px] items-center justify-center rounded-[10px] border-[1.5px] bg-surface px-2 py-2 text-center text-[15px] leading-tight ${tone(rOwner !== undefined, pick?.side === 'r' && pick.i === r, rOwner === r)}`}
+              className={`col-start-2 flex min-h-[54px] items-center justify-center answer-tile px-2 py-2 text-center text-[15px] leading-tight ${tone(rOwner !== undefined, pick?.side === 'r' && pick.i === r, rOwner === r)}`}
             >
               <span>
                 <RichText text={right?.right ?? ''} />

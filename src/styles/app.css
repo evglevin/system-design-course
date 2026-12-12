@@ -4,78 +4,76 @@
 @import "@fontsource/ibm-plex-mono/latin-600.css";
 @import "@fontsource/ibm-plex-mono/latin-700.css";
 @import "tailwindcss";
+@import "./notebook.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens. Light values mirror the reference design; dark values are our own. */
+/* Shared graph paper and ink palette. */
 :root {
-  --bg: #f6f6f8;
+  --hand: Excalifont, cursive;
+  --grid: #4430a00d;
+  --marker: #ffe584;
+  --pen: var(--text);
+  --pencil: var(--text2);
+  --violet: var(--blue);
+  --bg: #fffefa;
   --surface: #ffffff;
-  --surface-hover: #fafafa;
-  --ink: #14142b;
-  --text: #14142b;
-  --text2: #5b5e70;
-  --text3: #6b6e82;
-  --blue: #2563eb;
-  --blue-deep: #1d4ed8;
+  --surface-hover: #f8f6ff;
+  --ink: #262244;
+  --text: #262244;
+  --text2: #625b80;
+  --text3: #6e6784;
+  --blue: #633dce;
   /* Fills that carry white text or icons; each keeps >= 4.5:1 against white. */
-  --accent: #2563eb;
-  --accent-deep: #1d4ed8;
+  --accent: #633dce;
   --green-solid: #15803d;
-  --green-solid-deep: #0f6630;
-  --red-solid: #dc2626;
-  --orange-solid: #c2410c;
-  --blue-light: #dbeafe;
-  --blue-soft: #eff4ff;
-  --green: #16a34a;
+  --red-solid: #c82f45;
+  --blue-light: #dcd2ff;
+  --blue-soft: #f0ebff;
+  --green: #108151;
   --green-deep: #0e7a38;
   --green-light: #dcfce7;
-  --red: #dc2626;
+  --red: #c82f45;
   --red-light: #fee2e2;
-  --orange: #ea580c;
+  --orange: #b65314;
   --orange-light: #fff3e8;
-  --border: #e6e7ee;
-  --border-strong: #d8dae5;
-  --dot: #14142b1f;
+  --border: #e0ddea;
+  --border-strong: #847c9d;
   --on-accent: #ffffff;
-  --shadow-card: 0 1px 2px #14142b0a;
-  --shadow-pop: 0 12px 32px -16px #14142b40;
+  --shadow-pop: 0 12px 32px -16px #26224440;
 }
 
 .dark {
-  --bg: #0e0f1a;
-  --surface: #161827;
-  --surface-hover: #1c1f31;
-  --ink: #e8e9f3;
-  --text: #e8e9f3;
-  --text2: #a3a6bd;
-  --text3: #8589a8;
-  --blue: #5b8cff;
-  --blue-deep: #3f74f5;
-  --accent: #3566ea;
-  --accent-deep: #2a52c4;
+  --grid: #aaa4f012;
+  --marker: #fbd86e;
+  --bg: #171827;
+  --surface: #222336;
+  --surface-hover: #2b2a40;
+  --ink: #f4f2ff;
+  --text: #f4f2ff;
+  --text2: #c1bada;
+  --text3: #b2acc9;
+  --blue: #b8a5ff;
+  --accent: #6844ce;
   --green-solid: #15803d;
-  --green-solid-deep: #0f6630;
   --red-solid: #cf3434;
-  --orange-solid: #c2410c;
-  --blue-light: #233466;
-  --blue-soft: #18213f;
-  --green: #2fbf66;
-  --green-deep: #25a957;
+  --blue-light: #4b4077;
+  --blue-soft: #332e56;
+  --green: #67dfa0;
+  --green-deep: #6dde9d;
   --green-light: #12301f;
-  --red: #f05a5a;
+  --red: #ff8798;
   --red-light: #3a1719;
   --orange: #f7803a;
   --orange-light: #33200f;
-  --border: #262a40;
-  --border-strong: #353a55;
-  --dot: #e8e9f31a;
+  --border: #3d3b54;
+  --border-strong: #958eaf;
   --on-accent: #ffffff;
-  --shadow-card: 0 1px 2px #0000004d;
   --shadow-pop: 0 16px 40px -16px #000000b3;
 }
 
 @theme inline {
+  --font-hand: var(--hand);
   --font-sans: "Schibsted Grotesk Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
@@ -87,14 +85,11 @@
   --color-text2: var(--text2);
   --color-text3: var(--text3);
   --color-blue: var(--blue);
-  --color-blue-deep: var(--blue-deep);
   --color-blue-light: var(--blue-light);
   --color-blue-soft: var(--blue-soft);
   --color-accent: var(--accent);
-  --color-accent-deep: var(--accent-deep);
   --color-green-solid: var(--green-solid);
   --color-red-solid: var(--red-solid);
-  --color-orange-solid: var(--orange-solid);
   --color-green: var(--green);
   --color-green-deep: var(--green-deep);
   --color-green-light: var(--green-light);
@@ -133,12 +128,6 @@
 }
 
 @layer components {
-  /* Dotted canvas behind the map and pages. */
-  .bg-dots {
-    background-color: var(--bg);
-    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
   .inline-code {
     font-family: var(--font-mono);
     font-size: 0.86em;
@@ -148,14 +137,7 @@
     border: 1px solid var(--blue-light);
     border-radius: 5px;
     padding: 0 0.3em;
-    white-space: nowrap;
-  }
-  .mono-label {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    overflow-wrap: anywhere;
   }
 }
 

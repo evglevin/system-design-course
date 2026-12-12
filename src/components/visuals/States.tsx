@@ -48,17 +48,17 @@ export function StatesVisual({ visual }: { visual: VisualOf<'states'> }) {
               d={d}
               fill="none"
               stroke="var(--blue)"
-              strokeWidth={1.6}
+              strokeWidth={2}
               markerEnd={`url(#${id}-accent)`}
             />
             <text
               x={mx}
               y={ly}
               textAnchor="middle"
-              fontSize={12}
-              fontWeight={600}
+              fontSize={14}
+              fontWeight={500}
               fill="var(--blue)"
-              className="font-mono"
+              className="font-hand"
               stroke="var(--bg)"
               strokeWidth={4}
               paintOrder="stroke"
@@ -81,7 +81,7 @@ export function StatesVisual({ visual }: { visual: VisualOf<'states'> }) {
               rx={PILL_H / 2}
               fill={current ? soft(s.tint, 'var(--blue-soft)') : 'var(--surface)'}
               stroke={c}
-              strokeWidth={current ? 2.5 : 1.5}
+              strokeWidth={current ? 3 : 2}
             />
             <text
               x={cx(i)}
@@ -90,7 +90,7 @@ export function StatesVisual({ visual }: { visual: VisualOf<'states'> }) {
               fontSize={14}
               fontWeight={current ? 700 : 600}
               fill={c}
-              className="font-mono"
+              className="font-sans"
             >
               {s.label}
             </text>

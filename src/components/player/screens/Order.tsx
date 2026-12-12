@@ -16,8 +16,8 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
           const tone = !checked
             ? 'border-blue bg-blue-soft'
             : item === pos
-              ? 'border-green bg-surface'
-              : 'border-red bg-surface'
+              ? 'border-green bg-green-light'
+              : 'border-red bg-red-light'
           const num = !checked
             ? 'border-blue text-blue'
             : item === pos
@@ -31,10 +31,10 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
                 onClick={() =>
                   onAnswer({ type: 'order', sequence: placed.filter((p) => p !== item) })
                 }
-                className={`flex min-h-[48px] w-full items-center gap-3 rounded-[10px] border-[1.5px] px-3 py-2 text-left text-[16px] leading-snug ${tone}`}
+                className={`flex min-h-[48px] w-full items-center gap-3 answer-tile px-3 py-2 text-left text-[16px] leading-snug ${tone}`}
               >
                 <span
-                  className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] font-mono text-[11px] font-bold ${num}`}
+                  className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 font-hand text-[15px] ${num}`}
                 >
                   {pos + 1}
                 </span>
@@ -46,8 +46,8 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
           )
         })}
         {!checked && unplaced.length > 0 && (
-          <li className="flex min-h-[48px] items-center gap-3 rounded-[10px] border-[1.5px] border-dashed border-border-strong px-3 text-[16px] text-text3">
-            <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-border-strong font-mono text-[11px] font-bold">
+          <li className="flex min-h-[48px] items-center gap-3 answer-tile border-dashed border-border-strong px-3 text-[16px] text-text3">
+            <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 border-border-strong font-hand text-[15px]">
               {placed.length + 1}
             </span>
             tap what happens {ordinal}
@@ -62,7 +62,7 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
                 type="button"
                 disabled={checked}
                 onClick={() => onAnswer({ type: 'order', sequence: [...placed, item] })}
-                className="flex min-h-[48px] w-full items-center rounded-[10px] border-[1.5px] border-border-strong bg-surface px-3 py-2 text-left text-[16px] leading-snug hover:border-blue/60 hover:bg-surface-hover"
+                className="flex min-h-[48px] w-full items-center answer-tile border-border-strong bg-surface px-3 py-2 text-left text-[16px] leading-snug hover:border-blue hover:bg-surface-hover"
               >
                 <span>
                   <RichText text={screen.items[item] ?? ''} />

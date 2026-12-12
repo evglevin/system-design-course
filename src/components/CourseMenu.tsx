@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Moon, Settings, Sun } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowRight, ChevronDown, Moon, Settings, Sun } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { lessons } from '~/content/track'
 import { useProgress } from '~/lib/progress'
+import { SITE_NAME } from '~/lib/site'
 import { toggleTheme } from '~/lib/theme'
 import { LogoMark } from './Logo'
 import { ProgressRing } from './ProgressRing'
@@ -11,12 +12,8 @@ import { SettingsDialog } from './SettingsDialog'
 const flatIcon =
   'flex size-10 shrink-0 items-center justify-center rounded-lg text-text2 transition-colors hover:bg-bg hover:text-text'
 
-/**
- * The site's only chrome: a progress chip pinned to the top-right corner that opens a small card
- * with the brand (link home), theme and settings, and the lesson to do next. Replaces the header.
- * Renders a spacer so page content starts clear of the chip on phones.
- */
-export function CourseMenu() {
+// The roadmap adds unit shortcuts to the shared course menu.
+export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) => ReactNode }) {
   const progress = useProgress()
   const [open, setOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -73,15 +70,12 @@ export function CourseMenu() {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls={cardId}
-          aria-label={`Menu, ${done} of ${total} lessons done`}
-          className={`flex h-11 items-center gap-2 rounded-xl border-2 bg-surface pr-3 pl-2.5 font-mono text-[13px] font-semibold transition-[transform,box-shadow,border-color,color] active:translate-y-[3px] active:shadow-none ${
-            open
-              ? 'border-blue text-blue shadow-[0_3px_0_var(--blue)]'
-              : 'border-border-strong shadow-[0_3px_0_var(--border-strong)] hover:border-blue hover:text-blue'
-          }`}
+          aria-label={`Course menu, ${done} of ${total} lessons done`}
+          className="course-progress flex h-11 items-center gap-2 rounded-xl bg-surface transition-colors active:translate-y-[2px]"
         >
-          <ProgressRing value={done / total} size={20} />
+          <ProgressRing value={done / total} size={20} track="var(--border)" />
           <span aria-hidden="true">{count}</span>
+          <ChevronDown size={16} className="units-chevron" aria-hidden="true" />
         </button>
 
         {open && (
@@ -90,13 +84,17 @@ export function CourseMenu() {
             // Focusable, so a click on plain text inside moves focus here instead of to the body,
             // which the focusout handler above would read as leaving the menu.
             tabIndex={-1}
-            className="animate-pop-in absolute top-[calc(100%+10px)] right-0 w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-[var(--shadow-pop)] focus:outline-none"
+            className="course-panel animate-pop-in absolute top-[calc(100%+10px)] right-0 w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-[var(--shadow-pop)] focus:outline-none"
           >
             <div className="flex items-center gap-1 border-b border-border py-2 pr-2 pl-4">
-              <Link to="/" onClick={close} className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Link
+                to="/"
+                onClick={close}
+                className="course-home flex min-w-0 flex-1 items-center gap-2.5"
+              >
                 <LogoMark size={28} />
                 <span className="truncate text-[15px] font-semibold tracking-[-0.2px]">
-                  System Design Course
+                  {SITE_NAME}
                 </span>
               </Link>
               <button
@@ -129,27 +127,29 @@ export function CourseMenu() {
               </button>
             </div>
 
-            <div className="px-4 py-4">
-              <p className="mono-label text-blue">Your progress</p>
-              <div className="mt-2.5 flex items-baseline justify-between">
-                <p className="font-mono text-[22px] leading-none font-semibold">{count}</p>
-                <p className="text-[14px] text-text2">lessons done</p>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-border">
+            <div className="course-details">
+              <p className="course-summary">
+                <strong>
+                  {done} of {total}
+                </strong>{' '}
+                lessons done
+              </p>
+              <div className="course-bar overflow-hidden rounded-full bg-border">
                 <div
                   className="h-full rounded-full bg-blue"
                   style={{ width: `${(done / total) * 100}%` }}
                 />
               </div>
+              {renderUnits?.(close)}
               {nextUp && (
                 <Link
                   to="/$unit/$lesson"
                   params={{ unit: nextUp.unitSlug, lesson: nextUp.slug }}
                   onClick={close}
-                  className="mt-4 flex items-center gap-3 rounded-xl bg-accent px-4 py-2.5 text-on-accent shadow-[0_4px_0_var(--accent-deep)] transition-transform active:translate-y-[3px] active:shadow-none"
+                  className="course-next flex items-center gap-3 rounded-xl px-4 py-2.5 transition-transform active:translate-y-[3px] active:shadow-none"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block font-mono text-[10px] font-semibold tracking-[0.06em] uppercase opacity-80">
+                    <span className="block text-xs font-medium opacity-80">
                       {done === 0 ? 'Start here' : 'Up next'}
                     </span>
                     <span className="block truncate text-[15px] font-semibold">{nextUp.title}</span>
@@ -161,7 +161,6 @@ export function CourseMenu() {
           </div>
         )}
       </div>
-      <div className="h-12 sm:h-4" aria-hidden="true" />
       <SettingsDialog
         open={settingsOpen}
         onClose={() => {

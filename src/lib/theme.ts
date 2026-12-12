@@ -8,7 +8,7 @@
 export type Theme = 'light' | 'dark'
 export const THEME_KEY = 'sdc:theme'
 /** Browser UI colour per theme; matches --bg in app.css. */
-export const THEME_COLOR = { light: '#f6f6f8', dark: '#0e0f1a' } as const
+export const THEME_COLOR = { light: '#fffefa', dark: '#171827' } as const
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 

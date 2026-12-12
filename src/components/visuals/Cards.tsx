@@ -11,12 +11,12 @@ const MONO_ADVANCE = 0.61
 export function CodeVisual({ visual }: { visual: VisualOf<'code'> }) {
   const longest = Math.max(...visual.code.split('\n').map((l) => l.length), 1)
   // Shrink (down to 11px) so the longest line fits the card width; past that it scrolls.
-  const fontSize = `clamp(11px, calc((100cqw - 26px) / ${(longest * MONO_ADVANCE).toFixed(2)}), 13px)`
+  const fontSize = `clamp(11px, calc((100cqw - 28px) / ${(longest * MONO_ADVANCE).toFixed(2)}), 13px)`
   return (
-    <figure className="@container mx-auto w-full max-w-[400px] overflow-hidden rounded-lg border-[1.5px] border-border-strong bg-surface text-left">
-      <figcaption className="flex items-center justify-between gap-3 border-b border-border px-3 py-1.5 font-mono text-[11px] font-bold text-text3">
+    <figure className="@container mx-auto w-full max-w-[400px] note-card overflow-hidden text-left">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-border bg-blue-soft px-3 py-2 text-sm font-semibold text-text2">
         <span className="truncate">{visual.title}</span>
-        <span className="uppercase">{visual.language}</span>
+        <span className="font-mono text-xs uppercase">{visual.language}</span>
       </figcaption>
       <pre
         className="overflow-x-auto px-3 py-2.5 font-mono leading-[1.55] text-text"
@@ -36,10 +36,13 @@ export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {
         return (
           <div
             key={p.label}
-            className="flex flex-col items-center gap-2 rounded-lg border-[1.5px] bg-surface px-2 py-3 text-center"
+            className="flex flex-col items-center gap-2 rounded-xl border-2 bg-surface px-2 py-3 text-center"
             style={{ borderColor: c }}
           >
-            <span className="font-mono text-[13px] leading-tight font-bold" style={{ color: c }}>
+            <span
+              className="font-hand text-xl leading-tight [-webkit-text-stroke:0.35px]"
+              style={{ color: c }}
+            >
               {p.label}
             </span>
             {p.items.map((item, i) => (
@@ -59,7 +62,7 @@ export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {
             ))}
             {p.text && (
               <span
-                className="mt-auto font-mono text-[14px] leading-tight font-semibold"
+                className="mt-auto text-[14px] leading-tight font-semibold"
                 style={{ color: p.tint ? c : 'var(--text)' }}
               >
                 <RichText text={p.text} />
@@ -76,7 +79,7 @@ export function TableVisual({ visual }: { visual: VisualOf<'table'> }) {
   const hl = new Map((visual.highlight ?? []).map((h) => [h.row, h.tint]))
   return (
     <div className="mx-auto w-full max-w-[420px] overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-lg border-[1.5px] border-blue bg-surface text-left font-mono text-[13px]">
+      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-xl border-2 border-ink bg-surface text-left font-mono text-[13px]">
         <thead>
           <tr className="bg-blue-soft">
             {visual.columns.map((c) => (
@@ -120,7 +123,7 @@ function Pill({ icon, label, tint }: { icon: string; label: string; tint: 'accen
   const c = color(tint)
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-md border-[1.5px] bg-surface px-2.5 py-1 font-mono text-[12.5px] font-semibold"
+      className="inline-flex items-center gap-1.5 rounded-lg border-2 bg-surface px-3 py-1 font-hand text-base"
       style={{ borderColor: c, color: c }}
     >
       <Icon name={icon} size={14} />
@@ -134,15 +137,17 @@ export function StepsVisual({ visual }: { visual: VisualOf<'steps'> }) {
     <div className="mx-auto flex w-full max-w-[300px] flex-col items-center">
       <Pill icon={visual.in.icon} label={visual.in.label} tint="accent" />
       <ArrowDown size={18} className="my-1 text-blue" aria-hidden="true" />
-      <div className="w-full rounded-lg border-[1.5px] border-blue bg-surface px-3 py-2.5">
-        <p className="font-mono text-[12px] font-bold text-blue">{visual.title}</p>
-        <ol className="mt-2 space-y-1.5">
+      <div className="note-card w-full px-4 py-3">
+        <p className="font-hand text-lg text-blue [-webkit-text-stroke:0.35px]">{visual.title}</p>
+        <ol className="mt-2 space-y-2.5">
           {visual.steps.map((s, i) => (
-            <li key={s} className="flex items-center gap-2 font-mono text-[13px]">
-              <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-blue text-[10px] font-bold text-blue">
+            <li key={s} className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-soft font-hand text-base text-blue">
                 {i + 1}
               </span>
-              <RichText text={s} />
+              <span>
+                <RichText text={s} />
+              </span>
             </li>
           ))}
         </ol>
@@ -155,15 +160,15 @@ export function StepsVisual({ visual }: { visual: VisualOf<'steps'> }) {
 
 export function FactVisual({ visual }: { visual: VisualOf<'fact'> }) {
   return (
-    <div className="mx-auto w-full max-w-[300px] rounded-lg border-[1.5px] border-blue bg-surface p-4 text-left">
-      <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-[0.06em] text-orange uppercase">
-        <Globe size={13} aria-hidden="true" /> In the wild
+    <div className="mx-auto w-full max-w-[360px] note-card p-5 text-left">
+      <p className="marker-label">
+        <Globe className="inline" size={16} aria-hidden="true" /> In the wild
       </p>
       <div className="mt-3 flex items-center gap-3">
         <DiagramBox icon={visual.icon} size={40} />
-        <span className="text-[22px] font-semibold tracking-[-0.3px]">{visual.company}</span>
+        <span className="ink-subtitle">{visual.company}</span>
       </div>
-      <p className="mt-3 text-[15px] leading-snug text-text2">
+      <p className="mt-3 text-[16px] leading-relaxed">
         <RichText text={visual.text} />
       </p>
     </div>
@@ -182,11 +187,13 @@ export function GridVisual({ visual }: { visual: VisualOf<'grid'> }) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: grid items may repeat labels
             key={i}
-            className="flex aspect-[1/0.9] flex-col items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1"
+            className="flex aspect-[1/0.9] flex-col items-center justify-center gap-1.5 answer-tile px-1"
             style={{ borderColor: c, color: c, background: soft(item.tint) }}
           >
             <Icon name={item.icon} size={20} />
-            <span className="max-w-full truncate font-mono text-[11.5px]">{item.label}</span>
+            <span className="max-w-full text-center text-xs leading-tight font-medium [overflow-wrap:anywhere]">
+              {item.label}
+            </span>
           </div>
         )
       })}
@@ -198,8 +205,8 @@ const levelColor = { info: 'var(--text3)', warn: 'var(--orange)', error: 'var(--
 
 export function LogVisual({ visual }: { visual: VisualOf<'log'> }) {
   return (
-    <figure className="mx-auto w-full max-w-[420px] overflow-hidden rounded-lg border-[1.5px] border-border-strong bg-surface text-left">
-      <figcaption className="flex items-center justify-between border-b border-border px-3 py-1.5 font-mono text-[11px] font-bold text-text3">
+    <figure className="mx-auto w-full max-w-[420px] note-card overflow-hidden text-left">
+      <figcaption className="flex items-center justify-between border-b border-border bg-blue-soft px-3 py-2 text-sm font-semibold text-text2">
         <span className="truncate">{visual.title}</span>
         <span>LOG</span>
       </figcaption>
@@ -223,7 +230,7 @@ export function AlertVisual({ visual }: { visual: VisualOf<'alert'> }) {
   const c = visual.severity === 'sev3' ? 'var(--orange)' : 'var(--red)'
   return (
     <div
-      className="mx-auto w-full max-w-[340px] overflow-hidden rounded-lg border-[1.5px] bg-surface text-left"
+      className="mx-auto w-full max-w-[360px] note-card overflow-hidden text-left"
       style={{ borderColor: c }}
     >
       <div
@@ -234,13 +241,13 @@ export function AlertVisual({ visual }: { visual: VisualOf<'alert'> }) {
         }}
       >
         <Siren size={16} aria-hidden="true" />
-        <span className="font-mono text-[12px] font-bold uppercase">
-          {visual.severity} · paging on-call
-        </span>
+        <span className="text-sm font-bold uppercase">{visual.severity} · paging on-call</span>
         <span className="ml-auto font-mono text-[12px]">{visual.time}</span>
       </div>
       <div className="px-3 py-3">
-        <p className="text-[17px] leading-snug font-semibold">{visual.title}</p>
+        <p className="font-hand text-xl leading-snug [-webkit-text-stroke:0.35px]">
+          {visual.title}
+        </p>
         <p className="mt-1 font-mono text-[12px] text-text2">service: {visual.service}</p>
         {visual.detail && (
           <p className="mt-2 text-[14px] leading-snug text-text2">

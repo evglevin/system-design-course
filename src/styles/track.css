@@ -1,0 +1,489 @@
+.notebook {
+  --sketch: #79758a;
+  --unfilled: #fffefa;
+  --edge: #fff;
+  --unit-title-size: clamp(29px, 4vw, 37px);
+  --inset: max(12px, calc((100vw - 1132px) / 2));
+}
+.dark .notebook {
+  --sketch: #aba8bc;
+  --unfilled: #222336;
+  --edge: #e5e1f8;
+}
+.notebook-header {
+  width: fit-content;
+  padding-top: var(--top);
+  margin-left: var(--inset);
+}
+.notebook-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 400 calc(var(--unit-title-size) + 4px) / 1.1 var(--hand);
+  -webkit-text-stroke: 0.95px;
+}
+.course-wordmark {
+  white-space: nowrap;
+}
+:where(.course-wordmark > span) span {
+  display: inline-block;
+  rotate: -3deg;
+}
+.unit-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 5px;
+  font-size: 15px;
+}
+#unit-menu .resume {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--violet);
+}
+#unit-menu .resume:hover {
+  text-decoration: underline;
+}
+#unit-menu > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 10px 8px;
+  text-align: left;
+  font: 550 15px / 1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  border-radius: 10px;
+}
+#unit-menu > button[aria-current] {
+  background: color-mix(in srgb, var(--violet) 9%, transparent);
+  color: var(--violet);
+  font-weight: 650;
+}
+#unit-menu > button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--violet) 15%, transparent);
+}
+:where(#unit-menu) b {
+  font-weight: 700;
+  min-width: 18px;
+  color: var(--violet);
+  text-align: center;
+}
+:where(#unit-menu) span {
+  margin-left: auto;
+  color: var(--pencil);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.notebook main {
+  margin: auto;
+  padding: 8px 16px 70px;
+  max-width: 790px;
+  --step: min(17vw, 99px);
+  --size: 84px;
+  --radius: calc(var(--size) / 2);
+  --gap: 23px;
+  --pad: 42px;
+}
+.unit-heading {
+  position: relative;
+  padding: 56px 0 62px;
+}
+.unit-heading:has(.pencil-line) {
+  padding-bottom: 81px;
+}
+.unit-note {
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  column-gap: 16px;
+  align-items: center;
+  max-width: 636px;
+}
+.unit-note .unit-drawing {
+  grid-area: 1 / 2 / 4;
+}
+.unit-note-title h2 {
+  font: 400 var(--unit-title-size) / 1.12 var(--hand);
+  -webkit-text-stroke: 0.85px;
+  text-wrap: balance;
+  margin-top: 10px;
+  scroll-margin-top: 148px;
+}
+.unit-note p {
+  font: 400 17px / 25px var(--hand);
+  text-wrap: pretty;
+  margin: 12px 0;
+  color: var(--pencil);
+}
+.unit-note-footer {
+  font: 400 17px var(--hand);
+  color: var(--violet);
+}
+
+/* The sticker centers follow the same scale as the connector endpoints. */
+.notebook li {
+  --center: calc(50% + var(--x) * var(--step));
+  --label-gap: calc(var(--radius) + 32px);
+  --sticker: #9be0ff;
+  --tilt: -5deg;
+  position: relative;
+  padding-top: var(--pad);
+  min-height: 182px;
+}
+.notebook li:nth-child(even) {
+  --tilt: 5deg;
+}
+.notebook li:nth-child(2) {
+  --sticker: #b4edc7;
+}
+.notebook li:nth-child(3) {
+  --sticker: #ffb5a3;
+  --tilt: -3deg;
+}
+.notebook li:nth-child(4) {
+  --sticker: #cbbaff;
+}
+.notebook li:nth-child(5) {
+  --sticker: #92dfeb;
+}
+.notebook li:nth-child(6) {
+  --sticker: #b2e8b3;
+  --tilt: 3deg;
+}
+.notebook li[data-kind="incident"] {
+  --sticker: #ffb8a4;
+}
+.notebook li[data-kind="checkpoint"] {
+  --sticker: #ffda75;
+}
+.notebook li:has(.start-lesson) {
+  padding-bottom: 18px;
+}
+.notebook li:has(+ li [aria-current="step"]) {
+  padding-bottom: 60px;
+  min-height: 218px;
+}
+.sticker {
+  position: absolute;
+  left: var(--center);
+  top: var(--pad);
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  height: var(--size);
+  width: var(--size);
+  rotate: var(--tilt);
+  background: var(--sticker);
+  color: #262244;
+  --stroke: #262244;
+  border-radius: 25% 24% 26% 25%;
+  box-shadow:
+    1px 4px var(--stroke),
+    inset 0 5px #ffffff57;
+  outline: 6px solid var(--edge);
+  filter: drop-shadow(0 3px 1px #23244326);
+  scroll-margin-top: calc(var(--top) + 128px);
+}
+.sticker::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  background: var(--stroke);
+  mask: url("./ink/sticker.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.sticker b {
+  z-index: 1;
+  position: absolute;
+  right: -12px;
+  bottom: -10px;
+  border-radius: 50%;
+  border: 3px solid white;
+  color: white;
+  background: #09754d;
+  padding: 6px;
+  box-shadow: 0 2px 0 #064d35;
+}
+/* Opening a lesson only moves the dashed outline. Progress owns the fill. */
+[data-done="false"] .sticker:where(:not([aria-current])) {
+  color: var(--sketch);
+  background: var(--unfilled);
+  --stroke: currentColor;
+  box-shadow: 1px 3px currentColor;
+  outline-color: var(--bg);
+  filter: none;
+}
+.sticker:hover {
+  rotate: 0deg;
+  translate: -50% -3px;
+}
+.sticker:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 7px;
+}
+.sticker[aria-current="step"] {
+  background: #7153e7;
+  color: white;
+}
+.sticker[aria-expanded="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  border: 2px dashed var(--pencil);
+  border-radius: 30% 29% 31% 28%;
+}
+.sticker[aria-current="step"]::before {
+  border-color: var(--violet);
+}
+.here {
+  position: absolute;
+  left: var(--center);
+  top: calc(var(--pad) - 46px);
+  translate: -50%;
+  width: max-content;
+  rotate: -7deg;
+  font: 400 19px var(--hand);
+  color: var(--violet);
+}
+.here::before,
+.here::after {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  margin: 4px 8px;
+  width: 15px;
+  height: 3px;
+  border-radius: 50%;
+  box-shadow: 0 6px currentColor;
+  rotate: 26deg;
+}
+.here::after {
+  rotate: -26deg;
+}
+.lesson-note {
+  margin-left: calc(var(--center) + var(--label-gap));
+  padding: 10px 0 12px;
+  width: min(290px, calc(100% - var(--center) - var(--label-gap)));
+}
+.label-left .lesson-note {
+  text-align: right;
+  margin-left: auto;
+  margin-right: calc(100% - var(--center) + var(--label-gap));
+  width: min(290px, calc(var(--center) - var(--label-gap)));
+}
+.lesson-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font: 400 17px var(--hand);
+  color: var(--pencil);
+}
+.label-left .lesson-meta {
+  justify-content: end;
+}
+.lesson-meta span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 400 15px var(--hand);
+}
+.lesson-note h3 {
+  font: 400 22px / 1.24 var(--hand);
+  -webkit-text-stroke: 0.45px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.lesson-note h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.start-lesson {
+  margin-top: 14px;
+}
+/* Keep the bend below the action even if the title wraps onto several lines. */
+.pencil-line {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  left: var(--center);
+  top: calc(var(--pad) + var(--size) + var(--gap));
+  bottom: calc(var(--gap) - var(--pad));
+  pointer-events: none;
+  color: var(--pencil);
+}
+.pencil-line[data-reverse="true"] {
+  transform: scaleX(-1);
+  transform-origin: left;
+}
+.pencil-line::before {
+  content: "";
+  flex: 1;
+  background: repeating-linear-gradient(currentColor 0 7px, transparent 7px 15px);
+  width: 3px;
+  margin-left: -1.5px;
+}
+.pencil-line svg {
+  width: 100%;
+  height: min(100%, 50px);
+  overflow: visible;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 7 8;
+}
+.pencil-line::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border: solid currentColor;
+  border-width: 0 3px 3px 0;
+  rotate: 31deg;
+  transform-origin: bottom right;
+}
+[data-done="true"] .pencil-line,
+.unit-heading:where(:has(+ ol > li:first-child[data-done="true"])) .pencil-line {
+  color: var(--green-deep);
+
+  &::before {
+    background: currentColor;
+  }
+  & svg {
+    stroke-dasharray: none;
+  }
+}
+.notebook :where(li:has(+ li [aria-current="step"])) .pencil-line {
+  bottom: calc(65px - var(--pad));
+}
+.unit-heading .pencil-line {
+  top: auto;
+  bottom: -6px;
+  left: 50%;
+  height: 46px;
+}
+.unit-heading:has(+ ol > li:first-child [aria-current="step"]) .pencil-line {
+  display: none;
+}
+@media (max-width: 680px) {
+  .notebook-header h1 {
+    -webkit-text-stroke-width: 0.8px;
+    gap: 7px;
+  }
+  .notebook-header img {
+    width: 44px;
+    height: 44px;
+  }
+  .notebook main {
+    --size: 66px;
+    --pad: 36px;
+    --gap: 20px;
+  }
+  .notebook li {
+    min-height: 156px;
+    --label-gap: calc(var(--radius) + 25px);
+  }
+  .notebook li:has(+ li [aria-current="step"]) {
+    min-height: 195px;
+  }
+  .sticker > svg {
+    width: 32px;
+    height: 32px;
+  }
+  .here {
+    font-size: 16px;
+    top: calc(var(--pad) - 39px);
+  }
+  .here::before,
+  .here::after {
+    width: 7px;
+    margin-inline: 4px;
+  }
+  .lesson-note {
+    padding-top: 6px;
+  }
+  .lesson-note h3 {
+    font-size: 18px;
+  }
+  .lesson-meta {
+    font-size: 15px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .lesson-meta span {
+    font-size: 13px;
+  }
+  .start-lesson {
+    padding: 7px 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .notebook {
+    --unit-title-size: 27px;
+  }
+  .unit-note-title h2 {
+    -webkit-text-stroke-width: 0.6px;
+  }
+  .unit-note p {
+    font-size: 16px;
+  }
+  .unit-note {
+    grid-template-columns: minmax(0, 1fr) 29%;
+    gap: 0 6px;
+    margin: 0 7px 0 9px;
+  }
+  .unit-note .unit-drawing {
+    grid-area: 1 / 2;
+  }
+  .unit-note p,
+  .unit-note-footer {
+    grid-column: span 2;
+  }
+  .unit-note-footer {
+    font-size: 15px;
+  }
+}
+@media (375px <= width <= 550px) {
+  .notebook-header h1 {
+    font-size: clamp(28px, 7.3vw, 31px);
+    letter-spacing: -0.015em;
+    gap: 6px;
+  }
+  .notebook-header img {
+    width: 34px;
+    height: 34px;
+  }
+  .course-wordmark > span > span {
+    display: block;
+    width: fit-content;
+  }
+}
+@media (width < 375px) {
+  .notebook-header h1 {
+    align-items: flex-start;
+    font-size: 28px;
+  }
+  .course-wordmark {
+    line-height: 44px;
+  }
+  .course-wordmark > span {
+    display: block;
+    margin-top: 7px;
+    line-height: 1.1;
+  }
+}
+@media (max-width: 450px) {
+  .notebook main {
+    --step: 15vw;
+  }
+}

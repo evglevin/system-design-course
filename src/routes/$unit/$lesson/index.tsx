@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Play, RotateCcw } from 'lucide-react'
 import { CourseMenu } from '~/components/CourseMenu'
-import { Icon } from '~/components/icons'
+import { LogoMark } from '~/components/Logo'
 import { plainText, RichText } from '~/components/RichText'
+import { StudyPoints } from '~/components/StudyPoints'
+import { MarginSketch } from '~/components/track/MarginSketch'
 import { loadOverview, requireLesson } from '~/content/route-data'
 import { findUnit, kindLabel, type LessonMeta, neighbours } from '~/content/track'
 import { useProgress } from '~/lib/progress'
@@ -63,71 +65,65 @@ function LessonOverview() {
   const done = Boolean(progress.completed[meta.key])
 
   return (
-    <div className="bg-dots min-h-dvh">
+    <div className="graph-paper">
       <CourseMenu />
-      <main className="mx-auto w-full max-w-[680px] px-4 pt-6 pb-14 sm:pt-9">
-        <nav aria-label="Breadcrumb" className="mb-6">
-          <ol className="flex flex-wrap items-center gap-1.5 text-[15px] font-medium">
-            <li>
-              <Link to="/" className="text-blue underline-offset-4 hover:underline">
-                Track
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-text3">
-              <ChevronRight size={16} strokeWidth={2.25} />
-            </li>
-            <li className="text-text">
-              Unit {meta.unitNumber}: {meta.unitTitle}
-            </li>
-          </ol>
-        </nav>
-
-        <article>
-          <header className="flex items-start gap-4">
-            <span
-              className={`flex size-16 shrink-0 items-center justify-center rounded-[18px] border-2 text-white ${
-                done
-                  ? 'border-green-solid bg-green-solid shadow-[0_4px_0_var(--green-solid-deep)]'
-                  : 'border-accent bg-accent shadow-[0_4px_0_var(--accent-deep)]'
-              }`}
-              aria-hidden="true"
+      <nav aria-label="Breadcrumb" className="mx-auto max-w-[1164px] pt-[var(--top)] pr-36 pl-4">
+        <ol className="flex min-h-11 items-center gap-2 text-sm font-medium text-text2 sm:text-base">
+          <li>
+            <Link
+              to="/"
+              className="flex items-center gap-2 font-semibold text-text hover:text-blue"
             >
-              <Icon name={meta.icon} size={30} strokeWidth={1.6} />
-            </span>
-            <div className="min-w-0">
-              <p className="font-mono text-[12px] font-semibold tracking-[0.06em] text-blue uppercase">
-                Unit {meta.unitNumber} · {kindLabel(meta)}
-              </p>
-              <h1 className="mt-1 text-[28px] leading-tight font-semibold tracking-[-0.5px] sm:text-[34px]">
-                {meta.title}
-              </h1>
+              <LogoMark size={34} /> Track
+            </Link>
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight size={16} />
+          </li>
+          <li>
+            Unit {meta.unitNumber}
+            <span className="hidden sm:inline"> · {meta.unitTitle}</span>
+          </li>
+        </ol>
+      </nav>
+      <main className="mx-auto w-full max-w-[684px] px-5 pt-10 pb-16 sm:px-6 sm:pt-14">
+        <article>
+          <header className="bound-page lesson-cover">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-hand text-base text-text2">
+              <span className="marker-label">{kindLabel(meta)}</span>
+              <span className="flex items-center gap-1">
+                <Clock size={15} aria-hidden="true" />
+                {meta.minutes} min
+              </span>
+              {done && (
+                <span className="flex items-center gap-1 text-green-deep">
+                  <Check size={17} strokeWidth={3} aria-hidden="true" /> Done
+                </span>
+              )}
             </div>
+            <h1 className="ink-title">{meta.title}</h1>
+            <div className="unit-drawing">
+              <MarginSketch slug={meta.unitSlug} />
+            </div>
+            <Link
+              to="/$unit/$lesson/play"
+              params={{ unit: meta.unitSlug, lesson: meta.slug }}
+              className="paper-action"
+            >
+              {done ? (
+                <RotateCcw size={17} aria-hidden="true" />
+              ) : (
+                <Play fill="currentColor" size={16} aria-hidden="true" />
+              )}
+              {done
+                ? 'Replay lesson'
+                : meta.kind === 'checkpoint'
+                  ? 'Start checkpoint'
+                  : 'Start lesson'}
+            </Link>
           </header>
 
-          <ul className="mt-5 flex flex-wrap gap-2 text-[14px] text-text2">
-            <li className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1">
-              <Clock size={15} aria-hidden="true" /> ~{meta.minutes} min
-            </li>
-            {done && (
-              <li className="flex items-center gap-1.5 rounded-lg border border-green bg-green-light px-2.5 py-1 font-medium text-green">
-                <Check size={15} strokeWidth={3} aria-hidden="true" /> Done
-              </li>
-            )}
-          </ul>
-
-          <Link
-            to="/$unit/$lesson/play"
-            params={{ unit: meta.unitSlug, lesson: meta.slug }}
-            className="mt-6 flex h-[52px] w-full items-center justify-center rounded-xl bg-accent text-[17px] font-semibold text-on-accent shadow-[0_4px_0_var(--accent-deep)] transition-transform active:translate-y-[3px] active:shadow-none sm:w-auto sm:px-10"
-          >
-            {done
-              ? 'Replay lesson'
-              : meta.kind === 'checkpoint'
-                ? 'Start checkpoint'
-                : 'Start lesson'}
-          </Link>
-
-          <div className="mt-9 space-y-4 text-[17px] leading-[1.65] text-text">
+          <div className="mt-14 space-y-4 text-[17px] leading-[1.65] text-pretty">
             {data.overview.map((p) => (
               <p key={p.slice(0, 32)}>
                 <RichText text={p} />
@@ -136,47 +132,36 @@ function LessonOverview() {
           </div>
 
           {data.learn.length > 0 && (
-            <section className="mt-9 rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6">
-              <h2 className="mono-label text-blue">What you'll learn</h2>
-              <ol className="mt-3 divide-y divide-border">
-                {data.learn.map((point, i) => (
-                  <li key={point} className="flex gap-3 py-3 text-[16px] leading-snug">
-                    <span className="font-mono text-[13px] font-semibold text-blue">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <span>
-                      <RichText text={point} />
-                    </span>
-                  </li>
-                ))}
-              </ol>
+            <section className="mt-9">
+              <h2 className="ink-subtitle mb-4">What you'll learn</h2>
+              <StudyPoints points={data.learn} />
             </section>
           )}
         </article>
 
-        <nav aria-label="More lessons" className="mt-10 grid gap-3 sm:grid-cols-2">
-          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : <span />}
+        <nav aria-label="More lessons" className="mt-7 grid gap-3 sm:grid-cols-2">
+          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : null}
           {next && <NeighbourLink lesson={next} dir="next" />}
         </nav>
 
         {unit && (
           <section className="mt-10" aria-labelledby="unit-lessons">
-            <h2 id="unit-lessons" className="text-[20px] font-semibold tracking-[-0.2px]">
-              In unit {unit.number}: {unit.title}
+            <h2 id="unit-lessons" className="ink-subtitle">
+              Unit {unit.number} · {unit.title}
             </h2>
-            <p className="mt-1 text-[15px] text-text2">{unit.goal}</p>
-            <ol className="mt-4 overflow-hidden rounded-2xl border border-border bg-surface">
+            <p className="mt-2 font-hand text-[17px] leading-relaxed text-text2">{unit.goal}</p>
+            <ol className="note-card mt-5 overflow-hidden">
               {unit.lessons.map((l) => (
                 <li key={l.key} className="border-b border-border last:border-b-0">
                   <Link
                     to="/$unit/$lesson"
                     params={{ unit: l.unitSlug, lesson: l.slug }}
                     className={`flex items-center gap-3 px-4 py-3 text-[15px] hover:bg-surface-hover ${
-                      l.key === meta.key ? 'bg-blue-soft font-medium text-blue' : ''
+                      l.key === meta.key ? 'bg-blue-soft font-semibold text-blue' : ''
                     }`}
                     aria-current={l.key === meta.key ? 'page' : undefined}
                   >
-                    <span className="w-24 shrink-0 font-mono text-[11px] font-semibold tracking-[0.06em] text-text3 uppercase">
+                    <span className="w-22 shrink-0 font-hand text-base text-text2">
                       {kindLabel(l)}
                     </span>
                     <span className="min-w-0 flex-1">{l.title}</span>
@@ -199,7 +184,7 @@ function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'nex
     <Link
       to="/$unit/$lesson"
       params={{ unit: lesson.unitSlug, lesson: lesson.slug }}
-      className={`group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-blue ${
+      className={`group flex items-center gap-3 rounded-xl border-2 border-border-strong bg-surface p-4 hover:border-blue ${
         dir === 'next' ? 'sm:col-start-2' : ''
       }`}
     >
@@ -211,7 +196,7 @@ function NeighbourLink({ lesson, dir }: { lesson: LessonMeta; dir: 'prev' | 'nex
         />
       )}
       <span className={`min-w-0 flex-1 ${dir === 'prev' ? 'text-right' : ''}`}>
-        <span className="block font-mono text-[11px] font-semibold tracking-[0.06em] text-text3 uppercase">
+        <span className="block font-hand text-base text-blue">
           {dir === 'prev' ? 'Previous' : 'Next'} · {kindLabel(lesson)}
         </span>
         <span className="mt-0.5 block text-[15px] font-medium group-hover:text-blue">

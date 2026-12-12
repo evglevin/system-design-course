@@ -34,8 +34,8 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
             : !checked
               ? 'border-blue bg-surface text-text'
               : tile === screen.answer[i]
-                ? 'border-green bg-surface text-green'
-                : 'border-red bg-surface text-red'
+                ? 'border-green bg-green-light text-green'
+                : 'border-red bg-red-light text-red'
           return (
             <li key={label} className="flex items-start">
               {i > 0 && (
@@ -51,7 +51,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                   disabled={checked || !filled}
                   onClick={() => clear(i)}
                   aria-label={filled ? `Clear ${label}` : `${label}, empty`}
-                  className={`flex min-h-[76px] min-w-[86px] items-center justify-center rounded-[10px] border-[1.5px] px-2.5 py-1.5 text-center font-mono text-[12.5px] leading-tight font-bold [overflow-wrap:anywhere] sm:min-w-[96px] ${tone}`}
+                  className={`flex min-h-[76px] min-w-[86px] items-center justify-center answer-tile px-2.5 py-1.5 text-center text-[14px] leading-tight font-semibold [overflow-wrap:anywhere] sm:min-w-[96px] ${tone}`}
                 >
                   {filled && (
                     <span>
@@ -59,7 +59,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                     </span>
                   )}
                 </button>
-                <span className="font-mono text-[11px] text-text3">{label}</span>
+                <span className="font-hand text-[15px] text-text2">{label}</span>
               </div>
             </li>
           )
@@ -74,7 +74,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
               {used.has(t) ? (
                 <span
                   aria-hidden="true"
-                  className="block h-11 rounded-md border-[1.5px] border-border bg-border/40 px-3 font-mono text-[15px] leading-[41px] text-transparent"
+                  className="block h-11 rounded-lg border-2 border-border bg-border/40 px-3 text-[15px] font-medium leading-[41px] text-transparent"
                 >
                   {piece.text}
                 </span>
@@ -83,7 +83,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                   type="button"
                   disabled={checked || nextEmpty < 0}
                   onClick={() => fill(t)}
-                  className="h-11 rounded-md border-[1.5px] border-border-strong bg-surface px-3 font-mono text-[15px] hover:border-blue/60 disabled:opacity-60"
+                  className="h-11 rounded-lg border-2 border-border-strong bg-surface px-3 text-[15px] font-medium hover:border-blue disabled:opacity-60"
                 >
                   {piece.text}
                 </button>

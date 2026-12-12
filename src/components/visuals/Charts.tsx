@@ -8,10 +8,17 @@ function formatValue(v: number) {
 export function BarsVisual({ visual }: { visual: VisualOf<'bars'> }) {
   const max = Math.max(...visual.values.map((v) => v.value), 1)
   const H = 150
+  const dense = visual.values.length > 3
+  const showCaption = visual.unit && (dense || visual.unit.length > 3)
   return (
     <figure className="mx-auto w-full max-w-[400px]">
+      {showCaption && (
+        <figcaption className="mb-4 text-center font-hand text-lg text-text2">
+          {visual.unit}
+        </figcaption>
+      )}
       <div
-        className="flex items-end justify-around gap-3 border-b-[1.5px] border-text3 px-2"
+        className="flex items-end justify-around gap-1 border-b-2 border-text2 px-1"
         style={{ height: H + 26 }}
       >
         {visual.values.map((v) => {
@@ -20,30 +27,31 @@ export function BarsVisual({ visual }: { visual: VisualOf<'bars'> }) {
           return (
             <div key={v.label} className="flex min-w-0 flex-1 flex-col items-center justify-end">
               <span
-                className="mb-1.5 font-mono text-[13px] font-semibold whitespace-nowrap"
+                className={`mb-1.5 whitespace-nowrap ${dense ? 'text-sm font-semibold' : 'font-hand text-[17px] [-webkit-text-stroke:0.3px]'}`}
                 style={{ color: c }}
               >
                 {formatValue(v.value)}
-                {visual.unit ? ` ${visual.unit}` : ''}
+                {visual.unit && !showCaption ? ` ${visual.unit}` : ''}
               </span>
               <span
-                className="block w-full max-w-[48px] rounded-t-[5px]"
+                className="block w-full max-w-[58px] rounded-t-[6px]"
                 style={{
                   height: h,
-                  border: `1.5px solid ${c}`,
+                  border: `2px solid ${c}`,
                   borderBottom: 'none',
-                  background: soft(v.tint, 'var(--surface)'),
+                  backgroundColor: soft(v.tint, 'var(--surface)'),
+                  backgroundImage: `repeating-linear-gradient(-48deg,transparent 0 5px, color-mix(in srgb, ${c} 45%, transparent) 5px 7px)`,
                 }}
               />
             </div>
           )
         })}
       </div>
-      <div className="flex justify-around gap-3 px-2 pt-2">
+      <div className="flex justify-around gap-1 px-1 pt-2">
         {visual.values.map((v) => (
           <span
             key={v.label}
-            className="min-w-0 flex-1 text-center font-mono text-[12px] leading-tight text-text2"
+            className={`min-w-0 flex-1 text-center leading-tight text-text2 [overflow-wrap:anywhere] ${dense ? 'text-xs font-medium' : 'font-hand text-base'}`}
           >
             {v.label}
           </span>
@@ -73,7 +81,7 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
         {visual.series.map((s) => (
           <span
             key={s.label}
-            className="flex items-center gap-1.5 font-mono text-[12px] font-semibold"
+            className="flex items-center gap-1.5 font-hand text-base"
             style={{ color: color(s.tint) }}
           >
             <span className="inline-block h-[2px] w-4" style={{ background: color(s.tint) }} />
@@ -141,7 +149,7 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
                 points={pts}
                 fill="none"
                 stroke={c}
-                strokeWidth={2}
+                strokeWidth={2.5}
                 strokeLinejoin="round"
               />
               {s.values.length <= 12 &&
@@ -161,7 +169,7 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
         })}
       </svg>
       {visual.caption && (
-        <figcaption className="mt-2 text-center font-mono text-[12px] text-text2">
+        <figcaption className="mt-2 text-center font-hand text-base text-text2">
           {visual.caption}
         </figcaption>
       )}

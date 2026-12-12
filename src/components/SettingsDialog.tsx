@@ -24,7 +24,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
-      className="m-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border border-border bg-surface p-0 text-text shadow-[var(--shadow-pop)] backdrop:bg-[#14142b66] backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border-2 border-ink bg-surface p-0 text-text shadow-[var(--shadow-pop)] backdrop:bg-[#14142b66] backdrop:backdrop-blur-[2px]"
       aria-labelledby="settings-title"
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -42,7 +42,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
       </div>
       <div className="space-y-6 px-5 py-5">
         <section>
-          <h3 className="mono-label mb-2.5 text-blue">Progress</h3>
+          <h3 className="mb-2 text-base font-semibold">Progress</h3>
           <p className="mb-3 text-[15px] text-text2">
             Your progress is saved in this browser only. Resetting marks every lesson as not done.
           </p>
@@ -54,14 +54,14 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                   resetProgress()
                   onClose()
                 }}
-                className="h-11 flex-1 rounded-xl bg-red-solid font-semibold text-on-accent"
+                className="h-11 flex-1 rounded-xl border-2 border-ink bg-red-solid font-semibold text-on-accent"
               >
                 Yes, reset
               </button>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="h-11 flex-1 rounded-xl border border-border-strong font-semibold"
+                className="h-11 flex-1 rounded-xl border-2 border-border-strong font-semibold"
               >
                 Cancel
               </button>
@@ -70,7 +70,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="h-11 w-full rounded-xl border border-border-strong font-semibold text-red hover:bg-red-light"
+              className="h-11 w-full rounded-xl border-2 border-red font-semibold text-red hover:bg-red-light"
             >
               Reset progress
             </button>

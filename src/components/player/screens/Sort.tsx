@@ -36,13 +36,13 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                 if (!checked && Number.isInteger(item)) place(item, b)
                 setDragging(false)
               }}
-              className={`min-h-[92px] rounded-[10px] border-[1.5px] border-blue bg-surface p-2.5 transition-colors ${
-                dragging ? 'border-dashed bg-blue-soft' : ''
+              className={`min-h-[92px] answer-tile border-blue p-2.5 transition-colors ${
+                dragging ? 'border-dashed bg-blue-soft' : 'bg-surface'
               }`}
             >
-              <header className="flex items-center gap-1.5 font-mono text-[13px] font-bold text-blue">
+              <header className="flex items-center gap-1.5 font-hand text-lg [-webkit-text-stroke:0.3px] text-blue">
                 <Icon name={bin.icon} size={15} />
-                <span className="min-w-0 flex-1 truncate">{bin.label}</span>
+                <span className="min-w-0 flex-1 leading-tight">{bin.label}</span>
                 <span>{items.length}</span>
               </header>
               <ul className="mt-2 flex flex-col gap-1.5">
@@ -61,7 +61,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                         disabled={checked}
                         onClick={() => place(i, undefined)}
                         aria-label={checked ? undefined : `Take back: ${item.text}`}
-                        className={`w-full rounded-md border-[1.5px] bg-surface px-2 py-1 text-left text-[14px] leading-snug ${tone}`}
+                        className={`w-full rounded-lg border-2 bg-surface px-2 py-1 text-left text-[14px] leading-snug ${tone}`}
                       >
                         <RichText text={item.text} />
                       </button>
@@ -74,14 +74,14 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
         })}
       </div>
 
-      <div className="mt-auto pt-8">
+      <div className="pt-8">
         {current !== undefined ? (
           <div className="mx-auto max-w-[400px]">
             <div className="relative">
               {remaining.length > 1 && (
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-3 -bottom-1.5 h-full rounded-xl border-[1.5px] border-blue-light bg-surface"
+                  className="absolute inset-x-3 -bottom-1.5 h-full rounded-xl border-2 border-blue-light bg-surface"
                 />
               )}
               {/* biome-ignore lint/a11y/noStaticElementInteractions: dragging is a mouse-only extra; the bin buttons below are the accessible path */}
@@ -92,12 +92,12 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                   setDragging(true)
                 }}
                 onDragEnd={() => setDragging(false)}
-                className="relative flex min-h-[76px] cursor-grab flex-col items-center justify-center rounded-xl border-[1.5px] border-blue bg-surface px-4 py-3 text-center active:cursor-grabbing"
+                className="relative flex min-h-[76px] cursor-grab flex-col items-center justify-center rounded-xl border-2 border-ink bg-surface px-4 py-3 text-center active:cursor-grabbing"
               >
-                <span className="font-mono text-[11px] font-semibold text-text3">
-                  {placedCount + 1} OF {screen.items.length}
+                <span className="font-hand text-base text-text2">
+                  {placedCount + 1} of {screen.items.length}
                 </span>
-                <span className="mt-1 text-[19px] leading-snug font-semibold" aria-live="polite">
+                <span className="mt-1 text-lg leading-snug font-medium" aria-live="polite">
                   <RichText text={screen.items[current]?.text ?? ''} />
                 </span>
               </div>
@@ -105,7 +105,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
           </div>
         ) : (
           !checked && (
-            <p className="text-center font-mono text-[12px] text-text3">
+            <p className="text-center font-hand text-base text-text2">
               all sorted · tap one to move it back
             </p>
           )
@@ -118,13 +118,13 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
               disabled={checked || current === undefined}
               onClick={() => current !== undefined && place(current, b)}
               aria-label={`Send to ${bin.label}`}
-              className={`flex h-12 items-center gap-2 rounded-[10px] border-[1.5px] border-blue bg-blue-soft px-3 font-mono text-[15px] font-bold text-blue transition-opacity disabled:opacity-40 ${
+              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 font-hand text-base [-webkit-text-stroke:0.35px] text-blue transition-opacity disabled:opacity-40 ${
                 b === 0 ? 'justify-start' : 'justify-end'
               }`}
             >
               {b === 0 && <ArrowLeft size={16} strokeWidth={2.25} aria-hidden="true" />}
               <Icon name={bin.icon} size={16} />
-              <span className="truncate">{bin.label}</span>
+              <span className="min-w-0 leading-tight">{bin.label}</span>
               {b === 1 && <ArrowRight size={16} strokeWidth={2.25} aria-hidden="true" />}
             </button>
           ))}

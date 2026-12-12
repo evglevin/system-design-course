@@ -1,0 +1,4 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 50" preserveAspectRatio="none" fill="none" stroke="black" stroke-linejoin="round" stroke-linecap="round">
+  <path vector-effect="non-scaling-stroke" stroke-width="1.7" d="M15 3 Q63 2 114 3 Q127 3 127 14 L127 35 Q127 47 115 47 Q61 48 15 47 Q3 47 3 35 L3 15 Q3 3 16 3"/>
+  <path vector-effect="non-scaling-stroke" stroke-width="1.25" d="M15 3 Q58 4.5 115 3 Q126 2 127 15 Q128 24 127 36 Q127 46 115 47 Q72 45.5 14 47 Q3 48 3 35 Q2 21 3 14 Q4 2 16 3"/>
+</svg>

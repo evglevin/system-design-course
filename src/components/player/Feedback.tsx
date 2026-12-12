@@ -5,23 +5,19 @@ export function Feedback({ right, title, body }: { right: boolean; title?: strin
   return (
     <div
       role="status"
-      className={`animate-sheet-in mb-3 rounded-r-lg border border-l-[3px] px-4 py-3 ${
-        right
-          ? 'border-green-light border-l-green bg-surface'
-          : 'border-red-light border-l-red bg-surface'
-      }`}
+      className={`animate-sheet-in w-full rounded-xl border-2 px-4 py-3 shadow-[0_3px_var(--border)] ${right ? 'border-green bg-green-light' : 'border-red bg-red-light'}`}
     >
       <p
-        className={`flex items-center gap-1.5 font-mono text-[12px] font-bold tracking-[0.06em] uppercase ${right ? 'text-green' : 'text-red'}`}
+        className={`flex items-center gap-1.5 font-hand text-xl [-webkit-text-stroke:0.4px] ${right ? 'text-green-deep' : 'text-red'}`}
       >
         {right ? (
-          <Check size={14} strokeWidth={3} aria-hidden="true" />
+          <Check size={20} strokeWidth={3} aria-hidden="true" />
         ) : (
-          <X size={14} strokeWidth={3} aria-hidden="true" />
+          <X size={20} strokeWidth={3} aria-hidden="true" />
         )}
         {title ?? (right ? 'Nice!' : 'Not quite')}
       </p>
-      <p className="mt-1.5 text-[16px] leading-snug text-text">
+      <p className="mt-1 text-[15px] leading-relaxed text-text">
         <RichText text={body} />
       </p>
     </div>
