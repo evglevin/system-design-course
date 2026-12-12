@@ -87,7 +87,12 @@ function LessonOverview() {
           </li>
         </ol>
       </nav>
-      <main className="mx-auto w-full max-w-[684px] px-5 pt-10 pb-16 sm:px-6 sm:pt-14">
+      <main className="mx-auto w-full max-w-[684px] px-5 pt-5 pb-16 sm:px-6 sm:pt-8">
+        <nav aria-label="More lessons" className="lesson-pager">
+          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : null}
+          {next && <NeighbourLink lesson={next} dir="next" />}
+        </nav>
+
         <article>
           <header className="bound-page lesson-cover">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-hand text-base text-text2">
@@ -134,7 +139,7 @@ function LessonOverview() {
 
           {data.learn.length > 0 && (
             <section id="learn" className="mt-9 scroll-mt-24">
-              <h2 className="ink-subtitle mb-4">What you'll learn</h2>
+              <h2 className="section-heading mb-4">What you'll learn</h2>
               <StudyPoints points={data.learn} />
             </section>
           )}
@@ -142,10 +147,10 @@ function LessonOverview() {
 
         {unit && (
           <section className="mt-10" aria-labelledby="unit-lessons">
-            <h2 id="unit-lessons" className="ink-subtitle">
+            <h2 id="unit-lessons" className="section-heading">
               Unit {unit.number} · {unit.title}
             </h2>
-            <p className="mt-2 font-hand text-[17px] leading-relaxed text-text2">{unit.goal}</p>
+            <p className="mt-2 text-[17px] leading-[1.65] text-pretty text-text2">{unit.goal}</p>
             <ol className="pencil-trail lesson-trail mt-5">
               {unit.lessons.map((lesson) => {
                 const complete = Boolean(progress.completed[lesson.key])
@@ -181,11 +186,6 @@ function LessonOverview() {
             </ol>
           </section>
         )}
-
-        <nav aria-label="More lessons" className="lesson-pager">
-          {prev ? <NeighbourLink lesson={prev} dir="prev" /> : null}
-          {next && <NeighbourLink lesson={next} dir="next" />}
-        </nav>
       </main>
     </div>
   )
