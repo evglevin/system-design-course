@@ -16,10 +16,10 @@ function position(index: number) {
 
 export function TrackMap() {
   const { completed } = useProgress()
-  const current = lessons.find((lesson) => !completed[lesson.id])
+  const current = lessons.find((lesson) => !completed.has(lesson.id))
   const sections = units.map((unit) => ({
     unit,
-    count: unit.lessons.filter((lesson) => completed[lesson.id]).length,
+    count: unit.lessons.filter((lesson) => completed.has(lesson.id)).length,
   }))
   // undefined follows saved progress. null means the learner closed the controls.
   const [picked, setPicked] = useState<string | null>()
@@ -108,7 +108,7 @@ export function TrackMap() {
                     key={lesson.key}
                     lesson={lesson}
                     current={current === lesson}
-                    done={Boolean(completed[lesson.id])}
+                    done={completed.has(lesson.id)}
                     open={open === lesson.key}
                     onToggle={() => setPicked(open === lesson.key ? null : lesson.key)}
                     x={x}

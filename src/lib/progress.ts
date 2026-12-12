@@ -3,42 +3,44 @@ import { useSyncExternalStore } from 'react'
 /**
  * Completed-lesson progress, kept in localStorage.
  *
- * Shape is versioned so it can be migrated later without losing anyone's progress.
+ * Stored as `{ version: 2, completed: string[] }`: the permanent lesson ids (UUIDs in track.json)
+ * of finished lessons. Version 1 stored `{ [id]: ISO time }`; it is read and upgraded on the fly.
  */
 export const PROGRESS_KEY = 'sdc:progress'
 
 export interface ProgressState {
-  version: 1
-  /** Lesson id (the UUID in track.json) -> ISO time it was first completed. */
-  completed: Record<string, string>
+  /** Permanent lesson ids of completed lessons. */
+  completed: ReadonlySet<string>
 }
 
-const EMPTY: ProgressState = Object.freeze({
-  version: 1,
-  completed: Object.freeze({}),
-}) as ProgressState
+const EMPTY: ProgressState = Object.freeze({ completed: new Set<string>() })
 
 export function parseProgress(raw: string | null): ProgressState {
   if (!raw) return EMPTY
   try {
     const data: unknown = JSON.parse(raw)
-    if (
-      typeof data === 'object' &&
-      data !== null &&
-      (data as { version?: unknown }).version === 1 &&
-      typeof (data as { completed?: unknown }).completed === 'object' &&
-      (data as { completed?: unknown }).completed !== null
-    ) {
-      const completed: Record<string, string> = {}
-      for (const [k, v] of Object.entries((data as ProgressState).completed)) {
-        if (typeof v === 'string') completed[k] = v
+    if (typeof data !== 'object' || data === null) return EMPTY
+    const { version, completed } = data as { version?: unknown; completed?: unknown }
+    if (version === 2 && Array.isArray(completed)) {
+      return { completed: new Set(completed.filter((id) => typeof id === 'string')) }
+    }
+    if (version === 1 && typeof completed === 'object' && completed !== null) {
+      return {
+        completed: new Set(
+          Object.entries(completed)
+            .filter(([, at]) => typeof at === 'string')
+            .map(([id]) => id),
+        ),
       }
-      return { version: 1, completed }
     }
   } catch {
     // Corrupt value: start fresh rather than crash.
   }
   return EMPTY
+}
+
+export function serialiseProgress(completed: Iterable<string>): string {
+  return JSON.stringify({ version: 2, completed: [...new Set(completed)] })
 }
 
 type Listener = () => void
@@ -60,21 +62,39 @@ export function readProgress(): ProgressState {
   return cache.state
 }
 
-function write(state: ProgressState) {
+function write(completed: Iterable<string>) {
   const s = storage()
   if (!s) return
   try {
-    s.setItem(PROGRESS_KEY, JSON.stringify(state))
+    s.setItem(PROGRESS_KEY, serialiseProgress(completed))
   } catch {
     // Storage full or blocked (private mode). Progress just won't persist.
   }
   for (const l of listeners) l()
 }
 
-export function markCompleted(id: string, at: Date = new Date()) {
+/** Rewrites a version 1 value as version 2 so old data does not linger. Safe to call repeatedly. */
+export function migrateProgress() {
+  const raw = storage()?.getItem(PROGRESS_KEY) ?? null
+  if (!raw) return
+  try {
+    if ((JSON.parse(raw) as { version?: unknown }).version === 2) return
+  } catch {
+    return
+  }
+  const state = parseProgress(raw)
+  if (state.completed.size > 0) write(state.completed)
+}
+
+export function markCompleted(id: string) {
   const current = readProgress()
-  if (current.completed[id]) return
-  write({ version: 1, completed: { ...current.completed, [id]: at.toISOString() } })
+  if (current.completed.has(id)) return
+  write([...current.completed, id])
+}
+
+/** Replaces this device's progress, e.g. with the lessons from a progress code. */
+export function replaceProgress(ids: Iterable<string>) {
+  write(ids)
 }
 
 export function resetProgress() {

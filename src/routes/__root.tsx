@@ -3,6 +3,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { type ReactNode, Suspense, useEffect } from 'react'
 import { NotFound } from '~/components/NotFound'
+import { migrateProgress } from '~/lib/progress'
 import { NOT_FOUND_META } from '~/lib/seo'
 import { THEME_COLOR, themeBootScript, watchSystemTheme } from '~/lib/theme'
 import appCss from '~/styles/app.css?url'
@@ -54,6 +55,7 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
   useEffect(() => watchSystemTheme(), [])
+  useEffect(() => migrateProgress(), [])
   return (
     <html lang="en" suppressHydrationWarning>
       <head>

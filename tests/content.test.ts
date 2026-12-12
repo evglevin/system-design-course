@@ -42,6 +42,13 @@ describe('track.json', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  it('gives every lesson a permanent progress-code bit, with no gaps or reuse', () => {
+    const bits = allLessons.map(({ lesson }) => lesson.bit)
+    const all = [...bits, ...track.retiredBits]
+    expect(new Set(all).size, 'a bit is used twice').toBe(all.length)
+    expect([...all].sort((a, b) => a - b)).toEqual(all.map((_, i) => i))
+  })
+
   it('has no stray lesson files', () => {
     const known = new Set(allLessons.map(({ unit, lesson }) => `${unit.slug}/${lesson.slug}.json`))
     for (const dir of readdirSync(join(root, 'lessons'))) {

@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { resetProgress } from '~/lib/progress'
+import { ProgressTransfer } from './ProgressTransfer'
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -44,8 +45,12 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         <section>
           <h3 className="mb-2 text-base font-semibold">Progress</h3>
           <p className="mb-3 text-[15px] text-text2">
-            Your progress is saved in this browser only. Resetting marks every lesson as not done.
+            Your progress is saved on this device only. To continue on another device, copy your
+            progress code here and enter it there.
           </p>
+          <div className="mb-6">{open && <ProgressTransfer onDone={onClose} />}</div>
+          <h3 className="mb-2 text-base font-semibold">Start over</h3>
+          <p className="mb-3 text-[15px] text-text2">Resetting marks every lesson as not done.</p>
           {confirming ? (
             <div className="flex gap-2">
               <button

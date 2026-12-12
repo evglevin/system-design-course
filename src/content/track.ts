@@ -17,6 +17,8 @@ export interface LessonMeta {
   unitNumber: number
   /** Permanent UUID from track.json. Progress is stored under it, so it survives moves and renames. */
   id: string
+  /** Permanent position in a progress code (see `src/lib/progressCode.ts`). */
+  bit: number
   /** Content path, e.g. `caching/cache-aside`. Changes when the lesson moves or is renamed. */
   key: string
   path: string
@@ -40,6 +42,7 @@ export const units: UnitMeta[] = track.units.map((u, ui) => ({
     counter += 1
     return {
       id: l.id,
+      bit: l.bit,
       number: counter,
       slug: l.slug,
       title: l.title,
@@ -57,6 +60,8 @@ export const units: UnitMeta[] = track.units.map((u, ui) => ({
 }))
 
 export const lessons: LessonMeta[] = units.flatMap((u) => u.lessons)
+/** Bits that once belonged to deleted lessons. */
+export const retiredBits: readonly number[] = track.retiredBits ?? []
 export const trackInfo = { title: track.title, subtitle: track.subtitle, company: track.company }
 
 const byKey = new Map(lessons.map((l) => [l.key, l]))

@@ -364,6 +364,11 @@ export const trackSchema = z.object({
   title: text,
   subtitle: text,
   company: text,
+  /**
+   * Bits of deleted lessons. A progress code is a bitmap indexed by each lesson's `bit`, so a
+   * retired bit is never handed to another lesson.
+   */
+  retiredBits: z.array(z.number().int().nonnegative()).default([]),
   units: z
     .array(
       z.object({
@@ -375,6 +380,11 @@ export const trackSchema = z.object({
             z.object({
               /** Permanent progress id. Never change or reuse it, even when the lesson moves or is renamed. */
               id: z.uuid(),
+              /**
+               * Permanent position in a progress code. Never change or reuse it. A new lesson takes the
+               * next unused bit; a deleted lesson's bit moves to `retiredBits`.
+               */
+              bit: z.number().int().nonnegative(),
               slug: z.string().regex(/^[a-z0-9-]+$/),
               title: text,
               kind: lessonKindSchema,
