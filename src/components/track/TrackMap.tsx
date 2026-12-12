@@ -225,7 +225,39 @@ function Step({
   )
 }
 
+const DASH = 7
+const GAP = 8
+
 function Arrow({ from, to }: { from: number; to: number }) {
+  const path = useRef<SVGPathElement>(null)
+
+  // Stretch the dashes slightly so the curve starts and ends on a whole dash, never a stray dot.
+  useEffect(() => {
+    const line = path.current
+    const svg = line?.ownerSVGElement
+    if (!line || !svg) return
+    const fit = () => {
+      const { width, height } = svg.getBoundingClientRect()
+      const total = line.getTotalLength()
+      let length = 0
+      let last = line.getPointAtLength(0)
+      for (let i = 1; i <= 40; i++) {
+        const point = line.getPointAtLength((total * i) / 40)
+        length += Math.hypot(
+          ((point.x - last.x) * width) / 100,
+          ((point.y - last.y) * height) / 100,
+        )
+        last = point
+      }
+      const dashes = Math.max(1, Math.round((length + GAP) / (DASH + GAP)))
+      const scale = (length + GAP) / (dashes * (DASH + GAP))
+      svg.style.setProperty('--dash', `${DASH * scale}px ${GAP * scale}px`)
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
       className="pencil-line"
@@ -233,8 +265,14 @@ function Arrow({ from, to }: { from: number; to: number }) {
       aria-hidden="true"
       style={{ width: `calc(${Math.abs(to - from)} * var(--step))` }}
     >
+      {/* Drawn from the arrowhead back to the start, ending in a short straight drop into the head. */}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0 C4 65 91 24 100 100" fill="none" vectorEffect="non-scaling-stroke" />
+        <path
+          ref={path}
+          d="M100 100 L100 78 C100 30 0 62 0 0"
+          fill="none"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
     </div>
   )

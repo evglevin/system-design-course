@@ -336,18 +336,22 @@
   stroke: currentColor;
   stroke-width: 3;
   stroke-linecap: round;
-  stroke-dasharray: 7 8;
+  /* TrackMap's Arrow sets --dash to fit a whole number of dashes. */
+  stroke-dasharray: var(--dash, 7px 8px);
 }
 .pencil-line::after {
   content: "";
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   border: solid currentColor;
   border-width: 0 3px 3px 0;
-  rotate: 31deg;
+  border-radius: 0 0 2px 0;
+  /* The curve always ends pointing straight down, so a symmetric head fits it at any width. */
+  translate: 0 1.5px;
+  rotate: 45deg;
   transform-origin: bottom right;
 }
 [data-done="true"] .pencil-line,
