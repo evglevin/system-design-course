@@ -1,6 +1,14 @@
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { RichText } from '~/components/RichText'
 import { RecapPoints } from '~/components/StudyPoints'
 import { VisualView } from '~/components/visuals/Visual'
@@ -147,7 +155,9 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
 
   return (
     <div className="graph-paper">
-      <div className="flex min-h-dvh w-full flex-col">
+      {/* Clipped sideways: each screen slides in from the right and would otherwise flash a
+          horizontal scrollbar while it does. */}
+      <div className="flex min-h-dvh w-full flex-col overflow-x-clip">
         <header className="mx-auto flex w-full max-w-[632px] items-center gap-4 px-5 pt-[var(--top)] md:max-w-[1040px] md:gap-6 md:px-10 md:pt-8">
           <button
             type="button"
@@ -183,7 +193,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
               <RichText text={heading} />
             </h1>
           </div>
-          <div className="flex w-full flex-1 flex-col items-center justify-center md:flex-none">
+          <SettledCenter anchor={screen.type === 'sort' ? 'bottom' : 'top'}>
             {screen.type === 'concept' && <VisualView visual={screen.visual} />}
             {screen.type === 'recap' && <RecapPoints points={screen.points} />}
             {question && answer && (
@@ -194,7 +204,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
                 checked={checked}
               />
             )}
-          </div>
+          </SettledCenter>
         </main>
 
         {/* On desktop the action sits in a ruled bar along the bottom. Once an answer is
@@ -227,6 +237,69 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
             </button>
           </div>
         </footer>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * On phones, centers a screen's content in the space below the prompt, then holds it
+ * there. Content that grows as it is answered must not slide under the reader's finger,
+ * so the offset is set when the screen opens and only changes when the space itself
+ * does (rotation, the feedback sheet growing the footer). `anchor` says which edge
+ * holds: a sort screen keeps its buttons at the bottom still and lets the bins above
+ * them grow upward.
+ */
+function SettledCenter({
+  anchor,
+  children,
+}: {
+  anchor: 'top' | 'bottom'
+  children: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState<number>()
+
+  useLayoutEffect(() => {
+    const el = box.current
+    const main = el?.parentElement
+    const footer = main?.nextElementSibling
+    if (!el || !main || !footer) return
+    // The space is measured from the window, not from this box, which grows with its content.
+    const place = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY
+      const below = Number.parseFloat(getComputedStyle(main).paddingBottom) + footer.clientHeight
+      const space = window.innerHeight - top - below
+      const content = inner.current?.offsetHeight ?? 0
+      setOffset(Math.max(0, Math.round((space - content) / 2)))
+    }
+    place()
+    const ro = new ResizeObserver(place)
+    ro.observe(footer)
+    window.addEventListener('resize', place)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', place)
+    }
+  }, [])
+
+  return (
+    <div
+      ref={box}
+      style={
+        offset === undefined
+          ? undefined
+          : anchor === 'top'
+            ? { paddingTop: offset }
+            : { paddingBottom: offset }
+      }
+      className={`flex w-full flex-1 flex-col items-center md:flex-none md:py-0! ${
+        offset === undefined ? 'justify-center' : anchor === 'top' ? 'justify-start' : 'justify-end'
+      }`}
+    >
+      <div ref={inner} className="flex w-full flex-col items-center">
+        {children}
       </div>
     </div>
   )

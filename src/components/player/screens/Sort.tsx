@@ -19,7 +19,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
   }
 
   return (
-    <div className="flex w-full flex-1 flex-col">
+    <div className="flex w-full flex-col">
       <div className="grid grid-cols-2 gap-3">
         {screen.bins.map((bin, b) => {
           const items = deck.filter((i) => answer.bins[i] === b)
@@ -104,13 +104,12 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
             </div>
           </div>
         ) : (
-          !checked && (
-            <p className="text-center font-hand text-base text-text2">
-              all sorted · tap one to move it back
-            </p>
-          )
+          // Holds the card's height so the bins above don't drop when the last card goes.
+          <p className="flex min-h-[76px] items-center justify-center text-center font-hand text-base text-text2">
+            {!checked && 'all sorted · tap one to move it back'}
+          </p>
         )}
-        <div className={`mt-4 grid grid-cols-2 gap-3 ${current === undefined ? 'hidden' : ''}`}>
+        <div className={`mt-4 grid grid-cols-2 gap-3 ${current === undefined ? 'invisible' : ''}`}>
           {screen.bins.map((bin, b) => (
             <button
               key={bin.label}
