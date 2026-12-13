@@ -126,6 +126,20 @@
   button {
     cursor: pointer;
   }
+  /*
+   * A solid strip under the status bar. With nothing fixed at the top edge, iOS 26 lays a soft
+   * blur over the top of the page in a Home Screen web app, smearing the header. A fixed,
+   * full-width bar there makes it use this colour instead, and content scrolls under it cleanly.
+   * Zero height where there is no top inset.
+   */
+  .status-bar-backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: env(safe-area-inset-top);
+    background: var(--bg);
+    pointer-events: none;
+  }
   button:disabled {
     cursor: default;
   }
