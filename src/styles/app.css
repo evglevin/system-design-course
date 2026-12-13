@@ -1,5 +1,6 @@
-@import "@fontsource-variable/schibsted-grotesk/wght.css";
 @import "@fontsource-variable/shantell-sans/infm.css";
+/* Kept for code and quiz answers, which read better in a plain face. */
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 @import "@fontsource/ibm-plex-mono/latin-600.css";
@@ -78,7 +79,8 @@
 
 @theme inline {
   --font-hand: var(--hand);
-  --font-sans: "Schibsted Grotesk Variable", -apple-system, system-ui, sans-serif;
+  --font-sans: "Shantell Sans Variable", system-ui, sans-serif;
+  --font-plain: "Schibsted Grotesk Variable", -apple-system, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
   --color-bg: var(--bg);
@@ -112,7 +114,7 @@
     color: var(--text);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    /* How hand-drawn Shantell Sans looks (0-100); fonts without the axis ignore it. */
+    /* How hand-drawn Shantell Sans looks, 0-100. */
     font-variation-settings: "INFM" 40;
   }
   body {

@@ -33,7 +33,7 @@ export function OptionButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
-      className={`flex min-h-[58px] w-full items-center gap-3 answer-tile px-5 py-3 text-left text-[17px] leading-snug transition-colors sm:text-[18px] ${optionTone[mark]} ${
+      className={`flex min-h-[58px] w-full items-center gap-3 answer-tile px-5 py-3 text-left font-plain text-[17px] leading-snug transition-colors sm:text-[18px] ${optionTone[mark]} ${
         mark === 'wrong' ? 'animate-shake' : ''
       }`}
     >

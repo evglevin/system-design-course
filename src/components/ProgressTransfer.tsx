@@ -7,9 +7,11 @@ import { decodeProgress, encodeProgress } from '~/lib/progressCode'
 const registry = { lessons, retiredBits }
 const knownIds = new Set(lessons.map((l) => l.id))
 
+// min-h, not h: a label that wraps grows the button instead of spilling out of it.
 const primary =
-  'h-11 flex-1 rounded-xl border-2 border-ink bg-accent font-semibold text-on-accent disabled:opacity-50'
-const secondary = 'h-11 flex-1 rounded-xl border-2 border-border-strong font-semibold'
+  'min-h-11 flex-1 rounded-xl px-3 py-1.5 leading-tight border-2 border-ink bg-accent font-semibold text-on-accent disabled:opacity-50'
+const secondary =
+  'min-h-11 flex-1 rounded-xl px-3 py-1.5 leading-tight border-2 border-border-strong font-semibold'
 const field =
   'h-11 min-w-0 flex-1 rounded-xl border-2 border-border-strong bg-surface px-3 font-mono text-[15px] uppercase tracking-wide'
 

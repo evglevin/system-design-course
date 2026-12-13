@@ -34,6 +34,9 @@
   border-radius: 15px 20px 14px 18px / 19px 14px 18px 15px;
   border: 2px solid var(--pen);
   color: var(--pen);
+  /* The menu keeps the plain sans face, including rules that ask for --font-sans. */
+  --font-sans: var(--font-plain);
+  font-family: var(--font-plain);
 }
 .course-details {
   padding: 12px;

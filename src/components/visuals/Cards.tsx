@@ -14,7 +14,7 @@ export function CodeVisual({ visual }: { visual: VisualOf<'code'> }) {
   const fontSize = `clamp(11px, calc((100cqw - 28px) / ${(longest * MONO_ADVANCE).toFixed(2)}), 13px)`
   return (
     <figure className="@container mx-auto w-full max-w-[400px] note-card overflow-hidden text-left">
-      <figcaption className="flex items-center justify-between gap-3 border-b border-border bg-blue-soft px-3 py-2 text-sm font-semibold text-text2">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-border bg-blue-soft px-3 py-2 font-plain text-sm font-semibold text-text2">
         <span className="truncate">{visual.title}</span>
         <span className="font-mono text-xs uppercase">{visual.language}</span>
       </figcaption>
@@ -203,7 +203,7 @@ const levelColor = { info: 'var(--text3)', warn: 'var(--orange)', error: 'var(--
 export function LogVisual({ visual }: { visual: VisualOf<'log'> }) {
   return (
     <figure className="mx-auto w-full max-w-[420px] note-card overflow-hidden text-left">
-      <figcaption className="flex items-center justify-between border-b border-border bg-blue-soft px-3 py-2 text-sm font-semibold text-text2">
+      <figcaption className="flex items-center justify-between border-b border-border bg-blue-soft px-3 py-2 font-plain text-sm font-semibold text-text2">
         <span className="truncate">{visual.title}</span>
         <span>LOG</span>
       </figcaption>
