@@ -396,6 +396,16 @@
   width: min(100%, 300px);
   font-size: 18px;
 }
+/* Desktop: a wider column, like a lesson page rather than a phone screen. */
+@media (min-width: 768px) {
+  .lesson-prompt.concept {
+    max-width: 660px;
+    font-size: 26px;
+  }
+  .lesson-action {
+    width: 220px;
+  }
+}
 .paper-action:where(:not(:disabled)):hover {
   background: #ffcf32;
 }

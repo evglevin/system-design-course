@@ -147,8 +147,8 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
 
   return (
     <div className="graph-paper">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[632px] flex-col px-5">
-        <header className="flex items-center gap-4 pt-[var(--top)]">
+      <div className="flex min-h-dvh w-full flex-col">
+        <header className="mx-auto flex w-full max-w-[632px] items-center gap-4 px-5 pt-[var(--top)] md:max-w-[1040px] md:gap-6 md:px-10 md:pt-8">
           <button
             type="button"
             onClick={() => navigate({ to: '/' })}
@@ -173,7 +173,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
 
         <main
           key={`${pos}-${step.attempt}`}
-          className="animate-screen-in flex flex-1 flex-col items-center justify-center gap-7 py-7 sm:gap-10"
+          className="animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center justify-center gap-7 px-5 py-7 sm:gap-10 md:max-w-[760px] md:px-10"
         >
           <div className="w-full text-center">
             {step.attempt > 0 && <span className="marker-label">Try again</span>}
@@ -195,25 +195,35 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
           </div>
         </main>
 
+        {/* On desktop the action sits in a ruled bar along the bottom. Once an answer is
+            checked the bar turns green or red and carries the feedback beside the button. */}
         <footer
           ref={footerRef}
-          className="flex flex-col items-center gap-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]"
+          className={`w-full transition-colors md:border-t-2 ${
+            fb
+              ? correct
+                ? 'md:border-green md:bg-green-light'
+                : 'md:border-red md:bg-red-light'
+              : 'md:border-border md:bg-bg/80 md:backdrop-blur-[2px]'
+          }`}
         >
-          {fb && <Feedback right={correct} title={fb.title} body={fb.body} />}
-          <button
-            ref={actionRef}
-            type="button"
-            onClick={onPrimary}
-            disabled={primaryDisabled}
-            className="paper-action lesson-action"
-          >
-            {primary}
-            {primary === 'Continue' ? (
-              <ArrowRight size={20} aria-hidden="true" />
-            ) : (
-              <Check size={20} aria-hidden="true" />
-            )}
-          </button>
+          <div className="mx-auto flex w-full max-w-[632px] flex-col items-center gap-4 px-5 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] md:min-h-[136px] md:max-w-[1040px] md:flex-row md:justify-end md:gap-8 md:px-10 md:py-7">
+            {fb && <Feedback right={correct} title={fb.title} body={fb.body} />}
+            <button
+              ref={actionRef}
+              type="button"
+              onClick={onPrimary}
+              disabled={primaryDisabled}
+              className="paper-action lesson-action md:shrink-0"
+            >
+              {primary}
+              {primary === 'Continue' ? (
+                <ArrowRight size={20} aria-hidden="true" />
+              ) : (
+                <Check size={20} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </footer>
       </div>
     </div>
@@ -310,7 +320,7 @@ function QuestionView({
 export function PlayerSkeleton() {
   return (
     <div className="graph-paper">
-      <div className="mx-auto max-w-[632px] px-5 pt-7">
+      <div className="mx-auto max-w-[632px] px-5 pt-7 md:max-w-[1040px] md:px-10 md:pt-8">
         <div className="lesson-progress mr-16 ml-12" />
         <div className="mx-auto mt-10 h-7 w-3/4 animate-pulse rounded bg-border" />
         <div className="mx-auto mt-3 h-7 w-1/2 animate-pulse rounded bg-border" />

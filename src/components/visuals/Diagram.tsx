@@ -238,7 +238,7 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
   return (
     <div
       ref={ref}
-      className={`mx-auto w-full max-w-[460px] ${width > available ? 'overflow-x-auto' : ''}`}
+      className={`mx-auto w-full max-w-[460px] md:max-w-[600px] ${width > available ? 'overflow-x-auto' : ''}`}
     >
       <div
         className="relative"
