@@ -120,6 +120,35 @@ const tableVisual = z.object({
     .optional(),
 })
 
+/** Database tables as they look after a write: one or two small tables, optionally framed together. */
+const tablesVisual = z
+  .object({
+    template: z.literal('tables'),
+    /** Draws a dashed frame around every table, labelled like "one transaction". */
+    frame: z.object({ label: text, tint: tintSchema.optional() }).optional(),
+    tables: z
+      .array(
+        z.object({
+          name: text,
+          columns: z.array(text).min(2).max(4),
+          rows: z
+            .array(z.object({ cells: z.array(z.string()), tint: tintSchema.optional() }))
+            .min(1)
+            .max(4),
+        }),
+      )
+      .min(1)
+      .max(2),
+    /** A short handwritten note under the tables. */
+    note: z.string().optional(),
+  })
+  .superRefine((v, ctx) => {
+    for (const t of v.tables)
+      for (const r of t.rows)
+        if (r.cells.length !== t.columns.length)
+          ctx.addIssue({ code: 'custom', message: `${t.name}: a row has the wrong cell count` })
+  })
+
 const stepsVisual = z.object({
   template: z.literal('steps'),
   title: text,
@@ -195,6 +224,7 @@ export const visualSchema = z.discriminatedUnion('template', [
   codeVisual,
   splitVisual,
   tableVisual,
+  tablesVisual,
   stepsVisual,
   factVisual,
   statesVisual,

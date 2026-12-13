@@ -43,7 +43,7 @@
         { "id": "b5367161-35c7-44ee-9970-9e2c9387a1e2", "bit": 17, "slug": "background-jobs", "title": "Background jobs", "kind": "lesson", "screens": 19, "icon": "clock" },
         { "id": "b8a92696-9993-4a33-997a-02fc15fb9ebe", "bit": 18, "slug": "queues", "title": "Queues", "kind": "lesson", "screens": 17, "icon": "list-ordered" },
         { "id": "03f3ba54-60f1-4d0b-bbe7-9def325974ce", "bit": 19, "slug": "publish-subscribe", "title": "Publish/subscribe", "kind": "lesson", "screens": 16, "icon": "radio-tower" },
-        { "id": "5b44c18a-1c16-4c17-b95b-737c0f1e2908", "bit": 20, "slug": "delivery-guarantees", "title": "Delivery guarantees", "kind": "lesson", "screens": 17, "icon": "mail-check" },
+        { "id": "5b44c18a-1c16-4c17-b95b-737c0f1e2908", "bit": 20, "slug": "delivery-guarantees", "title": "Delivery guarantees", "kind": "lesson", "screens": 20, "icon": "mail-check" },
         { "id": "d9285b8b-24a6-4622-9711-6f931ba7f9e0", "bit": 21, "slug": "idempotency", "title": "Idempotency", "kind": "lesson", "screens": 15, "icon": "repeat" },
         { "id": "e7c413be-7312-451b-aec6-17bd675dca64", "bit": 22, "slug": "queue-backlogs-and-backpressure", "title": "Queue backlogs and backpressure", "kind": "lesson", "screens": 17, "icon": "inbox" },
         { "id": "42860dd0-64e1-4eb6-87cc-206385af0a28", "bit": 23, "slug": "incident-duplicate-payments", "title": "Incident: Duplicate payments", "kind": "incident", "screens": 15, "icon": "siren" },

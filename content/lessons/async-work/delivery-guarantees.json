@@ -193,22 +193,75 @@
       "text": "The transactional outbox: write the event to an outbox table in the same transaction as the order. A relay publishes it afterwards.",
       "visual": {
         "template": "diagram",
-        "aspect": 2.6,
+        "aspect": 1.5,
         "nodes": [
-          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.06, "y": 0.5 },
-          { "id": "db", "icon": "database", "label": "orders + outbox", "x": 0.4, "y": 0.5 },
-          { "id": "r", "icon": "worker", "label": "relay", "x": 0.7, "y": 0.5 },
-          { "id": "t", "icon": "topic", "label": "topic", "x": 0.95, "y": 0.5 }
+          { "id": "c", "icon": "cart", "label": "checkout", "x": 0.15, "y": 0.2 },
+          { "id": "db", "icon": "database", "label": "orders + outbox", "x": 0.75, "y": 0.2 },
+          { "id": "r", "icon": "worker", "label": "relay", "x": 0.75, "y": 0.8 },
+          { "id": "t", "icon": "topic", "label": "topic", "x": 0.15, "y": 0.8 }
         ],
         "edges": [
           { "from": "c", "to": "db", "label": "1 tx" },
-          { "from": "r", "to": "db", "tint": "muted", "label": "read" },
+          { "from": "db", "to": "r", "tint": "muted", "style": "dashed", "label": "poll" },
           { "from": "r", "to": "t", "label": "publish" }
         ]
       }
     },
     {
       "id": "s15",
+      "type": "concept",
+      "text": "Inside the database, checkout writes both rows in one transaction. If either insert fails, neither row is saved.",
+      "visual": {
+        "template": "tables",
+        "frame": { "label": "one transaction", "tint": "accent" },
+        "tables": [
+          {
+            "name": "orders",
+            "columns": ["id", "total", "status"],
+            "rows": [{ "cells": ["77402", "€18.40", "placed"] }]
+          },
+          {
+            "name": "outbox",
+            "columns": ["id", "event", "payload", "sent_at"],
+            "rows": [{ "cells": ["901", "OrderPlaced", "{id:77402}", "NULL"], "tint": "accent" }]
+          }
+        ],
+        "note": "The event is saved, but not sent yet."
+      }
+    },
+    {
+      "id": "s16",
+      "type": "concept",
+      "text": "The relay polls the outbox for rows where `sent_at` is NULL, publishes them in `id` order, then fills in `sent_at`.",
+      "visual": {
+        "template": "tables",
+        "tables": [
+          {
+            "name": "outbox",
+            "columns": ["id", "event", "payload", "sent_at"],
+            "rows": [
+              { "cells": ["900", "OrderPaid", "{id:77398}", "19:04:01"], "tint": "muted" },
+              { "cells": ["901", "OrderPlaced", "{id:77402}", "19:04:03"], "tint": "right" },
+              { "cells": ["902", "OrderPaid", "{id:77402}", "NULL"], "tint": "accent" }
+            ]
+          }
+        ],
+        "note": "Rows with a `sent_at` are done. NULL rows are next."
+      }
+    },
+    {
+      "id": "s17",
+      "type": "choice",
+      "prompt": "The relay publishes row 902, then crashes before filling in `sent_at`. What happens when it restarts?",
+      "options": ["It publishes row 902 again", "Row 902 is lost", "The broker refuses the repeat"],
+      "answer": 0,
+      "check": {
+        "right": { "title": "Right", "body": "`sent_at` is still NULL, so the row goes out again. The outbox is at-least-once, so consumers skip repeats by event ID." },
+        "wrong": { "body": "The row still says NULL, so the relay sends it again. Nothing is lost, but consumers may see it twice." }
+      }
+    },
+    {
+      "id": "s18",
       "type": "order",
       "prompt": "Put the outbox flow in order.",
       "items": [
@@ -224,7 +277,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s19",
       "type": "concept",
       "text": "Brokers have added their own tools for this.",
       "visual": {
@@ -235,7 +288,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s20",
       "type": "recap",
       "title": "Today you learned",
       "points": [

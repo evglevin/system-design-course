@@ -13,6 +13,7 @@ import { BarsVisual, LineVisual } from './Charts'
 import { DiagramVisual } from './Diagram'
 import { RingVisual } from './Ring'
 import { StatesVisual } from './States'
+import { TablesVisual } from './Tables'
 
 export function VisualView({ visual }: { visual: Visual }) {
   switch (visual.template) {
@@ -28,6 +29,8 @@ export function VisualView({ visual }: { visual: Visual }) {
       return <SplitVisual visual={visual} />
     case 'table':
       return <TableVisual visual={visual} />
+    case 'tables':
+      return <TablesVisual visual={visual} />
     case 'steps':
       return <StepsVisual visual={visual} />
     case 'fact':
