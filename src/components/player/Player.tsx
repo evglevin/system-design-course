@@ -250,13 +250,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
  * holds: a sort screen keeps its buttons at the bottom still and lets the bins above
  * them grow upward.
  */
-function SettledCenter({
-  anchor,
-  children,
-}: {
-  anchor: 'top' | 'bottom'
-  children: ReactNode
-}) {
+function SettledCenter({ anchor, children }: { anchor: 'top' | 'bottom'; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState<number>()

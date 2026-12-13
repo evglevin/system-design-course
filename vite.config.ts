@@ -3,6 +3,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import track from './content/track.json' with { type: 'json' }
+import { highlightPlugin } from './src/content/highlight.ts'
 
 /** Every page is prerendered to static HTML. Listing them explicitly means none can be missed. */
 const pages = [
@@ -20,6 +21,7 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   resolve: { tsconfigPaths: true },
   plugins: [
+    highlightPlugin(),
     tailwindcss(),
     tanstackStart({
       pages,

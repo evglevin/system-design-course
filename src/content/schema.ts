@@ -87,11 +87,31 @@ const ringVisual = z
     }
   })
 
+export const codeLanguages = [
+  'text',
+  'python',
+  'sql',
+  'yaml',
+  'json',
+  'http',
+  'diff',
+  'protobuf',
+  'graphql',
+  'redis',
+] as const
+export type CodeLanguage = (typeof codeLanguages)[number]
+
+/** `[text]` in the default colour, or `[text, kind]` coloured by `--code-token-<kind>`. */
+const codeToken = z.union([z.tuple([z.string()]), z.tuple([z.string(), z.string()])])
+export type CodeToken = z.infer<typeof codeToken>
+
 const codeVisual = z.object({
   template: z.literal('code'),
   title: text,
-  language: z.string().default('text'),
+  language: z.enum(codeLanguages).default('text'),
   code: text,
+  /** Generated at build by `highlightPlugin` (src/content/highlight.ts). Never write by hand. */
+  tokens: z.array(z.array(codeToken)).optional(),
 })
 
 const splitVisual = z.object({

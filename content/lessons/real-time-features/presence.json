@@ -27,7 +27,7 @@
       "visual": {
         "template": "code",
         "title": "presence store",
-        "language": "text",
+        "language": "redis",
         "code": "SET presence:courier:812 1731601420\n    EX 60\n# expires if no heartbeat for 60 s"
       }
     },

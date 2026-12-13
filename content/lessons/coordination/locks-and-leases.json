@@ -78,7 +78,7 @@
       "visual": {
         "template": "code",
         "title": "acquire the payout lock",
-        "language": "text",
+        "language": "redis",
         "code": "SET lock:payout worker-A NX PX 30000\n→ OK    (A holds it for 30 s)\nSET lock:payout worker-B NX PX 30000\n→ nil   (already held)"
       }
     },

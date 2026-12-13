@@ -75,6 +75,7 @@
       "visual": {
         "template": "code",
         "title": "debug log",
+        "language": "python",
         "code": "cache.get(\"menu:42\")  ->  None"
       },
       "options": [

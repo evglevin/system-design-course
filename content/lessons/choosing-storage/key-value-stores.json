@@ -13,6 +13,7 @@
       "visual": {
         "template": "code",
         "title": "redis-cli",
+        "language": "redis",
         "code": "> SET session:9f2c \"customer=8812\" EX 3600\nOK\n> GET session:9f2c\n\"customer=8812\""
       }
     },
@@ -119,6 +120,7 @@
       "visual": {
         "template": "code",
         "title": "redis-cli",
+        "language": "redis",
         "code": "ZADD top:lisbon 4.8 r:42 4.6 r:7 4.9 r:311\nZREVRANGE top:lisbon 0 9"
       },
       "options": [

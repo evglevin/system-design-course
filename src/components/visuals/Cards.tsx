@@ -1,7 +1,8 @@
 import { ArrowDown, Globe, Siren } from 'lucide-react'
+import { Fragment } from 'react'
 import { Icon } from '~/components/icons'
 import { RichText } from '~/components/RichText'
-import type { VisualOf } from '~/content/schema'
+import type { CodeToken, VisualOf } from '~/content/schema'
 import { DiagramBox } from './Diagram'
 import { color, soft } from './tint'
 
@@ -22,10 +23,31 @@ export function CodeVisual({ visual }: { visual: VisualOf<'code'> }) {
         className="overflow-x-auto px-3 py-2.5 font-mono leading-[1.55] text-text"
         style={{ fontSize }}
       >
-        <code>{visual.code}</code>
+        <code>{visual.tokens ? <Tokens lines={visual.tokens} /> : visual.code}</code>
       </pre>
     </figure>
   )
+}
+
+/** Coloured spans from build-time highlighting; see src/content/highlight.ts. */
+function Tokens({ lines }: { lines: CodeToken[][] }) {
+  return lines.map((line, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: lines of immutable code
+    <Fragment key={i}>
+      {i > 0 && '\n'}
+      {line.map(([content, kind], j) =>
+        kind ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: tokens of immutable code
+          <span key={j} className={`code-${kind}`}>
+            {content}
+          </span>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: tokens of immutable code
+          <Fragment key={j}>{content}</Fragment>
+        ),
+      )}
+    </Fragment>
+  ))
 }
 
 export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {

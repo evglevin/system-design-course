@@ -27,7 +27,7 @@
       "visual": {
         "template": "code",
         "title": "partner API",
-        "language": "text",
+        "language": "http",
         "code": "GET    /restaurants/42/menu\nGET    /orders?status=open&limit=20\nPOST   /orders\nPATCH  /orders/981   {\"status\":\"ready\"}\nDELETE /webhooks/7"
       }
     },

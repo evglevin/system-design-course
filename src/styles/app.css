@@ -45,6 +45,12 @@
   --shadow-pop: 0 12px 32px -16px #26224440;
   /* Outline ink for buttons: dark on paper, light on the dark page. */
   --edge-ink: #262244;
+  /* Syntax colours for code cards; each keeps >= 4.5:1 against --surface. */
+  --code-keyword: #633dce;
+  --code-function: #0a6a85;
+  --code-string: #107a4d;
+  --code-constant: #b04f12;
+  --code-comment: #6e6784;
 }
 
 .dark {
@@ -75,6 +81,11 @@
   --on-accent: #ffffff;
   --shadow-pop: 0 16px 40px -16px #000000b3;
   --edge-ink: #e5e1f8;
+  --code-keyword: #b8a5ff;
+  --code-function: #7ccbeb;
+  --code-string: #67dfa0;
+  --code-constant: #f9a36b;
+  --code-comment: #9e97ba;
 }
 
 @theme inline {
@@ -146,6 +157,30 @@
     border-radius: 5px;
     padding: 0 0.3em;
     overflow-wrap: anywhere;
+  }
+
+  /* Token kinds from src/content/highlight.ts (Shiki's CSS-variables theme).
+     Punctuation and parameters keep the text colour. */
+  .code-keyword {
+    color: var(--code-keyword);
+  }
+  .code-function,
+  .code-link {
+    color: var(--code-function);
+  }
+  .code-string,
+  .code-string-expression,
+  .code-inserted {
+    color: var(--code-string);
+  }
+  .code-constant {
+    color: var(--code-constant);
+  }
+  .code-deleted {
+    color: var(--red);
+  }
+  .code-comment {
+    color: var(--code-comment);
   }
 }
 

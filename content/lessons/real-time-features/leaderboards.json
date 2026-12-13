@@ -52,7 +52,7 @@
       "visual": {
         "template": "code",
         "title": "weekly board",
-        "language": "text",
+        "language": "redis",
         "code": "ZINCRBY lb:porto:2026-w46 15 courier:812\nZREVRANGE lb:porto:2026-w46 0 99 WITHSCORES\nZREVRANK lb:porto:2026-w46 courier:812\n→ 41"
       }
     },
