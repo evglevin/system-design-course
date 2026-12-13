@@ -173,7 +173,9 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
 
         <main
           key={`${pos}-${step.attempt}`}
-          className="animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center justify-center gap-7 px-5 py-7 sm:gap-10 md:max-w-[760px] md:px-10"
+          className={`animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center justify-center px-5 py-7 md:max-w-[760px] md:px-10 ${
+            screen.type === 'concept' ? 'gap-12 sm:gap-20' : 'gap-7 sm:gap-10'
+          }`}
         >
           <div className="w-full text-center">
             {step.attempt > 0 && <span className="marker-label">Try again</span>}
