@@ -71,23 +71,29 @@ export function TrackMap() {
                 </button>
               )}
             </div>
-            {sections.map(({ unit, count }) => (
-              <button
-                type="button"
-                key={unit.slug}
-                aria-current={current?.unitSlug === unit.slug ? 'step' : undefined}
-                onClick={() => {
-                  close()
-                  jump(`unit-${unit.slug}`)
-                }}
-              >
-                <b>{unit.number}</b>
-                {unit.title}
-                <span>
-                  {count}/{unit.lessons.length}
-                </span>
-              </button>
-            ))}
+            {sections.map(({ unit, count }) => {
+              const finished = count === unit.lessons.length
+              return (
+                <button
+                  type="button"
+                  key={unit.slug}
+                  data-done={finished}
+                  aria-current={current?.unitSlug === unit.slug ? 'step' : undefined}
+                  onClick={() => {
+                    close()
+                    jump(`unit-${unit.slug}`)
+                  }}
+                >
+                  <b>{unit.number}</b>
+                  {unit.title}
+                  <span>
+                    {finished && <Check aria-hidden="true" size={15} strokeWidth={3} />}
+                    {count}/{unit.lessons.length}
+                    {finished && <span className="sr-only">, completed</span>}
+                  </span>
+                </button>
+              )
+            })}
           </nav>
         )}
       />

@@ -79,6 +79,13 @@
   font-size: 13px;
   white-space: nowrap;
 }
+#unit-menu > button[data-done="true"] > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green-deep);
+  font-weight: 650;
+}
 .notebook main {
   margin: auto;
   padding: 8px 16px 70px;
