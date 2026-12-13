@@ -85,7 +85,13 @@
     {
       "id": "s07",
       "type": "choice",
-      "prompt": "What's the cheapest fix for that query?",
+      "prompt": "What's the cheapest fix for this query?",
+      "visual": {
+        "template": "code",
+        "title": "EXPLAIN",
+        "language": "sql",
+        "code": "EXPLAIN SELECT * FROM orders\n  WHERE customer_id = 8812;\n\nSeq Scan on orders  (rows=4,200,000)\n  Filter: customer_id = 8812"
+      },
       "options": [
         "Add an index on `orders.customer_id`",
         "Buy a bigger database server",

@@ -147,7 +147,7 @@
     {
       "id": "s11",
       "type": "true_false",
-      "statement": "With this layout, rerunning yesterday's job after fixing a bug is safe.",
+      "statement": "Each run writes to a new folder, and `current` switches to it only when the run succeeds. So rerunning yesterday's job after fixing a bug is safe.",
       "answer": true,
       "check": {
         "right": { "title": "Correct", "body": "The run writes a new folder and replaces the date's output in one switch. No duplicates." },

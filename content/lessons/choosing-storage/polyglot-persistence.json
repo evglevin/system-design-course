@@ -104,7 +104,16 @@
     {
       "id": "s07",
       "type": "choice",
-      "prompt": "After that log, what state are the stores in?",
+      "prompt": "After this log, what state are the stores in?",
+      "visual": {
+        "template": "log",
+        "title": "restaurant-service",
+        "lines": [
+          { "time": "18:01", "level": "info", "text": "UPDATE restaurants SET name='Noodle Bar' id=42 → ok" },
+          { "time": "18:01", "level": "error", "text": "search.update(42) → timeout" },
+          { "time": "18:01", "level": "info", "text": "cache.delete(restaurant:42) → ok" }
+        ]
+      },
       "options": [
         "Database and cache agree; search shows the old name",
         "All three are rolled back",

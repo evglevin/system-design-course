@@ -49,6 +49,16 @@
       "id": "s04",
       "type": "choice",
       "prompt": "Why did worker B pick courier 41 two seconds after worker A assigned him?",
+      "visual": {
+        "template": "log",
+        "title": "dispatch-service",
+        "lines": [
+          { "time": "20:01:00", "level": "info", "text": "analytics export started on replica-2" },
+          { "time": "20:03:30", "level": "warn", "text": "replica-2 lag 4.2 s" },
+          { "time": "20:05:11", "level": "info", "text": "worker A: order 551 → courier 41" },
+          { "time": "20:05:13", "level": "error", "text": "worker B: order 552 → courier 41" }
+        ]
+      },
       "options": [
         "B read from a replica that was 4 s behind",
         "Courier 41 accepted both orders",

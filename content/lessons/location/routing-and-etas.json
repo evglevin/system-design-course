@@ -46,6 +46,24 @@
       "id": "s03",
       "type": "choice",
       "prompt": "What's the fastest route from the restaurant to the customer?",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.6,
+        "nodes": [
+          { "id": "r", "icon": "restaurant", "label": "restaurant", "x": 0.05, "y": 0.5 },
+          { "id": "a", "icon": "circle-dot", "label": "A", "x": 0.35, "y": 0.1 },
+          { "id": "b", "icon": "circle-dot", "label": "B", "x": 0.35, "y": 0.9 },
+          { "id": "c", "icon": "circle-dot", "label": "C", "x": 0.65, "y": 0.5 },
+          { "id": "h", "icon": "user", "label": "customer", "x": 0.95, "y": 0.5 }
+        ],
+        "edges": [
+          { "from": "r", "to": "a", "label": "2 min" },
+          { "from": "r", "to": "b", "label": "1 min" },
+          { "from": "a", "to": "c", "label": "2 min" },
+          { "from": "b", "to": "c", "label": "5 min" },
+          { "from": "c", "to": "h", "label": "1 min" }
+        ]
+      },
       "options": ["Via A and C: 5 minutes", "Via B and C: 7 minutes", "Via B only: 1 minute"],
       "answer": 0,
       "check": {

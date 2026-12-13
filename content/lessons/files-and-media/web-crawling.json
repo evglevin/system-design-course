@@ -101,6 +101,12 @@
       "id": "s06",
       "type": "choice",
       "prompt": "What should the crawler do with this robots.txt?",
+      "visual": {
+        "template": "code",
+        "title": "burgerbarn.example/robots.txt",
+        "language": "text",
+        "code": "User-agent: *\nDisallow: /checkout/\nDisallow: /account/\nCrawl-delay: 2"
+      },
       "options": [
         "Skip /checkout/ and /account/, and wait 2 s between requests",
         "Ignore it; Dashbite has the restaurant's permission",

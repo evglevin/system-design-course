@@ -141,7 +141,17 @@
     {
       "id": "s10",
       "type": "choice",
-      "prompt": "After that timeline, what does the cache hold for `menu:42`?",
+      "prompt": "After this timeline, what does the cache hold for `menu:42`?",
+      "visual": {
+        "template": "log",
+        "title": "menu:42 timeline",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "Reader A: cache miss, reads DB → €11.00" },
+          { "time": "t2", "level": "info", "text": "Writer: DB price = €12.50" },
+          { "time": "t3", "level": "info", "text": "Writer: cache.delete(menu:42)" },
+          { "time": "t4", "level": "warn", "text": "Reader A: cache.set(menu:42, €11.00)" }
+        ]
+      },
       "options": ["€11.00, the old price", "€12.50, the new price", "Nothing, it was deleted"],
       "answer": 0,
       "check": {
@@ -152,7 +162,7 @@
     {
       "id": "s11",
       "type": "multi",
-      "prompt": "What limits the damage from that race?",
+      "prompt": "A slow reader can put an old menu back into the cache just after a write deletes it. What limits the damage?",
       "options": [
         { "text": "A TTL on every cached menu", "correct": true },
         { "text": "Deleting the key again shortly after the write", "correct": true },

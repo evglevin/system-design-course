@@ -98,6 +98,17 @@
       "id": "s07",
       "type": "choice",
       "prompt": "A restaurant deletes its video. How much storage is Dashbite still paying for?",
+      "visual": {
+        "template": "table",
+        "columns": ["Version", "Event", "Stored bytes"],
+        "rows": [
+          { "cells": ["4", "delete marker", "0"] },
+          { "cells": ["3", "upload", "382 MB"] },
+          { "cells": ["2", "upload", "375 MB"] },
+          { "cells": ["1", "upload", "390 MB"] }
+        ],
+        "highlight": [{ "row": 0, "tint": "warn" }]
+      },
       "options": [
         "All three earlier versions, about 1.1 GB",
         "Nothing",

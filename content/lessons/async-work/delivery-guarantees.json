@@ -175,7 +175,16 @@
     {
       "id": "s13",
       "type": "choice",
-      "prompt": "What's the result of that log?",
+      "prompt": "What's the result of this log?",
+      "visual": {
+        "template": "log",
+        "title": "checkout",
+        "lines": [
+          { "time": "19:04:02", "level": "info", "text": "INSERT order 77402 → committed" },
+          { "time": "19:04:02", "level": "error", "text": "publish OrderPlaced → broker unreachable" },
+          { "time": "19:04:02", "level": "info", "text": "200 OK to customer" }
+        ]
+      },
       "options": [
         "The order exists, but the kitchen never hears of it",
         "The order is rolled back",
@@ -253,6 +262,21 @@
       "id": "s17",
       "type": "choice",
       "prompt": "The relay publishes row 902, then crashes before filling in `sent_at`. What happens when it restarts?",
+      "visual": {
+        "template": "tables",
+        "tables": [
+          {
+            "name": "outbox",
+            "columns": ["id", "event", "payload", "sent_at"],
+            "rows": [
+              { "cells": ["900", "OrderPaid", "{id:77398}", "19:04:01"], "tint": "muted" },
+              { "cells": ["901", "OrderPlaced", "{id:77402}", "19:04:03"], "tint": "right" },
+              { "cells": ["902", "OrderPaid", "{id:77402}", "NULL"], "tint": "accent" }
+            ]
+          }
+        ],
+        "note": "Rows with a `sent_at` are done. NULL rows are next."
+      },
       "options": ["It publishes row 902 again", "Row 902 is lost", "The broker refuses the repeat"],
       "answer": 0,
       "check": {

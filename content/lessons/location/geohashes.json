@@ -99,7 +99,7 @@
     {
       "id": "s07",
       "type": "choice",
-      "prompt": "Why can an ordinary B-tree index serve this prefix query?",
+      "prompt": "Why can an ordinary B-tree index on `geohash` serve `WHERE geohash LIKE 'eycs2%'`?",
       "options": [
         "Strings sharing a prefix are next to each other in sorted order",
         "B-trees understand maps",

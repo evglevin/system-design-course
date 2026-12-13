@@ -47,7 +47,15 @@
     {
       "id": "s04",
       "type": "choice",
-      "prompt": "Looking at that table, which queue needs attention?",
+      "prompt": "Which queue needs attention?",
+      "visual": {
+        "template": "table",
+        "columns": ["Queue", "Messages", "Oldest"],
+        "rows": [
+          { "cells": ["analytics", "900,000", "40 s"] },
+          { "cells": ["push", "3,000", "22 min"] }
+        ]
+      },
       "options": ["push", "analytics", "Neither"],
       "answer": 0,
       "check": {

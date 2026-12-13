@@ -202,7 +202,16 @@
     {
       "id": "s15",
       "type": "choice",
-      "prompt": "With that design, how do you get customer 8812's May orders?",
+      "prompt": "With this design, how do you get customer 8812's May orders?",
+      "visual": {
+        "template": "table",
+        "columns": ["Partition key", "Sort key", "Value"],
+        "rows": [
+          { "cells": ["customer#8812", "order#2026-04-30", "{…}"] },
+          { "cells": ["customer#8812", "order#2026-05-02", "{…}"] },
+          { "cells": ["customer#8812", "order#2026-05-19", "{…}"] }
+        ]
+      },
       "options": [
         "Query the partition, sort key between May 1 and May 31",
         "Scan the whole table and filter",

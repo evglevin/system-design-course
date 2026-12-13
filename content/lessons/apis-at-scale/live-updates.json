@@ -186,7 +186,7 @@
     {
       "id": "s13",
       "type": "choice",
-      "prompt": "How do you avoid that reconnect stampede?",
+      "prompt": "A deploy closes every connection at once. How do you avoid a reconnect stampede?",
       "options": [
         "Clients wait a random delay; servers drain connections gradually",
         "Clients reconnect as fast as possible",

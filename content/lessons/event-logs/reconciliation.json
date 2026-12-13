@@ -105,7 +105,7 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "What should Dashbite record for pay_5507?",
+      "prompt": "The charge request for pay_5507 timed out, so its status is unknown. What should Dashbite record?",
       "options": [
         "Unknown, then ask the provider for the charge's status by reference",
         "Failed, and ask the customer to pay again",

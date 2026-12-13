@@ -80,6 +80,18 @@
       "id": "s06",
       "type": "choice",
       "prompt": "Worst case, how many requests reach restaurant-service from one tap?",
+      "visual": {
+        "template": "table",
+        "columns": ["Layer", "Attempts", "Backoff"],
+        "rows": [
+          { "cells": ["mobile app", "up to 5", "none"] },
+          { "cells": ["api-gateway", "up to 3", "none"] }
+        ],
+        "highlight": [
+          { "row": 0, "tint": "wrong" },
+          { "row": 1, "tint": "wrong" }
+        ]
+      },
       "options": ["15", "8", "5"],
       "answer": 0,
       "check": {

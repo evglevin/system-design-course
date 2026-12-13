@@ -185,7 +185,13 @@
     {
       "id": "s12",
       "type": "choice",
-      "prompt": "Using that curve, which upgrade gives the most extra hits for the money?",
+      "prompt": "Using this curve, which upgrade gives the most extra hits for the money?",
+      "visual": {
+        "template": "line",
+        "series": [{ "label": "hit rate %", "tint": "accent", "values": [0, 70, 85, 91, 94, 95] }],
+        "x_labels": ["0", "2", "4", "8", "16", "32 GB"],
+        "caption": "Doubling from 16 to 32 GB adds just 1 point."
+      },
       "options": ["2 GB → 4 GB", "16 GB → 32 GB", "They're about the same"],
       "answer": 0,
       "check": {

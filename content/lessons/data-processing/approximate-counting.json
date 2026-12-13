@@ -74,6 +74,15 @@
       "id": "s06",
       "type": "choice",
       "prompt": "What's the estimate for “ramen”, and why?",
+      "visual": {
+        "template": "table",
+        "columns": ["Row", "“ramen” lands in", "Counter"],
+        "rows": [
+          { "cells": ["hash 1", "column 7", "1,204"] },
+          { "cells": ["hash 2", "column 2", "1,198"] },
+          { "cells": ["hash 3", "column 11", "1,251"] }
+        ]
+      },
       "options": [
         "1,198, the minimum, since other items can only add to a counter",
         "1,251, the maximum",

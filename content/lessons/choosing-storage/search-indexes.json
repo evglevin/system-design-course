@@ -49,7 +49,16 @@
     {
       "id": "s04",
       "type": "choice",
-      "prompt": "Using that index, which restaurants match “spicy” AND “noodle”?",
+      "prompt": "Using this index, which restaurants match “spicy” AND “noodle”?",
+      "visual": {
+        "template": "table",
+        "columns": ["Term", "Restaurants"],
+        "rows": [
+          { "cells": ["spicy", "3, 8, 21"] },
+          { "cells": ["noodle", "8, 14, 21, 30"] },
+          { "cells": ["vegan", "14, 52"] }
+        ]
+      },
       "options": ["8 and 21", "3, 8, 14, 21, 30", "14"],
       "answer": 0,
       "check": {

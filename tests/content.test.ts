@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { isIconKey } from '../src/components/icons'
 import { wireLayout } from '../src/components/player/screens/Wire'
 import { boxWidth } from '../src/components/visuals/Diagram'
-import { lessonFileSchema, type Screen, trackSchema } from '../src/content/schema'
+import { isQuestion, lessonFileSchema, type Screen, trackSchema } from '../src/content/schema'
 
 const root = join(import.meta.dirname, '..', 'content')
 const track = trackSchema.parse(JSON.parse(readFileSync(join(root, 'track.json'), 'utf8')))
@@ -63,6 +63,9 @@ describe('track.json', () => {
 
 const strict = process.env.CONTENT_STRICT === '1'
 
+const BACK_REFERENCE =
+  /\b(that|those|these|this|the above|the previous)\s+(table|tables|log|logs|timeline|chart|curve|graph|diagram|code|query|index|design|routes|settings|trace|waterfall|layout|race|snippet|config|ring)\b/i
+
 describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
   const path = join(root, 'lessons', unit.slug, `${lesson.slug}.json`)
   let raw: unknown
@@ -87,7 +90,7 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
     for (const s of file.screens) {
       for (const icon of icons(s))
         expect(isIconKey(icon), `${s.id}: unknown icon ${icon}`).toBe(true)
-      if (s.type === 'concept' && s.visual?.template === 'code') {
+      if ('visual' in s && s.visual?.template === 'code') {
         // 48 monospace characters fit a 375px-wide phone at the 11px minimum size.
         for (const line of s.visual.code.split('\n'))
           expect(
@@ -105,6 +108,14 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
               Math.abs(a.x - b.x) - (a.w + b.w) / 2 >= 8 || Math.abs(a.y - b.y) - size >= 8
             expect(apart, `${s.id}: ${a.n.label} and ${b.n.label} overlap on phones`).toBe(true)
           }
+      }
+      if (isQuestion(s) && !('visual' in s && s.visual)) {
+        // A question must stand on its own: a learner who forgot the previous screen can't
+        // answer "Looking at that table…". Show the visual on the question, or restate the facts.
+        const text = 'prompt' in s ? s.prompt : s.statement
+        expect(text, `${s.id}: points back at an earlier screen; give it a visual`).not.toMatch(
+          BACK_REFERENCE,
+        )
       }
       if (s.type === 'match') {
         // Grading compares positions, so two identical right-hand tiles can't be told apart.

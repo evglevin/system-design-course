@@ -101,7 +101,13 @@
     {
       "id": "s07",
       "type": "choice",
-      "prompt": "Using those routes, where does `GET /v2/orders/90211` go?",
+      "prompt": "Using these routes, where does `GET /v2/orders/90211` go?",
+      "visual": {
+        "template": "code",
+        "title": "gateway routes",
+        "language": "yaml",
+        "code": "routes:\n  - match: /v2/restaurants/*\n    service: menu-service\n  - match: /v2/orders/*\n    service: order-service\n    rate_limit: 30/min\n  - match: /v2/couriers/*\n    service: courier-service"
+      },
       "options": ["order-service", "menu-service", "courier-service"],
       "answer": 0,
       "check": {

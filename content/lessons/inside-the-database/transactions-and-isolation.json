@@ -150,7 +150,7 @@
     {
       "id": "s11",
       "type": "true_false",
-      "statement": "Snapshot isolation prevents this write skew.",
+      "statement": "Rui and Ana both see 2 dispatchers on call, and both go off call at once. Snapshot isolation prevents this write skew.",
       "answer": false,
       "check": {
         "right": { "title": "Correct", "body": "Each transaction saw a consistent snapshot with 2 on call, and they updated different rows, so neither conflicted." },

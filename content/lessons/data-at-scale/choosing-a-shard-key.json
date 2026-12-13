@@ -112,7 +112,7 @@
     {
       "id": "s08",
       "type": "choice",
-      "prompt": "How can Dashbite handle that one huge chain?",
+      "prompt": "One chain, BurgerCo (restaurant 1, 900 sites), makes 61% of the writes on its shard. How can Dashbite handle it?",
       "options": [
         "Split its key, e.g. restaurant 1 + site number",
         "Shard everything by country instead",

@@ -50,6 +50,17 @@
       "id": "s04",
       "type": "choice",
       "prompt": "Why didn't the transaction stop T813 and T814?",
+      "visual": {
+        "template": "log",
+        "title": "preorders service",
+        "lines": [
+          { "time": "18:00:03.201", "level": "info", "text": "T812 count = 99 → insert" },
+          { "time": "18:00:03.202", "level": "info", "text": "T813 count = 99 → insert" },
+          { "time": "18:00:03.204", "level": "info", "text": "T814 count = 99 → insert" },
+          { "time": "18:00:03.210", "level": "info", "text": "T812, T813, T814 committed" },
+          { "time": "18:00:03.300", "level": "error", "text": "preorders for offer 7: 102" }
+        ]
+      },
       "options": [
         "Each counted its own snapshot and inserted a new row; no row was written twice, so nothing conflicted",
         "The transaction was never committed",

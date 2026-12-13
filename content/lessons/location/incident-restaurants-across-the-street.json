@@ -81,7 +81,7 @@
     {
       "id": "s06",
       "type": "true_false",
-      "statement": "Because the two geohashes start eyck and eycs, the places must be far apart.",
+      "statement": "The customer's geohash starts eycs and the ramen bar's starts eyck, so the two places must be far apart.",
       "answer": false,
       "check": {
         "right": { "title": "Correct", "body": "Different prefixes only mean different cells. Points either side of a boundary can be metres apart." },

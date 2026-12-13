@@ -76,6 +76,16 @@
       "id": "s03",
       "type": "choice",
       "prompt": "Which change would cut this checkout's time the most?",
+      "visual": {
+        "template": "table",
+        "columns": ["Span", "Starts at", "Takes"],
+        "rows": [
+          { "cells": ["checkout", "0 ms", "1,840 ms"] },
+          { "cells": ["  menus.get", "5 ms", "40 ms"] },
+          { "cells": ["  payments.charge", "50 ms", "210 ms"] },
+          { "cells": ["  loyalty.add_points", "265 ms", "1,450 ms"] }
+        ]
+      },
       "options": [
         "Speed up loyalty, or move it out of the request",
         "Speed up menus",

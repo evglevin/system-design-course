@@ -152,7 +152,7 @@
     {
       "id": "s11",
       "type": "choice",
-      "prompt": "C and D both reach B. What does that tell A?",
+      "prompt": "A gets no reply from B, so it asks C and D to ping B. Both reach B. What does that tell A?",
       "options": [
         "B is alive; the problem is probably between A and B",
         "B is dead",

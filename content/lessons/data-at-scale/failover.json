@@ -85,6 +85,16 @@
       "id": "s06",
       "type": "choice",
       "prompt": "replica-2 is promoted. What happens to orders 55121 and 55122?",
+      "visual": {
+        "template": "log",
+        "title": "last seconds of primary-1",
+        "lines": [
+          { "time": "20:14:07.100", "level": "info", "text": "commit order 55120 → replicated" },
+          { "time": "20:14:07.320", "level": "info", "text": "commit order 55121 → not yet shipped" },
+          { "time": "20:14:07.410", "level": "info", "text": "commit order 55122 → not yet shipped" },
+          { "time": "20:14:07.450", "level": "error", "text": "primary-1 power loss" }
+        ]
+      },
       "options": [
         "They're lost: the customers were told they succeeded",
         "replica-2 fetches them from the dead primary",
@@ -206,7 +216,7 @@
     {
       "id": "s14",
       "type": "choice",
-      "prompt": "What made that short network break so expensive?",
+      "prompt": "In GitHub's 2018 incident, a 43-second network break took about 24 hours to recover from. What made it so expensive?",
       "options": [
         "Failover moved writes while some hadn't replicated",
         "The databases ran out of disk",

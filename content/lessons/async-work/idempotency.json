@@ -127,7 +127,7 @@
     {
       "id": "s09",
       "type": "choice",
-      "prompt": "How do you close that race?",
+      "prompt": "Two copies of a request arrive together. Both find the key missing, and both charge. How do you stop this?",
       "options": [
         "Claim the key with an atomic insert before doing the work",
         "Check the key store twice",

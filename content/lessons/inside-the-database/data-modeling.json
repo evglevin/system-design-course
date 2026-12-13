@@ -94,6 +94,12 @@
       "id": "s07",
       "type": "choice",
       "prompt": "This query runs 20,000 times a second and scans millions of reviews. What's the usual fix?",
+      "visual": {
+        "template": "code",
+        "title": "home_feed.sql",
+        "language": "sql",
+        "code": "SELECT r.id, r.name,\n       AVG(v.stars), COUNT(v.id)\nFROM restaurants r\nLEFT JOIN reviews v\n  ON v.restaurant_id = r.id\nWHERE r.city_id = 7\nGROUP BY r.id, r.name\nLIMIT 50;"
+      },
       "options": [
         "Store rating and review_count on the restaurant row and update them on each review",
         "Remove ratings from the home screen",
@@ -201,7 +207,7 @@
     {
       "id": "s14",
       "type": "true_false",
-      "statement": "In this style of model, storing the same order in several tables, one per query, is normal.",
+      "statement": "In key-value and wide-column models, storing the same order in several tables, one per query, is normal.",
       "answer": true,
       "check": {
         "right": { "title": "Correct", "body": "Without joins, duplication is how you serve different queries. Each copy needs a reliable way to stay in sync." },

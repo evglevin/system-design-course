@@ -88,7 +88,17 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "In the last 10 seconds there were only 6 calls, and 4 failed. With those settings, does the breaker open?",
+      "prompt": "In the last 10 seconds there were only 6 calls, and 4 failed. With these settings, does the breaker open?",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Value"],
+        "rows": [
+          { "cells": ["Open when failure rate over", "50%"] },
+          { "cells": ["…measured over at least", "20 calls in 10 s"] },
+          { "cells": ["Stay open for", "30 s"] },
+          { "cells": ["Trial calls when half-open", "5"] }
+        ]
+      },
       "options": [
         "No: fewer than 20 calls is too few to judge",
         "Yes: 67% is over 50%",
