@@ -53,6 +53,40 @@ const diagramVisual = z.object({
     .default([]),
 })
 
+const ringVisual = z
+  .object({
+    template: z.literal('ring'),
+    /** Positions run 0 to range - 1 (default 360), clockwise from the top. */
+    range: z.number().int().min(2).optional(),
+    servers: z
+      .array(
+        z.object({
+          label: text,
+          at: z.number().nonnegative(),
+          tint: tintSchema.optional(),
+          muted: z.boolean().optional(),
+        }),
+      )
+      .min(2)
+      .max(10),
+    /** Draw the "clockwise" arrow in the middle (default true). */
+    direction: z.boolean().optional(),
+    /** Keys on the ring; each gets an arrow clockwise to the server that owns it. */
+    keys: z
+      .array(z.object({ label: text, at: z.number().nonnegative(), tint: tintSchema.optional() }))
+      .max(3)
+      .optional(),
+  })
+  .superRefine((v, ctx) => {
+    for (const p of [...v.servers, ...(v.keys ?? [])]) {
+      if (p.at >= (v.range ?? 360))
+        ctx.addIssue({ code: 'custom', message: `${p.label} is off the ring` })
+    }
+    if (new Set(v.servers.map((s) => s.at)).size !== v.servers.length) {
+      ctx.addIssue({ code: 'custom', message: 'two servers share a ring position' })
+    }
+  })
+
 const codeVisual = z.object({
   template: z.literal('code'),
   title: text,
@@ -157,6 +191,7 @@ const alertVisual = z.object({
 export const visualSchema = z.discriminatedUnion('template', [
   barsVisual,
   diagramVisual,
+  ringVisual,
   codeVisual,
   splitVisual,
   tableVisual,
