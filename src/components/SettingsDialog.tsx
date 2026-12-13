@@ -25,7 +25,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
-      className="note-card m-auto w-[min(420px,calc(100vw-32px))] p-0 font-plain text-text backdrop:bg-[#14142b66] backdrop:backdrop-blur-[2px]"
+      className="note-card ui-dialog m-auto w-[min(420px,calc(100vw-32px))] p-0 font-plain text-text backdrop:bg-[#14142b66] backdrop:backdrop-blur-[2px]"
       aria-labelledby="settings-title"
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">

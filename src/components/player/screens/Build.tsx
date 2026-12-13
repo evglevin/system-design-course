@@ -59,13 +59,13 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                     </span>
                   )}
                 </button>
-                <span className="font-hand text-[15px] text-text2">{label}</span>
+                <span className="font-plain text-[13px] font-medium text-text2">{label}</span>
               </div>
             </li>
           )
         })}
       </ol>
-      <ul className="flex flex-wrap justify-center gap-2" aria-label="Pieces">
+      <ul className="flex flex-wrap justify-center gap-2 font-plain" aria-label="Pieces">
         {tray.map((t) => {
           const piece = screen.tray[t]
           if (!piece) return null

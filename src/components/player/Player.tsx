@@ -160,7 +160,10 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
           <div className="lesson-progress" aria-hidden="true">
             <div style={{ width: `${(shown / total) * 100}%` }} />
           </div>
-          <span className="font-hand text-lg text-text2" aria-hidden="true">
+          <span
+            className="font-plain text-[15px] font-semibold text-text2 tabular-nums"
+            aria-hidden="true"
+          >
             {shown} / {total}
           </span>
           <span className="sr-only">

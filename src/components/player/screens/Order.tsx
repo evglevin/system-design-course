@@ -34,7 +34,7 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
                 className={`flex min-h-[48px] w-full items-center gap-3 answer-tile px-3 py-2 text-left text-[16px] leading-snug ${tone}`}
               >
                 <span
-                  className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 font-hand text-[15px] ${num}`}
+                  className={`flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 text-[13px] font-semibold ${num}`}
                 >
                   {pos + 1}
                 </span>
@@ -47,7 +47,7 @@ export function OrderScreen({ screen, answer, onAnswer, checked }: QProps<'order
         })}
         {!checked && unplaced.length > 0 && (
           <li className="flex min-h-[48px] items-center gap-3 answer-tile border-dashed border-border-strong px-3 text-[16px] text-text3">
-            <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 border-border-strong font-hand text-[15px]">
+            <span className="flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 border-border-strong text-[13px] font-semibold">
               {placed.length + 1}
             </span>
             tap what happens {ordinal}

@@ -58,7 +58,7 @@ export function LessonDone({
             </Link>
             <Link
               to="/"
-              className="mt-3 mb-1 flex min-h-11 items-center gap-1.5 font-hand text-[17px] text-text2 underline-offset-4 hover:text-blue hover:underline"
+              className="mt-3 mb-1 flex min-h-11 items-center gap-1.5 font-plain text-[15px] font-medium text-text2 underline-offset-4 hover:text-blue hover:underline"
             >
               <ArrowLeft size={17} aria-hidden="true" /> Back to the track
             </Link>

@@ -12,7 +12,7 @@
   border: 2px solid currentColor;
   box-shadow: 0 2px var(--pencil);
   color: var(--pen);
-  font: 600 14px / 1 var(--font-sans);
+  font: 600 14px / 1 var(--font-plain);
   font-variant-numeric: tabular-nums;
 }
 .course-progress[aria-expanded="true"] .units-chevron {
@@ -31,7 +31,7 @@
   max-height: calc(100dvh - var(--top) - 70px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 15px 20px 14px 18px / 19px 14px 18px 15px;
+  border-radius: 16px;
   border: 2px solid var(--pen);
   color: var(--pen);
   /* The menu keeps the plain sans face, including rules that ask for --font-sans. */
@@ -53,18 +53,12 @@
   margin: 7px 5px 10px;
   height: 6px;
 }
-/* Too wide for the sketched outline: a solid ink edge with a raised bottom instead. */
 .paper-action.course-next {
   display: flex;
   width: 100%;
   margin: 12px 0 3px;
   padding: 7px 16px;
   text-align: left;
-  border: 2px solid var(--outline);
-  box-shadow: 0 3px var(--outline);
-}
-.paper-action.course-next::after {
-  content: none;
 }
 
 .bound-page {
@@ -137,26 +131,19 @@
   gap: 8px;
   min-height: 44px;
   padding: 7px 18px;
-  position: relative;
-  font: 500 17px / 1.2 var(--hand);
+  /* Controls sit on top of the drawing, so they take the plain face and a ruled edge. */
+  font: 600 16px / 1.2 var(--font-plain);
   border-radius: 12px;
   /* The outline ink. Dark ink would vanish on the dark page, so the dark theme draws it light,
      as it does around the track stickers. */
   --outline: #262244;
-  box-shadow: 1px 3px var(--outline);
+  border: 2px solid var(--outline);
+  box-shadow: 0 3px var(--outline);
   color: #262244;
   background: #ffda5d;
 }
 .dark .paper-action:where(:not(:disabled)) {
   --outline: var(--edge-ink);
-}
-.paper-action::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  background: var(--outline);
-  mask: url("./ink/button.svg") center / 100% 100% no-repeat;
-  pointer-events: none;
 }
 @media (max-width: 600px) {
   .bound-page {
@@ -207,6 +194,10 @@
   border-radius: 6px 12px 12px 6px;
   box-shadow: 3px 4px var(--blue-light);
   background: var(--surface);
+}
+/* A dialog floats above the notebook: one even corner, like the course menu. */
+.note-card.ui-dialog {
+  border-radius: 16px;
 }
 .lesson-cover {
   display: grid;
@@ -403,12 +394,7 @@
 .lesson-action {
   min-height: 50px;
   width: min(100%, 300px);
-  border-radius: 10% / 25%;
-  font-size: 20px;
-}
-/* The outline art is drawn for a short button; pull it out a little on the wide one. */
-.lesson-action::after {
-  inset-inline: -2.4%;
+  font-size: 18px;
 }
 .paper-action:where(:not(:disabled)):hover {
   background: #ffcf32;
@@ -418,12 +404,13 @@
   box-shadow: none;
 }
 .lesson-action:disabled {
-  --outline: var(--pencil);
+  --outline: var(--border-strong);
   background: var(--surface);
   color: var(--pencil);
-  box-shadow: 1px 3px var(--border-strong);
 }
+/* A quiz answer you tap: a control, so it uses the plain face. */
 .answer-tile {
+  font-family: var(--font-plain);
   border-width: 2px;
   border-radius: 12px;
   box-shadow: 0 3px var(--border);

@@ -184,7 +184,7 @@ export function GridVisual({ visual }: { visual: VisualOf<'grid'> }) {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: grid items may repeat labels
             key={i}
-            className="flex aspect-[1/0.9] flex-col items-center justify-center gap-1.5 answer-tile px-1"
+            className="flex aspect-[1/0.9] flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-1 shadow-[0_3px_var(--border)]"
             style={{ borderColor: c, color: c, background: soft(item.tint) }}
           >
             <Icon name={item.icon} size={20} />

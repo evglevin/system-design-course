@@ -1,5 +1,5 @@
 @import "@fontsource-variable/shantell-sans/infm.css";
-/* Kept for code and quiz answers, which read better in a plain face. */
+/* The plain face for controls: buttons, menus, dialogs and quiz answers. */
 @import "@fontsource-variable/schibsted-grotesk/wght.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -43,7 +43,7 @@
   --border-strong: #847c9d;
   --on-accent: #ffffff;
   --shadow-pop: 0 12px 32px -16px #26224440;
-  /* Outline ink for hand-drawn buttons: dark on paper, light on the dark page. */
+  /* Outline ink for buttons: dark on paper, light on the dark page. */
   --edge-ink: #262244;
 }
 

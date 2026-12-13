@@ -40,7 +40,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                 dragging ? 'border-dashed bg-blue-soft' : 'bg-surface'
               }`}
             >
-              <header className="flex items-center gap-1.5 font-hand text-lg font-medium text-blue">
+              <header className="flex items-center gap-1.5 text-[15px] font-semibold text-blue">
                 <Icon name={bin.icon} size={15} />
                 <span className="min-w-0 flex-1 leading-tight">{bin.label}</span>
                 <span>{items.length}</span>
@@ -92,9 +92,9 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                   setDragging(true)
                 }}
                 onDragEnd={() => setDragging(false)}
-                className="relative flex min-h-[76px] cursor-grab flex-col items-center justify-center rounded-xl border-2 border-ink bg-surface px-4 py-3 text-center active:cursor-grabbing"
+                className="relative flex min-h-[76px] cursor-grab flex-col items-center justify-center rounded-xl border-2 border-ink bg-surface px-4 py-3 text-center font-plain active:cursor-grabbing"
               >
-                <span className="font-hand text-base text-text2">
+                <span className="text-sm font-medium text-text2">
                   {placedCount + 1} of {screen.items.length}
                 </span>
                 <span className="mt-1 text-lg leading-snug font-medium" aria-live="polite">
@@ -118,7 +118,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
               disabled={checked || current === undefined}
               onClick={() => current !== undefined && place(current, b)}
               aria-label={`Send to ${bin.label}`}
-              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 font-hand text-base font-medium text-blue transition-opacity disabled:opacity-40 ${
+              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 text-[15px] font-semibold text-blue transition-opacity disabled:opacity-40 ${
                 b === 0 ? 'justify-start' : 'justify-end'
               }`}
             >
