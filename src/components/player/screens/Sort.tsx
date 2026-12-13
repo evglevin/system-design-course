@@ -41,9 +41,9 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
               }`}
             >
               <header className="flex items-center gap-1.5 text-[15px] font-semibold text-blue">
-                <Icon name={bin.icon} size={15} />
+                <Icon name={bin.icon} size={15} className="shrink-0" />
                 <span className="min-w-0 flex-1 leading-tight">{bin.label}</span>
-                <span>{items.length}</span>
+                <span className="shrink-0">{items.length}</span>
               </header>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {items.map((i) => {
@@ -117,14 +117,18 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
               disabled={checked || current === undefined}
               onClick={() => current !== undefined && place(current, b)}
               aria-label={`Send to ${bin.label}`}
-              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 text-[15px] font-semibold text-blue transition-opacity disabled:opacity-40 ${
-                b === 0 ? 'justify-start' : 'justify-end'
+              className={`flex min-h-12 items-center gap-1.5 answer-tile border-blue bg-blue-soft px-2.5 py-2 text-[15px] font-semibold text-blue transition-opacity disabled:opacity-40 sm:gap-2 sm:px-3 ${
+                b === 0 ? 'justify-start text-left' : 'justify-end text-right'
               }`}
             >
-              {b === 0 && <ArrowLeft size={16} strokeWidth={2.25} aria-hidden="true" />}
-              <Icon name={bin.icon} size={16} />
+              {b === 0 && (
+                <ArrowLeft size={16} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
+              )}
+              <Icon name={bin.icon} size={16} className="shrink-0" />
               <span className="min-w-0 leading-tight">{bin.label}</span>
-              {b === 1 && <ArrowRight size={16} strokeWidth={2.25} aria-hidden="true" />}
+              {b === 1 && (
+                <ArrowRight size={16} strokeWidth={2.25} className="shrink-0" aria-hidden="true" />
+              )}
             </button>
           ))}
         </div>

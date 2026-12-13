@@ -16,7 +16,7 @@ export function CodeVisual({ visual }: { visual: VisualOf<'code'> }) {
     <figure className="@container mx-auto w-full max-w-[400px] note-card overflow-hidden text-left">
       <figcaption className="flex items-center justify-between gap-3 border-b border-border bg-blue-soft px-3 py-2 font-plain text-sm font-semibold text-text2">
         <span className="truncate">{visual.title}</span>
-        <span className="font-mono text-xs uppercase">{visual.language}</span>
+        <span className="font-mono text-xs uppercase">{visual.language ?? 'text'}</span>
       </figcaption>
       <pre
         className="overflow-x-auto px-3 py-2.5 font-mono leading-[1.55] text-text"
@@ -76,14 +76,14 @@ export function TableVisual({ visual }: { visual: VisualOf<'table'> }) {
   const hl = new Map((visual.highlight ?? []).map((h) => [h.row, h.tint]))
   return (
     <div className="mx-auto w-full max-w-[420px] overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-xl border-2 border-ink bg-surface text-left font-mono text-[13px]">
+      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-xl border-2 border-ink bg-surface text-left font-mono text-[12px] sm:text-[13px]">
         <thead>
           <tr className="bg-blue-soft">
             {visual.columns.map((c) => (
               <th
                 key={c}
                 scope="col"
-                className="border-b-[1.5px] border-blue px-2.5 py-1.5 text-[12px] font-bold text-blue not-first:border-l not-first:border-l-border"
+                className="border-b-[1.5px] border-blue px-2 py-1.5 text-[11px] font-bold text-blue not-first:border-l not-first:border-l-border sm:px-2.5 sm:text-[12px]"
               >
                 {c}
               </th>
@@ -102,7 +102,7 @@ export function TableVisual({ visual }: { visual: VisualOf<'table'> }) {
                   <td
                     // biome-ignore lint/suspicious/noArrayIndexKey: table cells are positional
                     key={ci}
-                    className={`px-2.5 py-1.5 not-first:border-l not-first:border-l-border ${ri > 0 ? 'border-t border-t-border' : ''} ${t ? 'font-semibold' : ''}`}
+                    className={`px-2 py-1.5 not-first:border-l not-first:border-l-border sm:px-2.5 ${ri > 0 ? 'border-t border-t-border' : ''} ${t ? 'font-semibold' : ''}`}
                   >
                     <RichText text={cell} />
                   </td>
@@ -208,16 +208,19 @@ export function LogVisual({ visual }: { visual: VisualOf<'log'> }) {
         <span>LOG</span>
       </figcaption>
       <div className="space-y-1.5 px-3 py-2.5 font-mono text-[12px] leading-snug">
-        {visual.lines.map((l, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: log lines are positional
-          <div key={i} className="flex gap-2">
-            {l.time && <span className="shrink-0 text-text3">{l.time}</span>}
-            <span className="w-[38px] shrink-0 font-bold" style={{ color: levelColor[l.level] }}>
-              {l.level.toUpperCase()}
-            </span>
-            <span className="min-w-0 text-text [overflow-wrap:anywhere]">{l.text}</span>
-          </div>
-        ))}
+        {visual.lines.map((l, i) => {
+          const level = l.level ?? 'info'
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: log lines are positional
+            <div key={i} className="flex gap-2">
+              {l.time && <span className="shrink-0 text-text3">{l.time}</span>}
+              <span className="w-[38px] shrink-0 font-bold" style={{ color: levelColor[level] }}>
+                {level.toUpperCase()}
+              </span>
+              <span className="min-w-0 text-text [overflow-wrap:anywhere]">{l.text}</span>
+            </div>
+          )
+        })}
       </div>
     </figure>
   )

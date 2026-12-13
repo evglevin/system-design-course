@@ -64,17 +64,51 @@ export function BarsVisual({ visual }: { visual: VisualOf<'bars'> }) {
 export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
   const W = 320
   const H = 184
-  const left = 44
-  const right = 312
+  const max = Math.max(...visual.series.flatMap((s) => s.values), 1)
+  const maxLabel = formatValue(max)
+  const xLabels = visual.x_labels
+  const longestX = Math.max(...xLabels.map((l) => l.length), 1)
+  const firstX = xLabels[0]?.length ?? 1
+  const lastX = xLabels[xLabels.length - 1]?.length ?? 1
+
+  // Keep enough left margin for wide y-axis values (e.g. 180,000) and the first centered x-label,
+  // and enough right margin so the last centered x-label never clips.
+  const yFontSize = maxLabel.length > 5 ? 10 : 11
+  const rawStep = (W - 56) / Math.max(1, xLabels.length - 1)
+  const xFontSize = longestX * 11 * 0.62 + 6 > rawStep ? 9.5 : 11
+  const left = Math.max(
+    44,
+    Math.ceil(maxLabel.length * yFontSize * 0.62 + 10),
+    Math.ceil((firstX * xFontSize * 0.62) / 2 + 4),
+  )
+  const right = W - Math.max(10, Math.ceil((lastX * xFontSize * 0.62) / 2 + 2))
   const top = 22
   const bottom = 162
-  const max = Math.max(...visual.series.flatMap((s) => s.values), 1)
   const n = Math.max(...visual.series.map((s) => s.values.length))
   const xAt = (i: number) => left + (i / Math.max(1, n - 1)) * (right - left)
   const yAt = (v: number) => bottom - (v / max) * (bottom - top)
-  const labelIdx = visual.x_labels.map((_, i) =>
-    Math.round((i / Math.max(1, visual.x_labels.length - 1)) * (n - 1)),
+  const labelIdx = xLabels.map((_, i) =>
+    Math.round((i / Math.max(1, xLabels.length - 1)) * (n - 1)),
   )
+  // If labels are still too dense to sit side by side, thin intermediate ticks while keeping ends.
+  const step = (right - left) / Math.max(1, xLabels.length - 1)
+  const stride = Math.max(1, Math.ceil((longestX * xFontSize * 0.62 + 5) / Math.max(1, step)))
+  const visibleLabels = xLabels
+    .map((l, i) => ({ l, i, x: xAt(labelIdx[i] ?? 0) }))
+    .filter(({ i }) => i === 0 || i === xLabels.length - 1 || i % stride === 0)
+    .filter((item, idx, arr) => {
+      if (idx === arr.length - 2) {
+        const last = arr[arr.length - 1]
+        if (
+          last &&
+          last.x - item.x < ((item.l.length + last.l.length) * xFontSize * 0.62) / 2 + 4
+        ) {
+          return false
+        }
+      }
+      return true
+    })
+
   return (
     <figure className="mx-auto w-full max-w-[420px]">
       <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 pl-11">
@@ -90,7 +124,7 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
         ))}
       </div>
       <svg
-        viewBox={`0 0 ${W} ${H - 4}`}
+        viewBox={`0 0 ${W} ${H + 2}`}
         className="w-full overflow-visible"
         role="img"
         aria-label={`Line chart: ${visual.series.map((s) => s.label).join(', ')}`}
@@ -109,9 +143,10 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
         ))}
         <text
           x={left - 6}
-          y={bottom + 4}
+          y={bottom}
           textAnchor="end"
-          fontSize={11}
+          dominantBaseline="central"
+          fontSize={yFontSize}
           fill="var(--text2)"
           className="font-mono"
         >
@@ -121,19 +156,19 @@ export function LineVisual({ visual }: { visual: VisualOf<'line'> }) {
           x={left - 6}
           y={top + 4}
           textAnchor="end"
-          fontSize={11}
+          fontSize={yFontSize}
           fill="var(--text2)"
           className="font-mono"
         >
-          {formatValue(max)}
+          {maxLabel}
         </text>
-        {visual.x_labels.map((l, i) => (
+        {visibleLabels.map(({ l, x }) => (
           <text
             key={l}
-            x={xAt(labelIdx[i] ?? 0)}
-            y={bottom + 15}
-            textAnchor={i === 0 ? 'start' : i === visual.x_labels.length - 1 ? 'end' : 'middle'}
-            fontSize={11}
+            x={x}
+            y={bottom + 18}
+            textAnchor="middle"
+            fontSize={xFontSize}
             fill="var(--text2)"
             className="font-mono"
           >

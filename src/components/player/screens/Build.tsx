@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { RichText } from '~/components/RichText'
 import { shuffleIndices } from '../grading'
@@ -8,6 +8,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
   const [tray] = useState(() => shuffleIndices(screen.tray.length))
   const used = new Set(answer.slots.filter((s) => s !== undefined))
   const nextEmpty = answer.slots.indexOf(undefined)
+  const stackOnMobile = screen.slots.length > 2 || screen.tray.some((t) => t.text.length > 18)
 
   const fill = (tile: number) => {
     if (nextEmpty < 0) return
@@ -23,7 +24,14 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
 
   return (
     <div className="flex w-full flex-col items-center gap-7">
-      <ol className="flex flex-wrap items-start justify-center gap-y-3" aria-label="Slots">
+      <ol
+        className={`flex items-center justify-center ${
+          stackOnMobile
+            ? 'w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-start sm:gap-0 sm:gap-y-3'
+            : 'flex-wrap items-start gap-y-3'
+        }`}
+        aria-label="Slots"
+      >
         {screen.slots.map((label, i) => {
           const tile = answer.slots[i]
           const filled = tile !== undefined
@@ -37,21 +45,50 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                 ? 'border-green bg-green-light text-green'
                 : 'border-red bg-red-light text-red'
           return (
-            <li key={label} className="flex items-start">
-              {i > 0 && (
-                <ArrowRight
-                  size={18}
-                  className="mx-1 mt-[29px] shrink-0 text-blue/60"
-                  aria-hidden="true"
-                />
-              )}
-              <div className="flex flex-col items-center gap-1.5">
+            <li
+              key={label}
+              className={`flex ${
+                stackOnMobile
+                  ? 'w-full flex-col items-center sm:w-auto sm:flex-row sm:items-start'
+                  : 'items-start'
+              }`}
+            >
+              {i > 0 &&
+                (stackOnMobile ? (
+                  <>
+                    <ArrowDown
+                      size={18}
+                      className="mb-2 shrink-0 text-blue/60 sm:hidden"
+                      aria-hidden="true"
+                    />
+                    <ArrowRight
+                      size={18}
+                      className="mx-1 mt-[29px] hidden shrink-0 text-blue/60 sm:block"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : (
+                  <ArrowRight
+                    size={18}
+                    className="mx-1 mt-[29px] shrink-0 text-blue/60"
+                    aria-hidden="true"
+                  />
+                ))}
+              <div
+                className={`flex flex-col items-center gap-1.5 ${
+                  stackOnMobile ? 'w-full max-w-[330px] sm:w-auto sm:max-w-[200px]' : ''
+                }`}
+              >
                 <button
                   type="button"
                   disabled={checked || !filled}
                   onClick={() => clear(i)}
                   aria-label={filled ? `Clear ${label}` : `${label}, empty`}
-                  className={`flex min-h-[76px] min-w-[86px] items-center justify-center answer-tile px-2.5 py-1.5 text-center text-[14px] leading-tight font-semibold [overflow-wrap:anywhere] sm:min-w-[96px] ${tone}`}
+                  className={`flex items-center justify-center answer-tile px-3 py-2 text-center text-[14px] leading-snug font-semibold [overflow-wrap:anywhere] ${
+                    stackOnMobile
+                      ? 'min-h-[54px] w-full sm:min-h-[76px] sm:min-w-[96px]'
+                      : 'min-h-[76px] min-w-[86px] sm:min-w-[96px]'
+                  } ${tone}`}
                 >
                   {filled && (
                     <span>
@@ -59,7 +96,9 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                     </span>
                   )}
                 </button>
-                <span className="font-plain text-[13px] font-medium text-text2">{label}</span>
+                <span className="text-center font-plain text-[13px] font-medium text-text2">
+                  {label}
+                </span>
               </div>
             </li>
           )
@@ -70,11 +109,11 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
           const piece = screen.tray[t]
           if (!piece) return null
           return (
-            <li key={t}>
+            <li key={t} className="max-w-full">
               {used.has(t) ? (
                 <span
                   aria-hidden="true"
-                  className="block h-11 rounded-lg border-2 border-border bg-border/40 px-3 text-[15px] font-medium leading-[41px] text-transparent"
+                  className="inline-flex min-h-11 max-w-full items-center justify-center rounded-lg border-2 border-border bg-border/40 px-3 py-2 text-center text-[15px] leading-snug font-medium text-transparent"
                 >
                   {piece.text}
                 </span>
@@ -83,7 +122,7 @@ export function BuildScreen({ screen, answer, onAnswer, checked }: QProps<'build
                   type="button"
                   disabled={checked || nextEmpty < 0}
                   onClick={() => fill(t)}
-                  className="h-11 rounded-lg border-2 border-border-strong bg-surface px-3 text-[15px] font-medium hover:border-blue disabled:opacity-60"
+                  className="inline-flex min-h-11 max-w-full items-center justify-center rounded-lg border-2 border-border-strong bg-surface px-3 py-2 text-center text-[15px] leading-snug font-medium hover:border-blue disabled:opacity-60"
                 >
                   {piece.text}
                 </button>
