@@ -3,7 +3,7 @@
   "overview": [
     "When a Dashbite order is placed, many parts of the company care. The kitchen needs to start cooking, dispatch needs to find a courier, the customer needs an email, loyalty needs to add points, and analytics wants to count it. If checkout calls each of them in turn, every new feature means editing checkout, and any one slow listener slows everything.",
     "Publish/subscribe turns this around. Checkout publishes a single fact, “order placed”, to a topic, and every interested service subscribes and gets its own copy. In this lesson you will learn the difference between queues that hand each message to one worker and topics that hand each message to every subscriber, and between commands that ask for something to be done and events that announce what already happened.",
-    "You will also design an event payload that will survive years of change, see why each subscriber should have its own queue so that one slow listener cannot hurt the rest, and look at log-based systems such as Kafka, where events are kept for days and a brand-new service can replay history to catch up."
+    "You will also design an event payload that will survive years of change, see how giving each subscriber its own queue, or its own read position in a shared log, stops one slow listener from hurting the rest, and look at log-based systems such as Kafka, where events are kept for days and a brand-new service can replay history to catch up."
   ],
   "screens": [
     {
@@ -135,7 +135,7 @@
     {
       "id": "s09",
       "type": "concept",
-      "text": "Usually each subscriber gets its own queue fed by the topic. A slow subscriber's backlog then stays its own problem.",
+      "text": "In classic brokers such as RabbitMQ or SNS with SQS, each subscriber gets its own queue fed by the topic. A slow subscriber's backlog then stays its own problem.",
       "visual": {
         "template": "diagram",
         "aspect": 2.4,
@@ -218,7 +218,7 @@
     {
       "id": "s14",
       "type": "concept",
-      "text": "Log-based systems like Kafka keep events after delivery. Each consumer tracks its own position, so it can rewind and replay.",
+      "text": "Log-based systems like Kafka keep one shared log instead, and keep events after delivery. Each consumer group tracks its own offset, so a slow one just lags behind, and any of them can rewind and replay.",
       "visual": {
         "template": "split",
         "panels": [
@@ -250,7 +250,7 @@
         "Queues share work among workers; topics share news with every subscriber.",
         "Commands ask for action; events state facts in the past tense.",
         "Publishers don't know subscribers, so new listeners need no publisher change.",
-        "A queue per subscriber isolates slow listeners; logs let consumers replay."
+        "A queue per subscriber, or an offset per consumer group, isolates slow listeners; logs also allow replay."
       ]
     }
   ]
