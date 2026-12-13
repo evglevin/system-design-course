@@ -3,14 +3,12 @@ import { ArrowRight, ChevronDown, Moon, Settings, Sun } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { lessons } from '~/content/track'
 import { useProgress } from '~/lib/progress'
-import { SITE_NAME } from '~/lib/site'
 import { toggleTheme } from '~/lib/theme'
-import { LogoMark } from './Logo'
 import { ProgressRing } from './ProgressRing'
 import { SettingsDialog } from './SettingsDialog'
 
-const flatIcon =
-  'flex size-10 shrink-0 items-center justify-center rounded-lg text-text2 transition-colors hover:bg-bg hover:text-text'
+const toolbarButton =
+  'flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium text-text2 transition-colors hover:bg-bg hover:text-text'
 
 // The roadmap adds unit shortcuts to the shared course menu.
 export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) => ReactNode }) {
@@ -91,32 +89,17 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
             tabIndex={-1}
             className="course-panel animate-pop-in absolute top-[calc(100%+10px)] right-0 w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-[var(--shadow-pop)] focus:outline-none"
           >
-            <div className="flex items-center gap-1 border-b border-border py-2 pr-2 pl-4">
-              <Link
-                to="/"
-                onClick={close}
-                className="course-home flex min-w-0 flex-1 items-center gap-2.5"
-              >
-                <LogoMark size={28} />
-                <span className="truncate text-[15px] font-semibold tracking-[-0.2px]">
-                  {SITE_NAME}
+            <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-border p-2">
+              <button type="button" onClick={toggleTheme} className={toolbarButton}>
+                {/* Both labels render and CSS picks one, so prerendered HTML is right for either theme. */}
+                <span className="contents dark:hidden">
+                  <Moon size={18} strokeWidth={1.75} aria-hidden="true" />
+                  Dark theme
                 </span>
-              </Link>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className={flatIcon}
-                aria-label="Toggle dark theme"
-                title="Toggle dark theme"
-              >
-                {/* Both icons render and CSS picks one, so prerendered HTML is right for either theme. */}
-                <Moon size={20} strokeWidth={1.75} className="dark:hidden" aria-hidden="true" />
-                <Sun
-                  size={20}
-                  strokeWidth={1.75}
-                  className="hidden dark:block"
-                  aria-hidden="true"
-                />
+                <span className="hidden dark:contents">
+                  <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
+                  Light theme
+                </span>
               </button>
               <button
                 type="button"
@@ -124,11 +107,10 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
                   close()
                   setSettingsOpen(true)
                 }}
-                className={flatIcon}
-                aria-label="Settings"
-                title="Settings"
+                className={toolbarButton}
               >
-                <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
+                <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
+                Settings
               </button>
             </div>
 

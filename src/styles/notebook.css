@@ -27,10 +27,13 @@
   translate: 0 2px;
   box-shadow: none;
 }
+/* The panel stays put and only the list under the theme/settings row scrolls, so the
+   scrollbar sits below that row instead of running through the rounded corners. */
 .course-panel {
+  display: flex;
+  flex-direction: column;
   max-height: calc(100dvh - var(--top) - 70px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-radius: 16px;
   border: 2px solid var(--pen);
   color: var(--pen);
@@ -39,7 +42,12 @@
   font-family: var(--font-plain);
 }
 .course-details {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .course-summary {
   margin-inline: 5px;
@@ -165,11 +173,6 @@
   .course-progress {
     padding-inline: 8px;
     gap: 6px;
-  }
-}
-@media (max-width: 360px) {
-  .course-home img {
-    display: none;
   }
 }
 

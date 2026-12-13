@@ -3,6 +3,7 @@ export const SITE_URL = (
   import.meta.env.VITE_SITE_URL ?? 'https://systemdesign.evgenylevin.com'
 ).replace(/\/$/, '')
 export const SITE_NAME = 'System Design Course'
+export const SITE_REPO_URL = 'https://github.com/evglevin/system-design-course'
 export const SITE_DESCRIPTION =
   'A free, interactive system design course: 126 short lessons on caching, sharding, queues, storage, APIs, resilience, consistency, databases, consensus, streams, location, real-time features and media.'
 

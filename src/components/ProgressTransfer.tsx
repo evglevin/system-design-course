@@ -1,5 +1,12 @@
-import { Check, Copy } from 'lucide-react'
-import { useRef, useState } from 'react'
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Check,
+  ChevronRight,
+  ClipboardPaste,
+  Copy,
+} from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
 import { lessons, retiredBits } from '~/content/track'
 import { replaceProgress, useProgress } from '~/lib/progress'
 import { decodeProgress, encodeProgress } from '~/lib/progressCode'
@@ -28,14 +35,56 @@ export function ProgressTransfer({ onDone }: { onDone: () => void }) {
   if (mode === 'copy') return <CopyCode onBack={() => setMode('idle')} />
   if (mode === 'enter') return <EnterCode onBack={() => setMode('idle')} onDone={onDone} />
   return (
-    <div className="flex gap-2">
-      <button type="button" onClick={() => setMode('copy')} className={secondary}>
-        Copy progress code
-      </button>
-      <button type="button" onClick={() => setMode('enter')} className={secondary}>
-        Enter progress code
-      </button>
+    <div className="divide-y divide-border overflow-hidden rounded-xl border-2 border-border-strong">
+      <TransferRow
+        icon={<ArrowUpFromLine size={18} />}
+        title="Copy progress code"
+        hint="Take your progress to another device"
+        onClick={() => setMode('copy')}
+      />
+      <TransferRow
+        icon={<ArrowDownToLine size={18} />}
+        title="Enter progress code"
+        hint="Bring progress from another device"
+        onClick={() => setMode('enter')}
+      />
     </div>
+  )
+}
+
+function TransferRow({
+  icon,
+  title,
+  hint,
+  onClick,
+}: {
+  icon: ReactNode
+  title: string
+  hint: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover"
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-light text-blue"
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold leading-tight">{title}</span>
+        <span className="mt-0.5 block text-sm leading-tight text-text3">{hint}</span>
+      </span>
+      <ChevronRight
+        size={18}
+        aria-hidden="true"
+        className="shrink-0 text-text3 transition-transform group-hover:translate-x-0.5"
+      />
+    </button>
   )
 }
 
@@ -210,8 +259,9 @@ function EnterCode({ onBack, onDone }: { onBack: () => void; onDone: () => void 
         <button
           type="button"
           onClick={paste}
-          className="h-11 shrink-0 rounded-xl border-2 border-border-strong px-4 font-semibold"
+          className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border-2 border-border-strong px-4 font-semibold"
         >
+          <ClipboardPaste size={18} aria-hidden="true" />
           Paste
         </button>
       </div>
