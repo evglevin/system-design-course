@@ -184,7 +184,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
         <main
           key={`${pos}-${step.attempt}`}
           className={`animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center justify-start px-5 py-7 md:max-w-[760px] md:justify-center md:px-10 ${
-            screen.type === 'concept' ? 'gap-12 sm:gap-20' : 'gap-7 sm:gap-10'
+            screen.type === 'concept' ? 'gap-12 sm:gap-20' : 'gap-7 sm:gap-14'
           }`}
         >
           <div className="w-full text-center">
