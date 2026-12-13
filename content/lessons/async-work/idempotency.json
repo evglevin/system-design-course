@@ -57,16 +57,16 @@
     {
       "id": "s04",
       "type": "order",
-      "prompt": "Put the server's handling of a keyed request in order.",
+      "prompt": "A request arrives with a key the server has never seen. Put its handling in order.",
       "items": [
-        "Request arrives with a key",
         "Look the key up in the key store",
-        "New key: process, save the response",
-        "Seen key: return the saved response"
+        "Not found: process the order",
+        "Save the response under the key",
+        "Send the response to the client"
       ],
       "check": {
-        "right": { "title": "Exactly", "body": "The first request does the work; every repeat gets the stored answer." },
-        "wrong": { "body": "Check the key first. Unknown keys are processed and their response stored; known keys get that stored response." }
+        "right": { "title": "Exactly", "body": "The response is saved before it's sent, so any retry finds the stored answer instead of charging again." },
+        "wrong": { "body": "Check the key first. A new key means do the work, then save the response before sending it, so retries can get it back." }
       }
     },
     {

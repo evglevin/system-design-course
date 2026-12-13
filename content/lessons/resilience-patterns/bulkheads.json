@@ -229,17 +229,16 @@
     {
       "id": "s16",
       "type": "order",
-      "prompt": "Put a call through a bulkhead in order.",
+      "prompt": "The pool has a free slot. Put the call through the bulkhead in order.",
       "items": [
         "Checkout needs recommendations",
-        "Try to take a slot",
-        "No slot: return the fallback",
-        "Slot taken: call with a timeout",
-        "Release the slot"
+        "Take a slot from the pool",
+        "Call recommendations with a timeout",
+        "Release the slot, even if the call failed"
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Try for a slot, fall back if none, otherwise call with a timeout and always release." },
-        "wrong": { "body": "Ask for a slot; without one, fall back. With one, call with a timeout, then release it." }
+        "right": { "title": "Nice!", "body": "Take a slot, call with a timeout, and always give the slot back." },
+        "wrong": { "body": "Take a slot first, then call with a timeout. Release it afterwards, success or failure, or the pool slowly runs dry." }
       }
     },
     {
