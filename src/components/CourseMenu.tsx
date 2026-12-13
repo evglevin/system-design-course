@@ -62,7 +62,7 @@ export function CourseMenu({ renderUnits }: { renderUnits?: (close: () => void) 
     <>
       <div
         ref={rootRef}
-        className="fixed top-[max(12px,env(safe-area-inset-top))] right-[max(12px,calc((100vw-1180px)/2+24px))] z-30"
+        className="fixed top-[var(--top)] right-[max(12px,calc((100vw-1180px)/2+24px))] z-30"
       >
         <button
           ref={triggerRef}

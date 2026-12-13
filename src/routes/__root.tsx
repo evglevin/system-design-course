@@ -62,7 +62,6 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <div className="status-bar-backdrop" aria-hidden="true" />
         {children}
         <Analytics />
         <SpeedInsights />

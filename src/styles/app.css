@@ -12,6 +12,8 @@
 
 /* Shared graph paper and ink palette. */
 :root {
+  /* Where page content starts: below the status bar and notch. */
+  --top: max(12px, env(safe-area-inset-top));
   --hand: "Shantell Sans Variable", cursive;
   --grid: #4430a00d;
   --marker: #ffe584;
@@ -45,6 +47,16 @@
   --shadow-pop: 0 12px 32px -16px #26224440;
   /* Outline ink for buttons: dark on paper, light on the dark page. */
   --edge-ink: #262244;
+}
+
+/*
+ * Installed on the iPhone Home Screen, iOS 26 blurs a band below the status bar, and that band
+ * reaches past the safe-area inset. Start content below it so the header stays sharp.
+ */
+@media (display-mode: standalone) {
+  :root {
+    --top: calc(env(safe-area-inset-top) + 40px);
+  }
 }
 
 .dark {
@@ -125,20 +137,6 @@
   }
   button {
     cursor: pointer;
-  }
-  /*
-   * A solid strip under the status bar. With nothing fixed at the top edge, iOS 26 lays a soft
-   * blur over the top of the page in a Home Screen web app, smearing the header. A fixed,
-   * full-width bar there makes it use this colour instead, and content scrolls under it cleanly.
-   * Zero height where there is no top inset.
-   */
-  .status-bar-backdrop {
-    position: fixed;
-    inset: 0 0 auto;
-    z-index: 40;
-    height: env(safe-area-inset-top);
-    background: var(--bg);
-    pointer-events: none;
   }
   button:disabled {
     cursor: default;
