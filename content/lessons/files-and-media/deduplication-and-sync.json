@@ -131,6 +131,14 @@
       "id": "s10",
       "type": "choice",
       "prompt": "How does the server know the laptop's edit conflicts?",
+      "visual": {
+        "template": "log",
+        "title": "sync server",
+        "lines": [
+          { "time": "11:00", "text": "tablet: update price-list.pdf from v6 → v7 ✓" },
+          { "time": "11:20", "level": "warn", "text": "laptop: update price-list.pdf from v6 → conflict" }
+        ]
+      },
       "options": [
         "Its update says it's based on v6, but the file is already at v7",
         "The laptop's clock is behind",

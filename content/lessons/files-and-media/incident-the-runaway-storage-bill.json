@@ -112,6 +112,16 @@
       "id": "s08",
       "type": "choice",
       "prompt": "What's the pipeline bug?",
+      "visual": {
+        "template": "log",
+        "title": "video-pipeline",
+        "lines": [
+          { "time": "Oct 12 19:02", "text": "chunk 7 → renditions/9f1c-random.mp4" },
+          { "time": "Oct 12 19:02", "level": "error", "text": "worker lost; retrying chunk 7" },
+          { "time": "Oct 12 19:03", "text": "chunk 7 → renditions/41aa-random.mp4" },
+          { "time": "Oct 12 19:03", "level": "warn", "text": "9f1c-random.mp4 left behind" }
+        ]
+      },
       "options": [
         "Each retry writes to a new random key, so failed attempts leave orphans",
         "Retries are too slow",

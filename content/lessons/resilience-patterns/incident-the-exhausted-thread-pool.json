@@ -38,6 +38,16 @@
       "id": "s03",
       "type": "choice",
       "prompt": "Recommendations are optional on the checkout page. Why is checkout itself failing?",
+      "visual": {
+        "template": "log",
+        "title": "checkout-service",
+        "lines": [
+          { "time": "19:05:10", "level": "warn", "text": "recommendations p99 latency 12 s" },
+          { "time": "19:08:40", "level": "warn", "text": "recommendations p99 latency 30 s (timeout)" },
+          { "time": "19:10:02", "level": "error", "text": "worker pool exhausted: 200/200 busy" },
+          { "time": "19:10:03", "level": "error", "text": "POST /checkout rejected: no free worker" }
+        ]
+      },
       "options": [
         "Slow recommendation calls hold every worker thread",
         "Recommendations returned errors to customers",

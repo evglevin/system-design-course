@@ -168,6 +168,17 @@
       "id": "s10",
       "type": "choice",
       "prompt": "How do you stop the flicker?",
+      "visual": {
+        "template": "log",
+        "title": "presence:courier:812",
+        "lines": [
+          { "time": "19:40:00", "text": "online" },
+          { "time": "19:40:12", "level": "warn", "text": "offline" },
+          { "time": "19:40:15", "text": "online" },
+          { "time": "19:40:31", "level": "warn", "text": "offline" },
+          { "time": "19:40:33", "text": "online" }
+        ]
+      },
       "options": [
         "Show online at once, but wait a grace period before showing offline",
         "Hide presence for this courier",

@@ -38,6 +38,16 @@
       "id": "s03",
       "type": "choice",
       "prompt": "Why did worker-b get message 881 while worker-a still had it?",
+      "visual": {
+        "template": "log",
+        "title": "payments-worker",
+        "lines": [
+          { "time": "20:01:00", "level": "info", "text": "worker-a: received msg 881 (order 90211)" },
+          { "time": "20:01:30", "level": "warn", "text": "worker-b: received msg 881 (order 90211)" },
+          { "time": "20:01:36", "level": "info", "text": "worker-a: charge ok, ack" },
+          { "time": "20:02:05", "level": "info", "text": "worker-b: charge ok, ack" }
+        ]
+      },
       "options": [
         "The visibility timeout ran out before worker-a acked",
         "The producer sent the message twice",

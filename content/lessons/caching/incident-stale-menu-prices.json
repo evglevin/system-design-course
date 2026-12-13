@@ -153,7 +153,38 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "What's the most likely cause?",
+      "prompt": "Cached menu prices differ from the database for every restaurant. What's the most likely cause?",
+      "visual": {
+        "template": "table",
+        "columns": [
+          "Restaurant",
+          "Cache",
+          "Database"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Taco Loco",
+              "€9.50",
+              "€11.00"
+            ]
+          },
+          {
+            "cells": [
+              "Pizza Roma",
+              "€14.00",
+              "€15.50"
+            ]
+          },
+          {
+            "cells": [
+              "Sushi Go",
+              "€18.00",
+              "€19.80"
+            ]
+          }
+        ]
+      },
       "options": [
         "The database changed but cached menus weren't invalidated",
         "The cache server is down",

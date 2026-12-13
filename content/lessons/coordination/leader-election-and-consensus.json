@@ -166,7 +166,7 @@
     {
       "id": "s09",
       "type": "choice",
-      "prompt": "In this 5-node cluster, the leader and followers A and B have stored entry 42. Is it committed?",
+      "prompt": "In a 5-node cluster, the leader and followers A and B have stored entry 42. Is it committed?",
       "options": ["Yes: 3 of 5 is a majority", "No: all 5 must have it", "Only after C confirms"],
       "answer": 0,
       "check": {

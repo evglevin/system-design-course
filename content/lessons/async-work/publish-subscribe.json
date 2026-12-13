@@ -157,7 +157,7 @@
     {
       "id": "s10",
       "type": "choice",
-      "prompt": "Analytics is down for an hour. What happens to kitchen notifications?",
+      "prompt": "Kitchen and analytics each have their own queue fed by the topic. Analytics is down for an hour. What happens to kitchen notifications?",
       "options": [
         "Nothing; only the analytics queue builds up",
         "They stop until analytics returns",

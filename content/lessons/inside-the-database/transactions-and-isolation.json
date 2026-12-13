@@ -96,6 +96,16 @@
       "id": "s07",
       "type": "choice",
       "prompt": "What's the simplest fix for the lost credit?",
+      "visual": {
+        "template": "log",
+        "title": "customer 481 credit",
+        "lines": [
+          { "time": "10:00:00.010", "level": "info", "text": "agent A reads credit = 10" },
+          { "time": "10:00:00.012", "level": "info", "text": "agent B reads credit = 10" },
+          { "time": "10:00:00.020", "level": "info", "text": "agent A writes credit = 15" },
+          { "time": "10:00:00.025", "level": "error", "text": "agent B writes credit = 15 (A's +5 lost)" }
+        ]
+      },
       "options": [
         "Let the database do it: `UPDATE ... SET credit = credit + 5`",
         "Ask agents not to work at the same time",

@@ -63,6 +63,15 @@
       "id": "s05",
       "type": "choice",
       "prompt": "Why was Chef Rosa's post fanned out on write?",
+      "visual": {
+        "template": "log",
+        "title": "feed-fanout",
+        "lines": [
+          { "time": "20:05:02", "text": "post p_120044 by chef:rosa" },
+          { "time": "20:05:02", "text": "followers (nightly count): 41,200 → fan-out on write" },
+          { "time": "20:05:09", "level": "warn", "text": "enqueued 2,914,380 feed updates" }
+        ]
+      },
       "options": [
         "The decision used last night's follower count of 41,200, below the 1M threshold",
         "The hybrid design was turned off",

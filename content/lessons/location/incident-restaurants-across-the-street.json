@@ -52,6 +52,15 @@
       "id": "s04",
       "type": "choice",
       "prompt": "What did “query only the customer's cell” break?",
+      "visual": {
+        "template": "log",
+        "title": "deploys",
+        "lines": [
+          { "time": "Fri 16:40", "text": "search v52: cache nearby results per geohash cell" },
+          { "time": "Fri 16:40", "text": "search v52: query only the customer's cell (cells ≈ radius)" },
+          { "time": "Fri 16:55", "text": "p95 latency 180 ms → 35 ms" }
+        ]
+      },
       "options": [
         "Customers near a cell edge stopped seeing restaurants just over the boundary",
         "Caching made results stale",

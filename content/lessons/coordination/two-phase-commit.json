@@ -122,6 +122,25 @@
       "id": "s06",
       "type": "true_false",
       "statement": "The in-doubt wallet database can safely decide to abort on its own after a timeout.",
+      "visual": {
+        "template": "log",
+        "title": "two-phase commit tx 7731",
+        "lines": [
+          { "time": "19:20:01.10", "level": "info", "text": "orders DB: prepared, voted yes" },
+          { "time": "19:20:01.11", "level": "info", "text": "wallet DB: prepared, voted yes" },
+          { "time": "19:20:01.12", "level": "error", "text": "coordinator crashed" },
+          {
+            "time": "19:20:30.00",
+            "level": "warn",
+            "text": "wallet DB: tx 7731 in doubt, locks held"
+          },
+          {
+            "time": "19:24:10.00",
+            "level": "warn",
+            "text": "orders DB: 412 transactions waiting on locks"
+          }
+        ]
+      },
       "answer": false,
       "check": {
         "right": {

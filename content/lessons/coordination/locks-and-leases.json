@@ -126,6 +126,21 @@
       "id": "s07",
       "type": "choice",
       "prompt": "What went wrong?",
+      "visual": {
+        "template": "log",
+        "title": "payout workers",
+        "lines": [
+          { "time": "02:00:00", "level": "info", "text": "A acquires lease (30 s)" },
+          { "time": "02:00:05", "level": "warn", "text": "A pauses: 40 s garbage collection" },
+          { "time": "02:00:30", "level": "info", "text": "lease expires; B acquires it" },
+          { "time": "02:00:31", "level": "info", "text": "B starts paying restaurants" },
+          {
+            "time": "02:00:45",
+            "level": "error",
+            "text": "A wakes, continues paying (lease long gone)"
+          }
+        ]
+      },
       "options": [
         "A's lease expired during the pause, but A had no way to notice",
         "The lock service gave two leases at once",

@@ -99,6 +99,16 @@
       "id": "s07",
       "type": "choice",
       "prompt": "What's the root problem in the assignment code?",
+      "visual": {
+        "template": "log",
+        "title": "both on primary",
+        "lines": [
+          { "time": "t1", "level": "info", "text": "A reads: courier 41 free" },
+          { "time": "t2", "level": "info", "text": "B reads: courier 41 free" },
+          { "time": "t3", "level": "info", "text": "A sets courier 41 → order 551" },
+          { "time": "t4", "level": "error", "text": "B sets courier 41 → order 552 (overwrites)" }
+        ]
+      },
       "options": [
         "Check and claim are separate, non-atomic steps",
         "Couriers are too few",

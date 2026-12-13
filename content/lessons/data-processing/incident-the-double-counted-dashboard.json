@@ -80,6 +80,12 @@
       "id": "s06",
       "type": "choice",
       "prompt": "Why did reprocessing from midnight bill the morning's clicks again?",
+      "visual": {
+        "template": "code",
+        "title": "billing sink",
+        "language": "sql",
+        "code": "UPDATE budgets\nSET spent_clicks = spent_clicks + :delta\nWHERE restaurant = :r;"
+      },
       "options": [
         "Clicks since midnight were added to totals that already included them",
         "The new version counts each click twice",

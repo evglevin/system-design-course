@@ -92,6 +92,15 @@
       "id": "s07",
       "type": "true_false",
       "statement": "The database had the correct opening status the whole time.",
+      "visual": {
+        "template": "log",
+        "title": "cdc-connector",
+        "lines": [
+          { "time": "17:39", "level": "info", "text": "migration: ALTER TABLE restaurants ADD delivery_radius" },
+          { "time": "17:40", "level": "error", "text": "task restaurants-0: unknown field 'delivery_radius'" },
+          { "time": "17:40", "level": "error", "text": "task restaurants-0 FAILED; worker still RUNNING" }
+        ]
+      },
       "answer": true,
       "check": {
         "right": { "title": "Yes", "body": "Owners closed their restaurants normally. Only the derived copy stopped updating." },

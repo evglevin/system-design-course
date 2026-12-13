@@ -81,6 +81,16 @@
       "id": "s06",
       "type": "choice",
       "prompt": "Why doesn't the partition move to a healthy consumer and recover?",
+      "visual": {
+        "template": "table",
+        "columns": ["Setting", "Before", "After"],
+        "rows": [
+          { "cells": ["Events per poll", "500", "500"] },
+          { "cells": ["Time per event", "40 ms", "800 ms"] },
+          { "cells": ["Time per batch", "20 s", "400 s"] },
+          { "cells": ["Max poll interval", "300 s", "300 s"] }
+        ]
+      },
       "options": [
         "Every consumer gets the same 500-event batch and misses the same deadline",
         "Only one consumer has the PDF library",

@@ -103,6 +103,12 @@
       "id": "s08",
       "type": "choice",
       "prompt": "v318 went through a canary. Why did the canary pass?",
+      "visual": {
+        "template": "code",
+        "title": "POST /checkout response",
+        "language": "diff",
+        "code": "  \"order_id\": \"ord_981\",\n- \"payment_session\": \"ps_51f\",\n+ \"payment_session_id\": \"ps_51f\",\n  \"total\": 2450"
+      },
       "options": [
         "It compared only server errors and latency, which didn't change",
         "The canary was too small",
