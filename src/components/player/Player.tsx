@@ -173,23 +173,17 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
 
         <main
           key={`${pos}-${step.attempt}`}
-          className={`animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center px-5 py-7 md:max-w-[760px] md:px-10 ${
-            screen.type === 'concept'
-              ? 'justify-start gap-12 sm:gap-20 md:justify-center'
-              : 'justify-center gap-7 sm:gap-10'
+          className={`animate-screen-in mx-auto flex w-full max-w-[632px] flex-1 flex-col items-center justify-start px-5 py-7 md:max-w-[760px] md:justify-center md:px-10 ${
+            screen.type === 'concept' ? 'gap-12 sm:gap-20' : 'gap-7 sm:gap-10'
           }`}
         >
           <div className="w-full text-center">
             {step.attempt > 0 && <span className="marker-label">Try again</span>}
-            <h1 className={`lesson-prompt ${screen.type === 'concept' ? 'concept' : ''}`}>
+            <h1 className={`lesson-prompt ${question ? 'question' : ''}`}>
               <RichText text={heading} />
             </h1>
           </div>
-          <div
-            className={`flex w-full flex-col items-center justify-center ${
-              screen.type === 'concept' ? 'flex-1 md:flex-none' : ''
-            }`}
-          >
+          <div className="flex w-full flex-1 flex-col items-center justify-center md:flex-none">
             {screen.type === 'concept' && <VisualView visual={screen.visual} />}
             {screen.type === 'recap' && <RecapPoints points={screen.points} />}
             {question && answer && (

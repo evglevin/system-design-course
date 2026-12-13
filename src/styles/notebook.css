@@ -381,16 +381,14 @@
   transition: width 300ms;
 }
 .lesson-prompt {
-  margin: 18px auto 0;
-  font: 600 clamp(24px, 4vw, 32px) / 1.28 var(--hand);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.lesson-prompt.concept {
-  max-width: 540px;
+  margin: 18px 0 0;
   font: 450 clamp(21px, 3.6vw, 25px) / 1.45 var(--font-plain);
   text-align: left;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.lesson-prompt.question {
+  font-weight: 700;
 }
 .lesson-action {
   min-height: 50px;
@@ -399,8 +397,7 @@
 }
 /* Desktop: a wider column, like a lesson page rather than a phone screen. */
 @media (min-width: 768px) {
-  .lesson-prompt.concept {
-    max-width: 660px;
+  .lesson-prompt {
     font-size: 28px;
   }
   .lesson-action {
