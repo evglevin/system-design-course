@@ -12,6 +12,8 @@
 
 /* Shared graph paper and ink palette. */
 :root {
+  /* Tells the browser which theme is on, so native parts such as scrollbars match it. */
+  color-scheme: light;
   --hand: "Shantell Sans Variable", cursive;
   --grid: #4430a00d;
   --marker: #ffe584;
@@ -54,6 +56,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --grid: #aaa4f012;
   --marker: #fbd86e;
   --bg: #171827;
@@ -127,6 +130,8 @@
     -webkit-tap-highlight-color: transparent;
     /* How hand-drawn Shantell Sans looks, 0-100. */
     font-variation-settings: "INFM" 40;
+    /* A muted ink thumb on the page colour, instead of the browser's grey. */
+    scrollbar-color: color-mix(in srgb, var(--border-strong) 65%, transparent) var(--bg);
   }
   body {
     font-family: var(--font-sans);
