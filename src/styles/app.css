@@ -12,8 +12,6 @@
 
 /* Shared graph paper and ink palette. */
 :root {
-  /* Where page content starts: below the status bar and notch. */
-  --top: max(12px, env(safe-area-inset-top));
   --hand: "Shantell Sans Variable", cursive;
   --grid: #4430a00d;
   --marker: #ffe584;
@@ -47,16 +45,6 @@
   --shadow-pop: 0 12px 32px -16px #26224440;
   /* Outline ink for buttons: dark on paper, light on the dark page. */
   --edge-ink: #262244;
-}
-
-/*
- * Installed on the iPhone Home Screen, iOS 26 blurs a band below the status bar, and that band
- * reaches past the safe-area inset. Start content below it so the header stays sharp.
- */
-@media (display-mode: standalone) {
-  :root {
-    --top: calc(env(safe-area-inset-top) + 40px);
-  }
 }
 
 .dark {
