@@ -50,7 +50,7 @@ export function LessonDone({
               <span className="block text-xl text-text font-medium">{next.title}</span>
             </p>
             <Link
-              to="/$unit/$lesson"
+              to="/$unit/$lesson/play"
               params={{ unit: next.unitSlug, lesson: next.slug }}
               className="paper-action mt-4"
             >
