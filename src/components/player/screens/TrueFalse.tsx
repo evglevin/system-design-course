@@ -34,7 +34,7 @@ export function TrueFalseScreen({ screen, answer, onAnswer, checked }: QProps<'t
               className={`flex h-[76px] flex-col items-center justify-center gap-1.5 answer-tile transition-colors ${tone}`}
             >
               <t.icon size={22} strokeWidth={2} aria-hidden="true" />
-              <span className="font-hand text-xl [-webkit-text-stroke:0.35px]">{t.label}</span>
+              <span className="font-hand text-xl font-medium">{t.label}</span>
             </button>
           )
         })}

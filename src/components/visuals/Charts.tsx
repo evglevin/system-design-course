@@ -27,7 +27,7 @@ export function BarsVisual({ visual }: { visual: VisualOf<'bars'> }) {
           return (
             <div key={v.label} className="flex min-w-0 flex-1 flex-col items-center justify-end">
               <span
-                className={`mb-1.5 whitespace-nowrap ${dense ? 'text-sm font-semibold' : 'font-hand text-[17px] [-webkit-text-stroke:0.3px]'}`}
+                className={`mb-1.5 whitespace-nowrap ${dense ? 'text-sm font-semibold' : 'font-hand text-[17px] font-medium'}`}
                 style={{ color: c }}
               >
                 {formatValue(v.value)}

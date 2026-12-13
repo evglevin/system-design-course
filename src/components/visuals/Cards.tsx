@@ -39,10 +39,7 @@ export function SplitVisual({ visual }: { visual: VisualOf<'split'> }) {
             className="flex flex-col items-center gap-2 rounded-xl border-2 bg-surface px-2 py-3 text-center"
             style={{ borderColor: c }}
           >
-            <span
-              className="font-hand text-xl leading-tight [-webkit-text-stroke:0.35px]"
-              style={{ color: c }}
-            >
+            <span className="font-hand text-xl leading-tight font-medium" style={{ color: c }}>
               {p.label}
             </span>
             {p.items.map((item, i) => (
@@ -138,7 +135,7 @@ export function StepsVisual({ visual }: { visual: VisualOf<'steps'> }) {
       <Pill icon={visual.in.icon} label={visual.in.label} tint="accent" />
       <ArrowDown size={18} className="my-1 text-blue" aria-hidden="true" />
       <div className="note-card w-full px-4 py-3">
-        <p className="font-hand text-lg text-blue [-webkit-text-stroke:0.35px]">{visual.title}</p>
+        <p className="font-hand text-lg text-blue font-medium">{visual.title}</p>
         <ol className="mt-2 space-y-2.5">
           {visual.steps.map((s, i) => (
             <li key={s} className="flex items-center gap-2 text-[15px]">
@@ -245,9 +242,7 @@ export function AlertVisual({ visual }: { visual: VisualOf<'alert'> }) {
         <span className="ml-auto font-mono text-[12px]">{visual.time}</span>
       </div>
       <div className="px-3 py-3">
-        <p className="font-hand text-xl leading-snug [-webkit-text-stroke:0.35px]">
-          {visual.title}
-        </p>
+        <p className="font-hand text-xl leading-snug font-medium">{visual.title}</p>
         <p className="mt-1 font-mono text-[12px] text-text2">service: {visual.service}</p>
         {visual.detail && (
           <p className="mt-2 text-[14px] leading-snug text-text2">

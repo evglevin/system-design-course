@@ -1,10 +1,3 @@
-/* Official Latin subset from Excalidraw. License in /fonts/excalifont/OFL.txt. */
-@font-face {
-  font-family: Excalifont;
-  src: url("/fonts/excalifont/Excalifont-Regular.woff2") format("woff2");
-  font-display: swap;
-}
-
 .graph-paper {
   --top: max(12px, env(safe-area-inset-top));
   background-color: var(--bg);
@@ -142,8 +135,7 @@
   min-height: 44px;
   padding: 7px 18px;
   position: relative;
-  font: 400 17px / 1.2 var(--hand);
-  -webkit-text-stroke: 0.35px;
+  font: 500 17px / 1.2 var(--hand);
   border-radius: 12px;
   /* The outline ink. Dark ink would vanish on the dark page, so the dark theme draws it light,
      as it does around the track stickers. */
@@ -193,14 +185,13 @@
 
 .ink-title,
 .ink-subtitle {
-  font: 400 clamp(28px, 5vw, 37px) / 1.18 var(--hand);
-  -webkit-text-stroke: 0.75px;
+  font: 600 clamp(28px, 5vw, 37px) / 1.18 var(--hand);
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .ink-subtitle {
   font-size: clamp(23px, 4vw, 27px);
-  -webkit-text-stroke-width: 0.5px;
+  font-weight: 600;
 }
 .section-heading {
   font: 700 clamp(21px, 3.6vw, 24px) / 1.25 var(--font-sans);
@@ -294,8 +285,7 @@
   place-items: center;
   aspect-ratio: 1;
   color: var(--trail-ink, var(--violet));
-  font: 21px / 1 var(--hand);
-  -webkit-text-stroke: 0.5px;
+  font: 600 21px / 1 var(--hand);
   rotate: -6deg;
 }
 .pencil-circle {
@@ -361,7 +351,7 @@
 }
 .lesson-trail a[aria-current] .trail-marker {
   color: white;
-  -webkit-text-stroke: 0.65px;
+  font-weight: 600;
 }
 .lesson-trail a[aria-current] .pencil-circle {
   z-index: -1;
@@ -398,18 +388,14 @@
 }
 .lesson-prompt {
   margin: 18px auto 0;
-  font: 400 clamp(24px, 4vw, 32px) / 1.28 var(--hand);
-  -webkit-text-stroke: 0.55px;
+  font: 600 clamp(24px, 4vw, 32px) / 1.28 var(--hand);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .lesson-prompt.concept {
-  font-size: clamp(20px, 3.4vw, 26px);
-  line-height: 1.4;
-  -webkit-text-stroke-width: 0.25px;
-}
-.lesson-prompt .inline-code {
-  -webkit-text-stroke: 0;
+  max-width: 540px;
+  font: 450 clamp(20px, 3.4vw, 24px) / 1.45 var(--hand);
+  text-wrap: balance;
 }
 .lesson-action {
   min-height: 50px;
@@ -522,7 +508,7 @@
 }
 .pager-title {
   display: block;
-  -webkit-text-stroke: 0.35px;
+  font-weight: 500;
   text-wrap: balance;
 }
 .lesson-pager a:is(:hover, :focus-visible) .pager-title {

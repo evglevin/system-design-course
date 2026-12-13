@@ -20,8 +20,7 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  font: 400 calc(var(--unit-title-size) + 4px) / 1.1 var(--hand);
-  -webkit-text-stroke: 0.95px;
+  font: 600 calc(var(--unit-title-size) + 4px) / 1.1 var(--hand);
 }
 .course-wordmark {
   white-space: nowrap;
@@ -109,8 +108,7 @@
   grid-area: 1 / 2 / 4;
 }
 .unit-note-title h2 {
-  font: 400 var(--unit-title-size) / 1.12 var(--hand);
-  -webkit-text-stroke: 0.85px;
+  font: 600 var(--unit-title-size) / 1.12 var(--hand);
   text-wrap: balance;
   margin-top: 10px;
   scroll-margin-top: 148px;
@@ -294,8 +292,7 @@
   font: 400 15px var(--hand);
 }
 .lesson-note h3 {
-  font: 400 22px / 1.24 var(--hand);
-  -webkit-text-stroke: 0.45px;
+  font: 500 22px / 1.24 var(--hand);
   margin-top: 4px;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -379,7 +376,7 @@
 }
 @media (max-width: 680px) {
   .notebook-header h1 {
-    -webkit-text-stroke-width: 0.8px;
+    font-weight: 600;
     gap: 7px;
   }
   .notebook-header img {
@@ -436,7 +433,7 @@
     --unit-title-size: 27px;
   }
   .unit-note-title h2 {
-    -webkit-text-stroke-width: 0.6px;
+    font-weight: 600;
   }
   .unit-note p {
     font-size: 16px;

@@ -47,9 +47,7 @@ export function LessonDone({
           <>
             <p className="font-hand text-[17px] text-text2">
               Up next · {kindLabel(next)}
-              <span className="block text-xl text-text [-webkit-text-stroke:0.35px]">
-                {next.title}
-              </span>
+              <span className="block text-xl text-text font-medium">{next.title}</span>
             </p>
             <Link
               to="/$unit/$lesson"

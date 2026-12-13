@@ -5,7 +5,7 @@ import { RichText } from '~/components/RichText'
 import { RecapPoints } from '~/components/StudyPoints'
 import { VisualView } from '~/components/visuals/Visual'
 import { isQuestion, type QuestionScreen, type Screen } from '~/content/schema'
-import { kindLabel, type LessonMeta, neighbours } from '~/content/track'
+import { type LessonMeta, neighbours } from '~/content/track'
 import { markCompleted } from '~/lib/progress'
 import { Feedback } from './Feedback'
 import { type Answer, type AnswerOf, emptyAnswer, grade, isReady } from './grading'
@@ -173,10 +173,7 @@ export function Player({ meta, screens }: { meta: LessonMeta; screens: Screen[] 
           className="animate-screen-in flex flex-1 flex-col items-center justify-center gap-7 py-7 sm:gap-10"
         >
           <div className="w-full text-center">
-            <span className="marker-label">
-              {kindLabel(meta)}
-              {step.attempt > 0 && ' · Try again'}
-            </span>
+            {step.attempt > 0 && <span className="marker-label">Try again</span>}
             <h1 className={`lesson-prompt ${screen.type === 'concept' ? 'concept' : ''}`}>
               <RichText text={heading} />
             </h1>

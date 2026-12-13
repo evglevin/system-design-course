@@ -8,7 +8,7 @@ export function Feedback({ right, title, body }: { right: boolean; title?: strin
       className={`animate-sheet-in w-full rounded-xl border-2 px-4 py-3 shadow-[0_3px_var(--border)] ${right ? 'border-green bg-green-light' : 'border-red bg-red-light'}`}
     >
       <p
-        className={`flex items-center gap-1.5 font-hand text-xl [-webkit-text-stroke:0.4px] ${right ? 'text-green-deep' : 'text-red'}`}
+        className={`flex items-center gap-1.5 font-hand text-xl font-medium ${right ? 'text-green-deep' : 'text-red'}`}
       >
         {right ? (
           <Check size={20} strokeWidth={3} aria-hidden="true" />

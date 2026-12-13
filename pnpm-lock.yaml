@@ -188,6 +188,9 @@ importers:
       '@fontsource-variable/schibsted-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/shantell-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.2
         version: 5.3.2
@@ -391,6 +394,9 @@ packages:
 
   '@fontsource-variable/schibsted-grotesk@5.3.1':
     resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
+
+  '@fontsource-variable/shantell-sans@5.3.1':
+    resolution: {integrity: sha512-Ex9nuKuoMfckWivJBjgZZHFg+EcFx5NlbWmhvFRGv4JCmggI2s5NpG+yDrrb5Xo1cNytY472zU8d0brZl0ZY8w==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
@@ -1646,6 +1652,8 @@ snapshots:
     optional: true
 
   '@fontsource-variable/schibsted-grotesk@5.3.1': {}
+
+  '@fontsource-variable/shantell-sans@5.3.1': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 

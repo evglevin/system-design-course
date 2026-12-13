@@ -71,10 +71,7 @@ function LessonOverview() {
       <nav aria-label="Breadcrumb" className="mx-auto max-w-[1164px] pt-[var(--top)] pr-36 pl-4">
         <ol className="flex min-h-11 items-center gap-2 font-hand text-[17px] text-text2 sm:text-[19px]">
           <li>
-            <Link
-              to="/"
-              className="flex items-center gap-2 text-text [-webkit-text-stroke:0.35px] hover:text-blue"
-            >
+            <Link to="/" className="flex items-center gap-2 text-text font-medium hover:text-blue">
               <LogoMark size={34} /> Track
             </Link>
           </li>

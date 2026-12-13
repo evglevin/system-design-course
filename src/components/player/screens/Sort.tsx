@@ -40,7 +40,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
                 dragging ? 'border-dashed bg-blue-soft' : 'bg-surface'
               }`}
             >
-              <header className="flex items-center gap-1.5 font-hand text-lg [-webkit-text-stroke:0.3px] text-blue">
+              <header className="flex items-center gap-1.5 font-hand text-lg font-medium text-blue">
                 <Icon name={bin.icon} size={15} />
                 <span className="min-w-0 flex-1 leading-tight">{bin.label}</span>
                 <span>{items.length}</span>
@@ -118,7 +118,7 @@ export function SortScreen({ screen, answer, onAnswer, checked }: QProps<'sort'>
               disabled={checked || current === undefined}
               onClick={() => current !== undefined && place(current, b)}
               aria-label={`Send to ${bin.label}`}
-              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 font-hand text-base [-webkit-text-stroke:0.35px] text-blue transition-opacity disabled:opacity-40 ${
+              className={`flex min-h-12 items-center gap-2 answer-tile border-blue bg-blue-soft px-3 font-hand text-base font-medium text-blue transition-opacity disabled:opacity-40 ${
                 b === 0 ? 'justify-start' : 'justify-end'
               }`}
             >

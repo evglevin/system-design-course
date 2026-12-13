@@ -48,7 +48,7 @@ export interface Rect {
 }
 
 const LABEL_SIZE = 14
-/** Excalifont glyphs are a little wider than half an em. */
+/** Shantell Sans glyphs average half an em. */
 const LABEL_CHAR = 7
 
 /**
