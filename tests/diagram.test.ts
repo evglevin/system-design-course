@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { edgeLabelPosition } from '../src/components/visuals/Diagram'
+import { pillLines } from '../src/components/visuals/States'
 
 const centre = { x: 200, y: 100 }
 
@@ -44,5 +45,17 @@ describe('edgeLabelPosition', () => {
     expect(edgeLabelPosition(s, t, 'x', centre, [above, below])?.x).not.toBe(200)
     const wall = { x: 200, y: 50, w: 400, h: 100 }
     expect(edgeLabelPosition(s, t, 'x', centre, [wall])).toBeUndefined()
+  })
+})
+
+describe('pillLines', () => {
+  it('keeps short state labels on one line', () => {
+    expect(pillLines('healthy')).toEqual(['healthy'])
+    expect(pillLines('picked up')).toEqual(['picked up'])
+  })
+
+  it('wraps long labels at the space nearest the middle', () => {
+    expect(pillLines('replica promoted')).toEqual(['replica', 'promoted'])
+    expect(pillLines('stuck: retries')).toEqual(['stuck:', 'retries'])
   })
 })

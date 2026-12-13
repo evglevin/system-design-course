@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { isIconKey } from '../src/components/icons'
+import { wireLayout } from '../src/components/player/screens/Wire'
+import { boxWidth } from '../src/components/visuals/Diagram'
 import { lessonFileSchema, type Screen, trackSchema } from '../src/content/schema'
 
 const root = join(import.meta.dirname, '..', 'content')
@@ -92,6 +94,17 @@ describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
             line.length,
             `${s.id}: code line too long for phones: ${line}`,
           ).toBeLessThanOrEqual(48)
+      }
+      if (s.type === 'wire') {
+        // A 375px-wide phone leaves a 335px board; boxes must not touch there.
+        const { size, pos } = wireLayout(335, s.nodes)
+        const boxes = s.nodes.map((n) => ({ ...pos(n), w: boxWidth(size, n.label), n }))
+        for (const [i, a] of boxes.entries())
+          for (const b of boxes.slice(i + 1)) {
+            const apart =
+              Math.abs(a.x - b.x) - (a.w + b.w) / 2 >= 8 || Math.abs(a.y - b.y) - size >= 8
+            expect(apart, `${s.id}: ${a.n.label} and ${b.n.label} overlap on phones`).toBe(true)
+          }
       }
       if (s.type === 'match') {
         // Grading compares positions, so two identical right-hand tiles can't be told apart.

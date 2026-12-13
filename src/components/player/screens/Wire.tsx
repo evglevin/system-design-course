@@ -13,19 +13,25 @@ import type { QProps } from './types'
 
 const key = (e: { from: string; to: string }) => `${e.from}->${e.to}`
 
+/** Where each node sits in a wire board `width` px wide. */
+export function wireLayout(width: number, nodes: { x: number; y: number; label: string }[]) {
+  const height = Math.min(300, Math.max(220, width * 0.62))
+  const size = Math.max(56, nodeSize(width) + 6)
+  const pad = size / 2 + 6
+  const padX = Math.max(...nodes.map((n) => boxWidth(size, n.label))) / 2 + 6
+  const pos = (n: { x: number; y: number }): Point => ({
+    x: padX + n.x * (width - padX * 2),
+    y: pad + n.y * (height - pad * 2),
+  })
+  return { height, size, pos }
+}
+
 export function WireScreen({ screen, answer, onAnswer, checked }: QProps<'wire'>) {
   const ref = useRef<HTMLDivElement>(null)
   const width = useWidth(ref)
   const id = useId().replace(/:/g, '')
   const [from, setFrom] = useState<string>()
-  const height = Math.min(300, Math.max(220, width * 0.62))
-  const size = Math.max(56, nodeSize(width) + 6)
-  const pad = size / 2 + 6
-  const padX = Math.max(...screen.nodes.map((n) => boxWidth(size, n.label))) / 2 + 6
-  const pos = (n: { x: number; y: number }): Point => ({
-    x: padX + n.x * (width - padX * 2),
-    y: pad + n.y * (height - pad * 2),
-  })
+  const { height, size, pos } = wireLayout(width, screen.nodes)
   const byId = new Map(screen.nodes.map((n) => [n.id, n]))
   const wanted = new Set(screen.answer.map(key))
   const given = new Set(answer.edges.map(key))

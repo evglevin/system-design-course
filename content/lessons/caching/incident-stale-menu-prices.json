@@ -415,29 +415,29 @@
           "id": "db",
           "icon": "database",
           "label": "db",
-          "x": 0.12,
-          "y": 0.5
+          "x": 0.08,
+          "y": 0.15
         },
         {
           "id": "log",
           "icon": "log",
           "label": "change log",
-          "x": 0.42,
-          "y": 0.5
+          "x": 0.36,
+          "y": 0.85
         },
         {
           "id": "inv",
           "icon": "worker",
           "label": "invalidator",
-          "x": 0.68,
-          "y": 0.5
+          "x": 0.64,
+          "y": 0.15
         },
         {
           "id": "cache",
           "icon": "cache",
           "label": "cache",
           "x": 0.92,
-          "y": 0.5
+          "y": 0.85
         }
       ],
       "answer": [
