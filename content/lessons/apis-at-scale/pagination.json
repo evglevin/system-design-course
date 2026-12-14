@@ -179,12 +179,12 @@
       "options": [
         { "text": "A maximum page size the server enforces", "correct": true },
         { "text": "A stable sort with a unique tie-breaker", "correct": true },
-        { "text": "Opaque cursors", "correct": true },
+        { "text": "`OFFSET` for jumping deep into long lists", "correct": false },
         { "text": "An exact total count on every page of millions", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Counting millions of rows on every request is often slower than the page itself." },
-        "wrong": { "body": "Enforced limits, stable order and opaque cursors help. Exact totals on huge lists are expensive." }
+        "right": { "title": "Nice!", "body": "Enforced limits and a stable order help. `OFFSET` reads every skipped row, and exact totals on millions are often slower than the page itself." },
+        "wrong": { "body": "Enforce a page size and sort with a unique tie-breaker. Deep `OFFSET` and exact totals both get slower as the list grows." }
       }
     },
     {

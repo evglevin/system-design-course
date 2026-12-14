@@ -244,16 +244,16 @@
       "options": [
         { "text": "Outputs should be safe to write twice", "correct": true },
         { "text": "State and offsets must move together", "correct": true },
-        { "text": "Anything billed needs an independent check", "correct": true },
+        { "text": "Restart jobs with empty state, to be safe", "correct": false },
         { "text": "Never reset offsets under any circumstances", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Resetting offsets is fine when the output is idempotent and state matches."
+          "body": "Idempotent output and state that moves with offsets keep restarts correct. Empty state loses counts, and resets are fine when output is idempotent."
         },
         "wrong": {
-          "body": "Resets can be safe with idempotent output. The other three are the real lessons."
+          "body": "Make output safe to write twice and keep state with offsets. Throwing state away is unsafe; resetting offsets can be fine."
         }
       }
     },

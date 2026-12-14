@@ -217,13 +217,13 @@
       "prompt": "Which lessons apply beyond this incident?",
       "options": [
         { "text": "Optional calls shouldn't sit in the critical path", "correct": true },
-        { "text": "Timeouts should match how long the result is worth waiting for", "correct": true },
         { "text": "Each dependency needs its own limits", "correct": true },
+        { "text": "Longer timeouts give slow dependencies time to recover", "correct": false },
         { "text": "Bigger shared pools prevent this", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Isolate, bound and move optional work aside. Bigger pools only delay the failure." },
-        "wrong": { "body": "Keep optional calls out of the critical path, use short timeouts and per-dependency limits. Bigger pools don't fix it." }
+        "right": { "title": "Nice!", "body": "Isolate, bound and move optional work aside. Longer timeouts and bigger pools only hold threads longer and delay the failure." },
+        "wrong": { "body": "Keep optional calls out of the critical path and give each dependency its own limits. Longer timeouts and bigger pools let threads pile up for longer." }
       }
     },
     {

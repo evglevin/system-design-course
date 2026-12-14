@@ -274,15 +274,15 @@
       "options": [
         { "text": "Keep values small", "correct": true },
         { "text": "Use watches and caches, not per-request reads", "correct": true },
-        { "text": "Run an odd number of nodes across zones", "correct": true },
+        { "text": "An even number of nodes, for a clean majority", "correct": false },
         { "text": "Share it with every team's high-volume data", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "A small, quiet, well-placed cluster is a reliable one."
+          "body": "Small values and few reads keep it quiet. An odd size tolerates the same failures with one node fewer, and bulk data belongs elsewhere."
         },
-        "wrong": { "body": "Small values, watches, odd sizes across zones. Keep bulk data out." }
+        "wrong": { "body": "Keep values small and use watches. An even size adds a node without adding tolerance, and bulk data stays out." }
       }
     },
     {

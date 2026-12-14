@@ -50,17 +50,17 @@
       "prompt": "Which questions become easy when orders are event-sourced?",
       "options": [
         { "text": "What did order 5501 look like at 19:45?", "correct": true },
-        { "text": "How often do kitchens reject after accepting?", "correct": true },
         { "text": "Who changed the total, and when?", "correct": true },
+        { "text": "What will this customer order next week?", "correct": false },
         { "text": "Which restaurants are near me right now?", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "History, audit and past states come for free. Search still needs its own index."
+          "body": "History, audit and past states come for free. Events record what happened; predictions and location search need other tools."
         },
         "wrong": {
-          "body": "Events answer questions about history. Location search isn't one of them."
+          "body": "Events answer questions about what already happened to an order, not predictions or nearby restaurants."
         }
       }
     },

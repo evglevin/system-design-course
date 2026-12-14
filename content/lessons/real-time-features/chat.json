@@ -258,15 +258,15 @@
       "options": [
         { "text": "Partitioning by conversation ID", "correct": true },
         { "text": "Idempotency keys for retries", "correct": true },
-        { "text": "Pub/sub between WebSocket servers", "correct": true },
+        { "text": "One global sequence number across all chats", "correct": false },
         { "text": "Two-phase commit for every message", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Chat is mostly existing building blocks, combined carefully."
+          "body": "Chat is mostly existing building blocks. Order only matters within a conversation, and messages don't need 2PC."
         },
-        "wrong": { "body": "Partitioning, idempotency and pub/sub. Messages don't need 2PC." }
+        "wrong": { "body": "Partitioning and idempotency. Sequence numbers are per conversation, not global, and 2PC isn't needed." }
       }
     },
     {

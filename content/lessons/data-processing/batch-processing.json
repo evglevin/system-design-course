@@ -191,12 +191,12 @@
       "options": [
         { "text": "Daily restaurant ratings", "correct": true },
         { "text": "Monthly payout statements", "correct": true },
-        { "text": "Rebuilding the search index from scratch", "correct": true },
+        { "text": "Fraud checks on a card payment", "correct": false },
         { "text": "Showing a courier's position on a map", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Batch fits large, complete inputs where hours of delay are fine." },
-        "wrong": { "body": "Live positions need seconds. Ratings, statements and rebuilds can wait for the night." }
+        "right": { "title": "Nice!", "body": "Batch fits large, complete inputs where hours of delay are fine. Fraud checks and live positions need answers in seconds." },
+        "wrong": { "body": "Ratings and statements can wait for the night. Fraud checks and courier positions can't." }
       }
     },
     {

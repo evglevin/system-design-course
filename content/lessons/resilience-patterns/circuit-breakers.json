@@ -268,13 +268,13 @@
       "prompt": "Which are good circuit breaker practices?",
       "options": [
         { "text": "One breaker per dependency", "correct": true },
-        { "text": "Combine with timeouts and a fallback", "correct": true },
         { "text": "Alert when a breaker opens", "correct": true },
+        { "text": "Retry right away while the breaker is open", "correct": false },
         { "text": "Let breakers hide failures without anyone noticing", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Isolated, paired with timeouts and fallbacks, and visible." },
-        "wrong": { "body": "Breakers should be per dependency, paired with timeouts and fallbacks, and loud when they open." }
+        "right": { "title": "Nice!", "body": "Isolated per dependency and visible. An open breaker means fail fast, not retry, and silent breakers hide real outages." },
+        "wrong": { "body": "Use one breaker per dependency and alert when it opens. Retrying into an open breaker defeats it." }
       }
     },
     {

@@ -119,13 +119,13 @@
       "prompt": "Which are good reasons to split part of Dashbite into its own service?",
       "options": [
         { "text": "Its team must deploy independently", "correct": true },
-        { "text": "It needs very different scaling", "correct": true },
         { "text": "Its failures must not reach checkout", "correct": true },
+        { "text": "Its code has grown past 10,000 lines", "correct": false },
         { "text": "Network calls are faster than function calls", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Teams, scale and isolation, paid for with network calls." },
-        "wrong": { "body": "Network calls are slower. Split for independence, scaling or isolation." }
+        "right": { "title": "Nice!", "body": "Teams and isolation, paid for with network calls. A big codebase can be split into modules inside one service." },
+        "wrong": { "body": "Split for independent deploys or failure isolation. Size alone calls for modules, not services, and network calls are slower." }
       }
     },
     {

@@ -86,16 +86,16 @@
       "options": [
         { "text": "Compact binary messages and HTTP/2 connections", "correct": true },
         { "text": "Generated, typed clients in every language", "correct": true },
-        { "text": "Built-in deadlines and streaming", "correct": true },
+        { "text": "Responses cache by URL at a CDN", "correct": false },
         { "text": "Any browser can call it directly", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Efficiency, types and deadlines matter most for high-volume internal calls."
+          "body": "Efficiency and types matter most for high-volume internal calls. URL caching is REST's strength, and browsers need a proxy for gRPC."
         },
         "wrong": {
-          "body": "Compact messages, generated clients, deadlines and streaming are the wins. Browsers need a proxy."
+          "body": "Compact binary messages and generated clients are the wins. CDN caching by URL belongs to REST, and browsers can't call gRPC directly."
         }
       }
     },
@@ -234,17 +234,17 @@
       "options": [
         { "text": "Paginate large lists", "correct": true },
         { "text": "Use idempotency keys for unsafe retries", "correct": true },
-        { "text": "Evolve additively and tolerate unknown fields", "correct": true },
         { "text": "Pass deadlines down the call chain", "correct": true },
+        { "text": "Put a new version in the URL for every change", "correct": false },
         { "text": "gRPC needs no rate limits", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "The style is the envelope. Pagination, idempotency, evolution and deadlines are about what's inside."
+          "body": "The style is the envelope. Pagination, idempotency and deadlines are about what's inside. Additive changes need no new version, and every style still needs limits."
         },
         "wrong": {
-          "body": "Every style needs pagination, idempotency, safe evolution, deadlines and limits."
+          "body": "Every style needs pagination, idempotency, deadlines and rate limits. Additive changes don't need a new version."
         }
       }
     },

@@ -196,11 +196,11 @@
         { "text": "How will the data be read?", "correct": true },
         { "text": "How many writes per second?", "correct": true },
         { "text": "How fresh and consistent must reads be?", "correct": true },
-        { "text": "Which database is trending this year?", "correct": false }
+        { "text": "Which store has the best published benchmark?", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Read patterns, write volume and consistency needs decide. Fashion doesn't." },
-        "wrong": { "body": "Reads, writes and consistency needs drive the choice. Popularity is not a requirement." }
+        "right": { "title": "Nice!", "body": "Read patterns, write volume and consistency needs decide. A benchmark measures someone else's workload." },
+        "wrong": { "body": "Reads, writes and consistency needs drive the choice. A benchmark tests a workload that isn't yours." }
       }
     },
     {

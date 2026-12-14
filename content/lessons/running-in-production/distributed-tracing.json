@@ -192,16 +192,16 @@
       "options": [
         { "text": "Endpoint and status code", "correct": true },
         { "text": "Retry count", "correct": true },
-        { "text": "Payment provider's region", "correct": true },
+        { "text": "The full request body, for context", "correct": false },
         { "text": "The customer's card number", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Record what helps explain slowness and failures. Never secrets or card data."
+          "body": "Record what helps explain slowness and failures. Full bodies carry personal data and bloat traces, and card data never belongs there."
         },
         "wrong": {
-          "body": "Status, retries and routing help debugging. Card numbers must never be recorded."
+          "body": "Status and retries help debugging. Keep request bodies and card numbers out of spans."
         }
       }
     },

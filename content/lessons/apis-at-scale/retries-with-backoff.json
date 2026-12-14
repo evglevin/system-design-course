@@ -168,11 +168,11 @@
         { "text": "Only retry idempotent or keyed requests", "correct": true },
         { "text": "Exponential backoff with jitter", "correct": true },
         { "text": "Retry at one layer, not every layer", "correct": true },
-        { "text": "Retry forever until it works", "correct": false }
+        { "text": "Retry immediately so the customer waits less", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Safe to repeat, spread out, and not multiplied. Plus honouring Retry-After." },
-        "wrong": { "body": "Idempotency, backoff with jitter and a single retry layer are safe. Retrying forever is not." }
+        "right": { "title": "Nice!", "body": "Safe to repeat, spread out, and not multiplied. Instant retries hit a struggling service when it can least take them." },
+        "wrong": { "body": "Idempotency, backoff with jitter and a single retry layer are safe. Instant retries pile onto a service that's already struggling." }
       }
     },
     {

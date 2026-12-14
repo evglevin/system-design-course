@@ -241,17 +241,17 @@
       "prompt": "Which numbers belong on a reconciliation dashboard?",
       "options": [
         { "text": "Share of lines matched", "correct": true },
-        { "text": "Unmatched amount by category", "correct": true },
         { "text": "Age of the oldest unmatched line", "correct": true },
+        { "text": "Checkout's p99 latency", "correct": false },
         { "text": "Number of ledger tables", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Like queue age, the oldest unmatched line shows when something is stuck."
+          "body": "Match rate and age show when something is stuck. Checkout latency is about speed, not whether the books agree."
         },
         "wrong": {
-          "body": "Track match rate, unmatched amounts and how old the oldest mismatch is."
+          "body": "Track the match rate and how old the oldest mismatch is. Latency and table counts don't show mismatches."
         }
       }
     },

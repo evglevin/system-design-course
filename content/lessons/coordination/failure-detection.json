@@ -170,13 +170,13 @@
       "prompt": "Which make false failure alarms less likely?",
       "options": [
         { "text": "Timeouts longer than normal pauses", "correct": true },
-        { "text": "Adaptive suspicion levels", "correct": true },
         { "text": "Indirect probes through other nodes", "correct": true },
+        { "text": "Gossiping heartbeats instead of sending them to everyone", "correct": false },
         { "text": "Declaring a node dead after one missed heartbeat", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Patience, context and second opinions all reduce wrong accusations." },
-        "wrong": { "body": "Longer or adaptive timeouts and indirect probes help. One missed heartbeat is far too eager." }
+        "right": { "title": "Nice!", "body": "Patience and second opinions reduce wrong accusations. Gossip makes heartbeats cheap, but it doesn't make a paused node look any less dead." },
+        "wrong": { "body": "Longer timeouts and indirect probes help. Gossip cuts the cost of heartbeats, not false alarms, and one missed heartbeat is far too eager." }
       }
     },
     {

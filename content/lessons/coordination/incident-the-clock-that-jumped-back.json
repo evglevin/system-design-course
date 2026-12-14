@@ -321,17 +321,17 @@
       "prompt": "Which lessons apply beyond this incident?",
       "options": [
         { "text": "Wall clocks can go backwards; design for it", "correct": true },
-        { "text": "Durations and leases belong on the monotonic clock", "correct": true },
         { "text": "Leases need fencing for correctness", "correct": true },
+        { "text": "Durations should be measured with the wall clock", "correct": false },
         { "text": "NTP keeps every clock exactly right", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Time is an input that can be wrong. Code that depends on it must defend itself."
+          "body": "Time is an input that can be wrong. Durations belong on the monotonic clock, and leases need fencing."
         },
         "wrong": {
-          "body": "Clocks jump, durations need monotonic time, and leases need fencing. NTP isn't perfect."
+          "body": "Clocks jump, so leases need fencing. Measure durations on the monotonic clock, and don't trust NTP to be perfect."
         }
       }
     },

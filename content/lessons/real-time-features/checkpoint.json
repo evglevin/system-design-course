@@ -269,14 +269,14 @@
       "type": "multi",
       "prompt": "Which fixes stop one post from clogging every feed?",
       "options": [
-        { "text": "A live follower count at publish time", "correct": true },
         { "text": "A cap on fan-out per post", "correct": true },
         { "text": "A separate queue for large fan-outs", "correct": true },
+        { "text": "A bigger feed cache", "correct": false },
         { "text": "More workers on the shared queue", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "More workers would just move the flood into the feed cache." },
-        "wrong": { "body": "Fresh data, a cap and a bulkhead. More workers don't fix it." }
+        "right": { "title": "Nice!", "body": "Cap the burst and isolate it. More workers just push the flood into the cache, and a bigger cache doesn't stop one post clogging the queue." },
+        "wrong": { "body": "A cap and a bulkhead. More workers and a bigger cache don't stop one post flooding the queue." }
       }
     },
     {

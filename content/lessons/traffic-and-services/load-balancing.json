@@ -204,13 +204,13 @@
       "prompt": "Which of these keep the load balancer from being a single point of failure?",
       "options": [
         { "text": "Two or more balancer instances", "correct": true },
-        { "text": "Instances in different zones", "correct": true },
         { "text": "A shared address that moves to a healthy instance", "correct": true },
+        { "text": "Health checks on every backend server", "correct": false },
         { "text": "One very large balancer machine", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Redundancy, spread across zones, behind an address that can move. A big single box is still single." },
-        "wrong": { "body": "Run several instances in several zones behind a floating address or DNS. One big machine can still fail." }
+        "right": { "title": "Nice!", "body": "Redundancy behind an address that can move. Backend health checks handle dead app servers, not a dead balancer, and a big single box is still single." },
+        "wrong": { "body": "Run several balancer instances behind a floating address or DNS. Backend health checks don't replace a dead balancer, and one big machine can still fail." }
       }
     },
     {

@@ -191,12 +191,12 @@
       "options": [
         { "text": "Checkpoints with offsets and state together", "correct": true },
         { "text": "Transactional or idempotent output", "correct": true },
-        { "text": "A nightly comparison with batch", "correct": true },
+        { "text": "Turning off retries in the consumer", "correct": false },
         { "text": "A network that never redelivers", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Redelivery still happens. Its effect is made to happen once." },
-        "wrong": { "body": "You can't stop redelivery. Checkpoints, safe output and checks make its effect count once." }
+        "right": { "title": "Nice!", "body": "Redelivery still happens; its effect is made to happen once. Turning off retries just loses clicks." },
+        "wrong": { "body": "Checkpoints and safe output make redelivery count once. Without retries you'd lose events instead." }
       }
     },
     {

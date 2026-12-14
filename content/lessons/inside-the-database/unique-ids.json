@@ -67,16 +67,16 @@
       "options": [
         { "text": "Any machine, even an offline phone, can create one", "correct": true },
         { "text": "Collisions are so unlikely they're ignored in practice", "correct": true },
-        { "text": "They're 128 bits, longer than a 64-bit number", "correct": true },
+        { "text": "They need a central server to hand them out", "correct": false },
         { "text": "They sort by creation time", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "No coordination and practically unique, but long and in random order."
+          "body": "No coordination and practically unique, but in random order."
         },
         "wrong": {
-          "body": "UUIDv4s are random: easy to create anywhere, practically unique, 128 bits, not time-ordered."
+          "body": "UUIDv4s need no central server and practically never collide, but they aren't time-ordered."
         }
       }
     },

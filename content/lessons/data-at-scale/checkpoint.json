@@ -272,30 +272,19 @@
       "type": "multi",
       "prompt": "Which make failover safer?",
       "options": [
-        {
-          "text": "Fencing the old primary",
-          "correct": true
-        },
-        {
-          "text": "Several missed heartbeats before acting",
-          "correct": true
-        },
-        {
-          "text": "Clients finding the primary via DNS or a proxy",
-          "correct": true
-        },
-        {
-          "text": "Hardcoding the primary's IP",
-          "correct": false
-        }
+        { "text": "Fencing the old primary", "correct": true },
+        { "text": "Several missed heartbeats before acting", "correct": true },
+        { "text": "Clients finding the primary via DNS or a proxy", "correct": true },
+        { "text": "Promoting whichever replica answers first", "correct": false },
+        { "text": "Hardcoding the primary's IP", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Fencing prevents split brain, patience avoids false alarms, indirection lets clients move."
+          "body": "Fencing prevents split brain, patience avoids false alarms, indirection lets clients move. Promote the least-lagging replica, not the fastest to answer."
         },
         "wrong": {
-          "body": "Fencing, patient detection and indirection all help. A hardcoded IP can't move."
+          "body": "Fencing, patient detection and indirection all help. The first replica to answer may be far behind, and a hardcoded IP can't move."
         }
       }
     },

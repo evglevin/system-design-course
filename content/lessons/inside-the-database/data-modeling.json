@@ -28,12 +28,12 @@
       "options": [
         { "text": "Renaming the restaurant means updating thousands of rows", "correct": true },
         { "text": "Copies drift apart, like the misspelt address", "correct": true },
-        { "text": "Storage is wasted on repeated text", "correct": true },
-        { "text": "Orders can no longer be read", "correct": false }
+        { "text": "Reading an order now needs a join", "correct": false },
+        { "text": "Past order totals change whenever menu prices change", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Repeated facts are expensive to change and easy to get inconsistent." },
-        "wrong": { "body": "Duplicated facts cost storage, make updates huge, and drift out of sync." }
+        "right": { "title": "Nice!", "body": "Repeated facts are expensive to change and easy to get inconsistent. Copying them in saves a join, and a copy keeps the price as it was." },
+        "wrong": { "body": "Duplicated facts make updates huge and drift out of sync. Repeating them removes joins, and copied prices don't follow later changes." }
       }
     },
     {

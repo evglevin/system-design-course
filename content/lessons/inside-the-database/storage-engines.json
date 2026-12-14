@@ -219,17 +219,17 @@
       "prompt": "What does compaction achieve?",
       "options": [
         { "text": "Fewer files for each read to check", "correct": true },
-        { "text": "Old versions of a key are discarded", "correct": true },
         { "text": "Deleted keys and their tombstones are finally removed", "correct": true },
+        { "text": "New writes go straight into sorted files on disk", "correct": false },
         { "text": "Writes no longer need the write-ahead log", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Compaction keeps reads fast and space under control, at the cost of background disk work."
+          "body": "Compaction keeps reads fast and space under control. Writes still land in memory and the log first."
         },
         "wrong": {
-          "body": "It merges files, drops overwritten values and removes tombstones. The log is still needed."
+          "body": "It merges files and removes tombstones. New writes still go to the memtable and the write-ahead log."
         }
       }
     },

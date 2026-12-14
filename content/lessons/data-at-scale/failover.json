@@ -162,12 +162,12 @@
       "options": [
         { "text": "A DNS name that's updated", "correct": true },
         { "text": "A proxy that knows the current primary", "correct": true },
-        { "text": "A shared registry that tracks the current primary", "correct": true },
+        { "text": "Asking the old primary to forward writes to the new one", "correct": false },
         { "text": "The primary's IP hardcoded in config", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Any level of indirection works. A hardcoded IP means redeploying every app server to fail over." },
-        "wrong": { "body": "Clients need indirection: DNS, a proxy, or a shared registry. A hardcoded address can't move." }
+        "right": { "title": "Nice!", "body": "DNS or a proxy gives clients the indirection they need. The old primary may be dead, and a hardcoded IP means redeploying every app server." },
+        "wrong": { "body": "Clients need indirection: DNS or a proxy. The old primary can't forward anything if it has crashed, and a hardcoded IP can't move." }
       }
     },
     {

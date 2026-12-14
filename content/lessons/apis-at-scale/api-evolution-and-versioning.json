@@ -74,13 +74,13 @@
       "prompt": "Which are breaking in practice, even though they look small?",
       "options": [
         { "text": "Changing the default sort order", "correct": true },
-        { "text": "Rejecting input that used to be accepted", "correct": true },
         { "text": "Renaming an enum value", "correct": true },
+        { "text": "Adding a new field to a response", "correct": false },
         { "text": "Adding an optional query parameter", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Clients depend on behaviour, not just field names. Optional new inputs are safe." },
-        "wrong": { "body": "Sort order, validation and enum values are all things clients rely on. A new optional parameter breaks no one." }
+        "right": { "title": "Nice!", "body": "Clients depend on behaviour, not just field names. A new response field or optional parameter is additive." },
+        "wrong": { "body": "Sort order and enum values are things clients rely on. New fields and optional parameters are additive and break no one." }
       }
     },
     {

@@ -284,15 +284,15 @@
       "options": [
         { "text": "Finding restaurants near a customer", "correct": true },
         { "text": "Surge pricing per area", "correct": true },
-        { "text": "Caching nearby results", "correct": true },
-        { "text": "Storing customer passwords", "correct": false }
+        { "text": "Exact distance between two addresses", "correct": false },
+        { "text": "Turn-by-turn driving directions", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Cells are a shared language for anything tied to place."
+          "body": "Cells are a shared language for anything tied to an area. Exact distances and directions need coordinates and the road network."
         },
-        "wrong": { "body": "Search, pricing areas and caches all use cells. Passwords don't." }
+        "wrong": { "body": "Search and pricing areas both use cells. A cell is an area, so distances and directions need coordinates and roads." }
       }
     },
     {

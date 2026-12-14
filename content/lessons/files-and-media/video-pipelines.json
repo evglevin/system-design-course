@@ -174,13 +174,13 @@
       "prompt": "Which steps belong in the video pipeline?",
       "options": [
         { "text": "Checking the file really is a video", "correct": true },
-        { "text": "Generating a thumbnail", "correct": true },
         { "text": "Scanning for content that breaks the rules", "correct": true },
+        { "text": "Serving the original upload to every viewer", "correct": false },
         { "text": "Storing the video in the orders database", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Validate, transform and moderate before anyone can watch it." },
-        "wrong": { "body": "Validation, thumbnails and moderation. Never the orders database." }
+        "right": { "title": "Nice!", "body": "Validate and moderate before anyone watches, then serve transcoded renditions, not the raw upload." },
+        "wrong": { "body": "Validation and moderation. Viewers get transcoded renditions, never the original file." }
       }
     },
     {

@@ -151,11 +151,12 @@
         { "text": "Skip messages whose ID was already processed", "correct": true },
         { "text": "Make operations safe to repeat (idempotent), like “set status = paid”", "correct": true },
         { "text": "Record the message ID in the same transaction as the work", "correct": true },
+        { "text": "Acknowledge each message before doing the work", "correct": false },
         { "text": "Retry less often", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Dedup, idempotent writes, and atomically recording what you processed." },
-        "wrong": { "body": "Fewer retries just trade duplicates for losses. Dedup and idempotent, atomic processing are what work." }
+        "right": { "title": "Nice!", "body": "Dedup, idempotent writes, and atomically recording what you processed. Acking first or retrying less just turns duplicates into losses." },
+        "wrong": { "body": "Dedup and idempotent, atomic processing are what work. Acking early or retrying less trades duplicates for lost messages." }
       }
     },
     {

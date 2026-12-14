@@ -471,30 +471,18 @@
       "type": "multi",
       "prompt": "A deploy will drop 200,000 live connections. What keeps reconnects safe?",
       "options": [
-        {
-          "text": "Random delay before each client reconnects",
-          "correct": true
-        },
-        {
-          "text": "Draining connections gradually",
-          "correct": true
-        },
-        {
-          "text": "Resuming from the last event ID",
-          "correct": true
-        },
-        {
-          "text": "Everyone reconnecting immediately",
-          "correct": false
-        }
+        { "text": "Random delay before each client reconnects", "correct": true },
+        { "text": "Resuming from the last event ID", "correct": true },
+        { "text": "Every client reconnecting after exactly 5 seconds", "correct": false },
+        { "text": "Everyone reconnecting immediately", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Spread reconnects out and resume where each client left off."
+          "body": "Spread reconnects out randomly and resume where each client left off. A fixed delay just moves the stampede five seconds later."
         },
         "wrong": {
-          "body": "Jitter, gradual draining and resuming help. Instant reconnects cause a stampede."
+          "body": "Random delays and resuming from the last event ID help. A fixed timer keeps every client in step, so they still arrive at once."
         }
       }
     },

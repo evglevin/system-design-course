@@ -194,13 +194,13 @@
       "prompt": "Which protect email deliverability?",
       "options": [
         { "text": "SPF, DKIM and DMARC records set up", "correct": true },
-        { "text": "An easy unsubscribe link in marketing mail", "correct": true },
         { "text": "Removing addresses that bounce", "correct": true },
+        { "text": "Sending from a new IP address each day", "correct": false },
         { "text": "Sending marketing to everyone, opted in or not", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Authenticate, respect consent, and keep your lists clean." },
-        "wrong": { "body": "Authentication, unsubscribe links and clean lists. Unwanted mail hurts reputation." }
+        "right": { "title": "Nice!", "body": "Authenticate and keep lists clean. Reputation builds up on a stable sender, so rotating IPs looks like spam." },
+        "wrong": { "body": "Authentication and clean lists. Rotating IPs and unwanted mail both hurt reputation." }
       }
     },
     {

@@ -157,13 +157,13 @@
       "prompt": "Which keep live tracking efficient?",
       "options": [
         { "text": "Ping less often when the courier is idle", "correct": true },
-        { "text": "Drop readings that imply impossible speeds", "correct": true },
         { "text": "Push only to watchers", "correct": true },
+        { "text": "Keeping every courier's full ping history in memory", "correct": false },
         { "text": "Write each ping to the orders database", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Save battery, filter noise, and send only what's needed." },
-        "wrong": { "body": "Adaptive pings, filtering and targeted push. Not the orders database." }
+        "right": { "title": "Nice!", "body": "Save battery and send only what's needed. Only the latest position needs to live in memory." },
+        "wrong": { "body": "Adaptive pings and targeted push. Memory holds the latest position, not the full history, and pings stay out of the orders database." }
       }
     },
     {

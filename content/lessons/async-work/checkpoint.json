@@ -463,30 +463,18 @@
       "type": "multi",
       "prompt": "A push queue is 40 minutes behind. Which are sensible moves?",
       "options": [
-        {
-          "text": "Drop pushes older than a few minutes",
-          "correct": true
-        },
-        {
-          "text": "Scale consumers if downstream has room",
-          "correct": true
-        },
-        {
-          "text": "Move bulk promos to their own queue",
-          "correct": true
-        },
-        {
-          "text": "Let the queue grow without limit",
-          "correct": false
-        }
+        { "text": "Drop pushes older than a few minutes", "correct": true },
+        { "text": "Move bulk promos to their own queue", "correct": true },
+        { "text": "Retry failed pushes immediately and more often", "correct": false },
+        { "text": "Let the queue grow without limit", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Shed stale work, add capacity, and separate priorities."
+          "body": "Shed stale work and separate priorities. Faster retries add load to a queue that's already behind, and unbounded growth only delays the pain."
         },
         "wrong": {
-          "body": "Drop spoiled pushes, scale if you can, separate bulk from urgent. Unbounded growth only delays the pain."
+          "body": "Drop spoiled pushes and separate bulk from urgent. Aggressive retries add work, and unbounded growth just delays the pain."
         }
       }
     },

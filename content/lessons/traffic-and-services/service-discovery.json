@@ -195,12 +195,12 @@
         { "text": "Find a healthy instance", "correct": true },
         { "text": "Apply timeouts and retries", "correct": true },
         { "text": "Encrypt traffic between services", "correct": true },
-        { "text": "Record latency and error metrics", "correct": true },
+        { "text": "Check the order total matches the menu prices", "correct": false },
         { "text": "Decide whether a refund is allowed", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Networking concerns move into the sidecar. Business rules stay in the service." },
-        "wrong": { "body": "Discovery, timeouts, retries, encryption and metrics are network jobs. Refund rules are business logic." }
+        "right": { "title": "Nice!", "body": "Networking concerns move into the sidecar. Business rules, like totals and refunds, stay in the service." },
+        "wrong": { "body": "Discovery, timeouts, retries and encryption are network jobs. Checking totals and refunds is business logic." }
       }
     },
     {

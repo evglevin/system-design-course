@@ -173,13 +173,13 @@
       "prompt": "What should a page contain?",
       "options": [
         { "text": "The customer impact in one line", "correct": true },
-        { "text": "A dashboard link", "correct": true },
         { "text": "A runbook link", "correct": true },
+        { "text": "The full stack trace of the first error", "correct": false },
         { "text": "Every metric for every server", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Impact, graph, first steps." },
-        "wrong": { "body": "Impact, dashboard and runbook. More is noise at 3 a.m." }
+        "right": { "title": "Nice!", "body": "Impact and first steps. Stack traces and raw metrics are a click away, not on the page." },
+        "wrong": { "body": "Impact and a runbook link. A stack trace or a metric dump is noise at 3 a.m." }
       }
     },
     {

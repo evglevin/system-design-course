@@ -204,12 +204,12 @@
       "options": [
         { "text": "SLIs should follow the customer's journey, not just server status", "correct": true },
         { "text": "Averages over all clients can hide one group failing", "correct": true },
-        { "text": "Business metrics are a useful safety net", "correct": true },
+        { "text": "More server-level alerts would have caught it", "correct": false },
         { "text": "If the dashboards are green, support tickets can wait", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Measure outcomes, slice them, and treat customer reports as signals too." },
-        "wrong": { "body": "Measure journeys, split by client, watch business metrics, and take support reports seriously." }
+        "right": { "title": "Nice!", "body": "Measure outcomes, slice them, and treat customer reports as signals too. The servers were healthy, so server alerts had nothing to fire on." },
+        "wrong": { "body": "Measure journeys and split by client. Server alerts stayed quiet because servers were fine, and support reports are signals too." }
       }
     },
     {

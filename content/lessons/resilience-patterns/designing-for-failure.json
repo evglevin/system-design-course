@@ -224,13 +224,13 @@
       "prompt": "Which limit the blast radius of a bad change?",
       "options": [
         { "text": "Staged rollouts, starting small", "correct": true },
-        { "text": "Feature flags to switch features off", "correct": true },
         { "text": "Splitting customers into independent cells", "correct": true },
-        { "text": "Deploying to every server at once", "correct": false }
+        { "text": "A longer code review before merging", "correct": false },
+        { "text": "Adding servers to absorb the errors", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Start small, keep an off switch, and keep failures inside one slice." },
-        "wrong": { "body": "Rolling out gradually, flags and cells limit the damage. All-at-once spreads it everywhere." }
+        "right": { "title": "Nice!", "body": "Start small and keep failures inside one slice. Review happens before release, so it can't limit who a bad change hits; extra servers just run the bad code too." },
+        "wrong": { "body": "Gradual rollouts and cells limit how far a bad change spreads. Review only works before release, and more servers run the bad code on more machines." }
       }
     },
     {

@@ -64,12 +64,12 @@
       "options": [
         { "text": "`WHERE city_id = 7`", "correct": true },
         { "text": "`WHERE city_id = 7 AND cuisine = 'thai'`", "correct": true },
-        { "text": "`WHERE city_id = 7 AND cuisine = 'thai' ORDER BY rating DESC`", "correct": true },
-        { "text": "`WHERE cuisine = 'thai'`", "correct": false }
+        { "text": "`WHERE cuisine = 'thai' AND rating > 4`", "correct": false },
+        { "text": "`WHERE rating > 4`", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Indexes work from the leftmost column." },
-        "wrong": { "body": "Without city_id first, the index's sort order doesn't help." }
+        "right": { "title": "Nice!", "body": "Indexes work from the leftmost column. Without city_id, the index's order doesn't help." },
+        "wrong": { "body": "Queries must start with city_id. Filtering on cuisine or rating alone skips the leftmost column." }
       }
     },
     {

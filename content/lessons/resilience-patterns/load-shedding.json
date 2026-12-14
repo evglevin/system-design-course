@@ -163,12 +163,12 @@
       "options": [
         { "text": "Rejecting is much cheaper than serving", "correct": true },
         { "text": "Low-priority work goes first", "correct": true },
-        { "text": "Clients back off when shed", "correct": true },
+        { "text": "Shedding only once CPU reaches 100%", "correct": false },
         { "text": "Shedding after most of the work is done", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Decide early, by priority, and get clients to cooperate." },
-        "wrong": { "body": "Shed early and cheaply, by priority, with clients that back off. Shedding late saves nothing." }
+        "right": { "title": "Nice!", "body": "Decide early and cheaply, and drop the least important work first. By 100% CPU, queues and latency have already blown up." },
+        "wrong": { "body": "Cheap, early rejection by priority works. At 100% CPU it's already too late, and shedding late saves nothing." }
       }
     },
     {

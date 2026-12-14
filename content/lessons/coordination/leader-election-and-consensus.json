@@ -242,17 +242,17 @@
       "prompt": "What is consensus a good fit for at Dashbite?",
       "options": [
         { "text": "Deciding which database node is primary", "correct": true },
-        { "text": "Storing small, critical cluster configuration", "correct": true },
         { "text": "Granting locks that only one worker may hold", "correct": true },
+        { "text": "Counting views of each restaurant page", "correct": false },
         { "text": "Recording every courier location ping", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Consensus is for small decisions that must never disagree. High-volume data goes elsewhere."
+          "body": "Consensus is for small decisions that must never disagree. High-volume data like pings and view counts goes elsewhere."
         },
         "wrong": {
-          "body": "Leadership, config and locks need agreement. Pings are high-volume and don't."
+          "body": "Leadership and locks need agreement. Pings and view counts are high-volume and don't."
         }
       }
     },

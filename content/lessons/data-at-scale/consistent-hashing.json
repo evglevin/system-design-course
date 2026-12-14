@@ -152,12 +152,12 @@
       "options": [
         { "text": "Load spreads more evenly", "correct": true },
         { "text": "A failed server's keys spread over many survivors", "correct": true },
-        { "text": "Bigger servers can take more slices", "correct": true },
-        { "text": "Hashing becomes unnecessary", "correct": false }
+        { "text": "Each key is stored on several servers", "correct": false },
+        { "text": "Keys never move when a server joins or leaves", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Many small slices average out, scatter a failure's load, and let you weight servers by capacity." },
-        "wrong": { "body": "Virtual nodes still use hashing. They even out load, spread a failure across many servers, and allow weighting." }
+        "right": { "title": "Nice!", "body": "Many small slices average out and scatter a failure's load. Copies on several servers are replication, and some keys always move when servers change." },
+        "wrong": { "body": "Virtual nodes even out load and spread a failure across many servers. Storing copies is replication, and a joining server still takes over some keys." }
       }
     },
     {

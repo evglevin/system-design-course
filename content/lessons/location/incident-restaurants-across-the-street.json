@@ -161,13 +161,13 @@
       "prompt": "Which tests would have caught the bug before release?",
       "options": [
         { "text": "A customer and restaurant either side of a cell boundary", "correct": true },
-        { "text": "A boundary where the prefix changes early, like eyck/eycs", "correct": true },
         { "text": "Comparing results with a brute-force distance check", "correct": true },
+        { "text": "Tests with the customer and restaurant in the same cell", "correct": false },
         { "text": "A load test of search latency", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Edge cases and a simple reference implementation catch geometry bugs." },
-        "wrong": { "body": "Boundary cases and a brute-force comparison. Latency tests can't see missing results." }
+        "right": { "title": "Nice!", "body": "Edge cases and a simple reference implementation catch geometry bugs. Same-cell searches always worked." },
+        "wrong": { "body": "Boundary cases and a brute-force comparison. Same-cell tests and latency tests can't see the missing results." }
       }
     },
     {

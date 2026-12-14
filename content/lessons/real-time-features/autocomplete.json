@@ -255,14 +255,14 @@
       "prompt": "Which make autocomplete fast?",
       "options": [
         { "text": "Top suggestions stored on each node", "correct": true },
-        { "text": "Offline builds swapped in atomically", "correct": true },
         { "text": "Edge caching and debouncing", "correct": true },
+        { "text": "Updating the trie live on every search", "correct": false },
         { "text": "Running a full search per key press", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Precompute, cache, and send fewer requests." },
+        "right": { "title": "Nice!", "body": "Precompute, cache, and send fewer requests. Live updates hammer the hottest nodes." },
         "wrong": {
-          "body": "Precomputed lists, offline builds and caching. Not a full search per key."
+          "body": "Precomputed top lists and caching. Not live trie updates or a full search per key."
         }
       }
     },

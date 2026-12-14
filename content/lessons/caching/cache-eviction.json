@@ -217,11 +217,12 @@
         { "text": "Add memory to the cache", "correct": true },
         { "text": "Stop caching huge, rarely read items", "correct": true },
         { "text": "Switch to `noeviction`", "correct": false },
-        { "text": "Compress large values", "correct": true }
+        { "text": "Compress large values", "correct": true },
+        { "text": "Shorter TTLs on the hottest keys", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "More room, fewer wasted bytes, or smaller values all leave space for hot data. `noeviction` just turns misses into errors." },
-        "wrong": { "body": "Anything that frees space for hot data helps: more memory, skipping big cold items, compression. `noeviction` would make writes fail." }
+        "right": { "title": "Nice!", "body": "More room, fewer wasted bytes, or smaller values all leave space for hot data. Shorter TTLs on hot keys just add misses, and `noeviction` turns misses into errors." },
+        "wrong": { "body": "Anything that frees space for hot data helps: more memory, skipping big cold items, compression. Expiring hot keys sooner adds misses, and `noeviction` makes writes fail." }
       }
     },
     {

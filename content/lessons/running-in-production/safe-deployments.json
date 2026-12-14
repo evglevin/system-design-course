@@ -142,16 +142,16 @@
       "options": [
         { "text": "Gradual rollouts by percentage or city", "correct": true },
         { "text": "Kill switches for optional features", "correct": true },
-        { "text": "Rollback of a feature without a deploy", "correct": true },
+        { "text": "Undoing a database migration", "correct": false },
         { "text": "Old flags that clean themselves up", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Flags are powerful, but every flag left behind adds a code path to test. Remove them once launched."
+          "body": "Flags choose which code runs. They can't undo a schema change, and every flag left behind adds a path to test."
         },
         "wrong": {
-          "body": "Flags enable rollouts, kill switches and instant rollback. Old flags pile up unless removed."
+          "body": "Flags enable gradual rollouts and kill switches. They don't reverse data changes, and old flags pile up unless removed."
         }
       }
     },

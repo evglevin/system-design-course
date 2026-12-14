@@ -158,11 +158,11 @@
         { "text": "The response it returned", "correct": true },
         { "text": "Whether processing is in progress or done", "correct": true },
         { "text": "When the key expires", "correct": true },
-        { "text": "The customer's password", "correct": false }
+        { "text": "The client's IP address, to match retries", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "The response to replay, a status for in-flight requests, and an expiry so the store doesn't grow forever." },
-        "wrong": { "body": "Store the response, the status and an expiry. Secrets have no place in the key store." }
+        "right": { "title": "Nice!", "body": "The response to replay, a status for in-flight requests, and an expiry so the store doesn't grow forever. The key identifies the retry; IPs change between attempts." },
+        "wrong": { "body": "Store the response, the status and an expiry. Matching by IP fails when a phone switches networks mid-retry." }
       }
     },
     {

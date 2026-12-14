@@ -76,16 +76,16 @@
       "options": [
         { "text": "Its local menu cache is empty, so every read misses", "correct": true },
         { "text": "Its database connections are still being opened", "correct": true },
-        { "text": "The runtime hasn't optimised the hot code yet", "correct": true },
+        { "text": "It must replay the logs of the server it replaced", "correct": false },
         { "text": "New servers have slower CPUs", "correct": false }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Cold caches, cold pools and cold code all make the first requests slow."
+          "body": "Cold caches and cold pools make the first requests slow. A stateless server has nothing to replay."
         },
         "wrong": {
-          "body": "The hardware is the same. Caches, connection pools and compiled code all start cold."
+          "body": "Caches and connection pools start empty. Stateless servers don't replay anything, and the hardware is the same."
         }
       }
     },
@@ -285,7 +285,7 @@
       "title": "Incident closed",
       "points": [
         "Least connections sent all new requests to empty, cold servers.",
-        "Cold caches, pools and code made them fail readiness, which fed more scaling.",
+        "Cold caches and connection pools made them fail readiness, which fed more scaling.",
         "Pausing scale-out and slow start broke the loop.",
         "Warm before ready, ramp traffic, pool database connections, scale earlier."
       ]

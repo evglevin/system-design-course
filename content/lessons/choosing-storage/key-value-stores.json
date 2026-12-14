@@ -194,13 +194,13 @@
       "prompt": "Which are true about Redis persistence?",
       "options": [
         { "text": "Snapshots (RDB) can lose writes since the last one", "correct": true },
-        { "text": "The append-only file (AOF) logs every write", "correct": true },
         { "text": "AOF's fsync setting trades speed for safety", "correct": true },
-        { "text": "Redis can never lose data", "correct": false }
+        { "text": "Flushing AOF once a second never loses a write", "correct": false },
+        { "text": "Replicas make persistence unnecessary", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Persistence narrows the loss window but depends on settings. Decide what you can afford to lose." },
-        "wrong": { "body": "Snapshots and AOF reduce loss, with trade-offs set by config. No setup is “never lose anything”." }
+        "right": { "title": "Nice!", "body": "Persistence narrows the loss window but depends on settings. Flushing once a second can still drop the last second, and replicas can't help if every node restarts at once." },
+        "wrong": { "body": "Snapshots lose writes since the last one, and fsync settings trade speed for safety. Flushing every second can lose about a second, and replicas don't replace disk." }
       }
     },
     {

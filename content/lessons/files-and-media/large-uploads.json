@@ -131,12 +131,12 @@
       "options": [
         { "text": "The user may upload to this restaurant", "correct": true },
         { "text": "Declared size is under the limit", "correct": true },
-        { "text": "Content type is an allowed video format", "correct": true },
+        { "text": "The file's checksum matches what was stored", "correct": false },
         { "text": "The video is good quality", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Presigned URLs carry the permission, so check before signing." },
-        "wrong": { "body": "Authorise, limit size and restrict types. Quality is checked later." }
+        "right": { "title": "Nice!", "body": "Presigned URLs carry the permission, so check before signing. Checksums and quality can only be checked after the bytes arrive." },
+        "wrong": { "body": "Authorise and limit size before signing. Checksums and quality are checked once the upload finishes." }
       }
     },
     {

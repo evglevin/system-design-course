@@ -224,13 +224,13 @@
       "prompt": "Which caveats apply even when W + R > N?",
       "options": [
         { "text": "Concurrent writes can still conflict", "correct": true },
-        { "text": "Clock-based “newest” can drop a write", "correct": true },
         { "text": "Sloppy quorums break the overlap", "correct": true },
+        { "text": "A write fails if even one replica is down", "correct": false },
         { "text": "Reads always need every replica", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Quorums give overlap, not full strong consistency." },
-        "wrong": { "body": "Conflicts, clocks and sloppy quorums still bite. Reads only need R replicas." }
+        "right": { "title": "Nice!", "body": "Quorums give overlap, not full strong consistency: concurrent writes still conflict and sloppy quorums break the overlap. Writes only need W replicas, not all of them." },
+        "wrong": { "body": "Conflicts and sloppy quorums still bite even when W + R > N. Writes only wait for W replicas, and reads only need R." }
       }
     },
     {

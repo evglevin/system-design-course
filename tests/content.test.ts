@@ -66,6 +66,23 @@ const strict = process.env.CONTENT_STRICT === '1'
 const BACK_REFERENCE =
   /\b(that|those|these|this|the above|the previous)\s+(table|tables|log|logs|timeline|chart|curve|graph|diagram|code|query|index|design|routes|settings|trace|waterfall|layout|race|snippet|config|ring)\b/i
 
+describe('multi questions', () => {
+  it('mix two and three right answers within every unit', () => {
+    for (const u of track.units) {
+      const counts = new Set<number>()
+      for (const l of u.lessons) {
+        const path = join(root, 'lessons', u.slug, `${l.slug}.json`)
+        if (!existsSync(path)) continue
+        const file = lessonFileSchema.parse(JSON.parse(readFileSync(path, 'utf8')))
+        for (const s of file.screens) {
+          if (s.type === 'multi') counts.add(s.options.filter((o) => o.correct).length)
+        }
+      }
+      expect([...counts].sort(), `${u.slug}: vary the number of right answers`).toEqual([2, 3])
+    }
+  })
+})
+
 describe.each(allLessons)('$unit.slug/$lesson.slug', ({ unit, lesson }) => {
   const path = join(root, 'lessons', unit.slug, `${lesson.slug}.json`)
   let raw: unknown

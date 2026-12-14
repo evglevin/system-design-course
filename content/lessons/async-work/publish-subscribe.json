@@ -187,12 +187,12 @@
       "options": [
         { "text": "A unique event ID", "correct": true },
         { "text": "A schema version", "correct": true },
-        { "text": "Past-tense names", "correct": true },
+        { "text": "A name telling subscribers what to do, like `SendReceipt`", "correct": false },
         { "text": "The customer's full card number", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "IDs enable dedup, versions allow change, names state facts. Sensitive data should never spread to every subscriber." },
-        "wrong": { "body": "IDs, versions and past-tense names help. Card numbers would leak to every subscriber's systems and logs." }
+        "right": { "title": "Nice!", "body": "IDs enable dedup and versions allow change. Events state facts, like `OrderPlaced`, and card numbers must never spread to every subscriber." },
+        "wrong": { "body": "IDs and versions help. Name events as past-tense facts, not commands to one subscriber, and keep card numbers out." }
       }
     },
     {

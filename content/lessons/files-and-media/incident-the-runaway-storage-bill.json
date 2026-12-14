@@ -210,12 +210,12 @@
       "options": [
         { "text": "Billed bytes divided by bytes in the database", "correct": true },
         { "text": "Size of incomplete multipart uploads", "correct": true },
-        { "text": "Objects found by the orphan check", "correct": true },
+        { "text": "Storage request error rate", "correct": false },
         { "text": "Number of videos uploaded per day", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Uploads grew normally. The ratio of billed to known bytes is what moved." },
-        "wrong": { "body": "Watch the ratio, incomplete uploads and orphans. Upload counts looked normal." }
+        "right": { "title": "Nice!", "body": "Errors and upload counts can't see bytes nobody lists. The ratio of billed to known bytes and the incomplete uploads are what moved." },
+        "wrong": { "body": "Watch the ratio and incomplete uploads. Uploads grew normally, and nothing was failing." }
       }
     },
     {

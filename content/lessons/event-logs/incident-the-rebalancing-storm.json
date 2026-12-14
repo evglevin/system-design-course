@@ -188,12 +188,12 @@
       "options": [
         { "text": "Rebalances per hour above normal", "correct": true },
         { "text": "Consumer lag in minutes", "correct": true },
-        { "text": "Batch processing time near the poll deadline", "correct": true },
+        { "text": "Number of consumers running", "correct": false },
         { "text": "CPU above 90%", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "The busy CPU looked healthy. Lag and rebalance rate told the real story." },
-        "wrong": { "body": "Watch lag, rebalance rate and batch time. Busy CPUs looked normal throughout." }
+        "right": { "title": "Nice!", "body": "Every consumer was running and busy, so both looked healthy. Lag and rebalance rate told the real story." },
+        "wrong": { "body": "Watch lag and rebalance rate. Consumer counts and CPU looked normal throughout." }
       }
     },
     {

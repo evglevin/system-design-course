@@ -98,12 +98,12 @@
       "options": [
         { "text": "Its own database type", "correct": true },
         { "text": "Its own table shape", "correct": true },
-        { "text": "Its own indexes", "correct": true },
+        { "text": "Rewriting past events to fit its shape", "correct": false },
         { "text": "Which orders are allowed to be cancelled", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Search can use a search index, the board a SQL table. Rules stay on the write side." },
-        "wrong": { "body": "Read models pick their own storage and shape. They never make business decisions." }
+        "right": { "title": "Nice!", "body": "Search can use a search index, the board a SQL table. Events stay unchanged, and rules stay on the write side." },
+        "wrong": { "body": "Read models pick their own storage and shape. They never rewrite events or make business decisions." }
       }
     },
     {

@@ -209,12 +209,12 @@
       "options": [
         { "text": "Very high durability", "correct": true },
         { "text": "Low cost per gigabyte", "correct": true },
-        { "text": "Growing without capacity planning", "correct": true },
+        { "text": "Changing a few bytes in the middle of a file", "correct": false },
         { "text": "Fast queries across object contents", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Durable, cheap and effectively bottomless. Querying contents is a job for a database or search index." },
-        "wrong": { "body": "It's durable, cheap and scales on its own. It doesn't query what's inside your files." }
+        "right": { "title": "Nice!", "body": "Durable and cheap. Objects are replaced whole, not edited in place, and querying contents is a job for a database or search index." },
+        "wrong": { "body": "It's durable and cheap. To change an object you rewrite all of it, and it doesn't query what's inside your files." }
       }
     },
     {

@@ -401,7 +401,12 @@ export const screenSchema = z
         if (s.answer >= s.options.length) issue('answer is out of range')
         break
       case 'multi':
-        if (!s.options.some((o) => o.correct)) issue('multi needs at least one correct option')
+        {
+          // Vary between two and three right answers so "pick three" isn't a giveaway.
+          const right = s.options.filter((o) => o.correct).length
+          if (right < 2 || right > 3) issue('multi needs two or three correct options')
+          if (right === s.options.length) issue('multi needs at least one wrong option')
+        }
         break
       case 'sort':
         if (new Set(s.items.map((i) => i.bin)).size < 2) issue('sort needs items in both bins')

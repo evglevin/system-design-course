@@ -190,13 +190,13 @@
       "options": [
         { "text": "Repairing the files closest to loss first", "correct": true },
         { "text": "Scrubbing checksums in the background", "correct": true },
-        { "text": "Spreading pieces across zones", "correct": true },
+        { "text": "Keeping all pieces in one zone for faster repair", "correct": false },
         { "text": "Only checking files when they're read", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Cold files need scrubbing most." },
+        "right": { "title": "Nice!", "body": "Fix the most endangered files first, and scrub cold files before a second failure finds them. Pieces belong in different zones." },
         "wrong": {
-          "body": "Prioritised repair, scrubbing and spreading. Cold files need scrubbing too."
+          "body": "Repair by risk and scrub in the background. Pieces in one zone all fail together, and cold files need checking too."
         }
       }
     },

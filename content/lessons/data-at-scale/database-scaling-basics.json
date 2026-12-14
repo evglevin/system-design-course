@@ -201,12 +201,12 @@
       "options": [
         { "text": "Add missing indexes", "correct": true },
         { "text": "Cache hot reads", "correct": true },
-        { "text": "Pool connections", "correct": true },
+        { "text": "Add read replicas", "correct": false },
         { "text": "Shard every table right away", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Indexes, caching and pooling are quick and often buy a lot of headroom. Sharding is a big, slow change." },
-        "wrong": { "body": "Sharding is the expensive end of the list. Indexes, caches and pooling come first." }
+        "right": { "title": "Nice!", "body": "Indexes and caching are quick and often buy a lot of headroom. Replicas and sharding are bigger scale-out changes." },
+        "wrong": { "body": "Indexes and caching come first. Adding replicas or sharding means scaling out to more servers and a new design." }
       }
     },
     {

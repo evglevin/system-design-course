@@ -222,13 +222,13 @@
       "prompt": "Which would break a deterministic dispatch engine?",
       "options": [
         { "text": "Calling now() inside the logic", "correct": true },
-        { "text": "Querying a database inside the loop", "correct": true },
         { "text": "Breaking ties with random()", "correct": true },
+        { "text": "Processing inputs in the sequencer's order", "correct": false },
         { "text": "Using a timestamp the sequencer put in the input", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Anything not in the log can differ on replay." },
-        "wrong": { "body": "Clocks, randomness and outside reads change on replay. Logged timestamps don't." }
+        "right": { "title": "Nice!", "body": "Anything not in the log can differ on replay. The sequencer's order and its timestamps are the same every time." },
+        "wrong": { "body": "Clocks and randomness change on replay. The sequencer's order and timestamps are part of the log." }
       }
     },
     {

@@ -202,14 +202,14 @@
       "type": "multi",
       "prompt": "Which are true about Dashbite's search index?",
       "options": [
-        { "text": "It's derived from the database", "correct": true },
         { "text": "It can be rebuilt from scratch", "correct": true },
         { "text": "It's usually slightly behind the database", "correct": true },
+        { "text": "Writes should go to it first, then to the database", "correct": false },
         { "text": "It should be the only copy of restaurant data", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Treat it like a cache with superpowers: rebuildable, slightly stale, never the only copy." },
-        "wrong": { "body": "The index is a rebuildable copy that lags slightly. The database must remain the source of truth." }
+        "right": { "title": "Nice!", "body": "Treat it like a cache with superpowers: rebuildable and slightly stale. Writes go to the database first, and the index follows." },
+        "wrong": { "body": "The index is a rebuildable copy that lags slightly. The database takes writes first and stays the source of truth." }
       }
     },
     {

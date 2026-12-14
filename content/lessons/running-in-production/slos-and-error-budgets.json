@@ -179,12 +179,12 @@
       "options": [
         { "text": "A 503 returned by checkout", "correct": true },
         { "text": "A successful checkout that took 4 s", "correct": true },
-        { "text": "A gateway timeout before checkout replied", "correct": true },
+        { "text": "A customer abandoning their basket", "correct": false },
         { "text": "A card declined by the customer's bank", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Count what Dashbite got wrong. A correct decline isn't a failure of the system." },
-        "wrong": { "body": "Errors, slow successes and timeouts count. A bank's correct decline doesn't." }
+        "right": { "title": "Nice!", "body": "Count what Dashbite got wrong. A correct decline or a customer changing their mind isn't a failure of the system." },
+        "wrong": { "body": "Errors and slow successes count. A bank's correct decline and an abandoned basket aren't requests checkout failed." }
       }
     },
     {

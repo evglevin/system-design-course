@@ -286,13 +286,13 @@
       "prompt": "Before adding a new data store, what should you check?",
       "options": [
         { "text": "Whether an existing store is good enough", "correct": true },
-        { "text": "Who will operate and back it up", "correct": true },
         { "text": "How it stays in sync with the source", "correct": true },
+        { "text": "Whether it tops a vendor's published benchmark", "correct": false },
         { "text": "Whether it's the newest option", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Need, ownership and sync. Novelty isn't a reason." },
-        "wrong": { "body": "Check need, ownership and sync; newness doesn't matter." }
+        "right": { "title": "Nice!", "body": "Need and sync come first. Vendor benchmarks test someone else's workload, and novelty isn't a reason." },
+        "wrong": { "body": "Check whether you need it and how it stays in sync. A vendor benchmark or newness doesn't justify another store to run." }
       }
     },
     {

@@ -184,12 +184,12 @@
       "options": [
         { "text": "Resizing a restaurant's uploaded photos", "correct": true },
         { "text": "Sending push notifications", "correct": true },
-        { "text": "Building the nightly sales report", "correct": true },
+        { "text": "Applying a promo code before showing the total", "correct": false },
         { "text": "Checking the card has funds before confirming", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Slow follow-ups fit jobs. Anything the answer depends on, like payment approval, stays in the request." },
-        "wrong": { "body": "Photos, notifications and reports can wait. Payment approval decides the outcome, so it must happen now." }
+        "right": { "title": "Nice!", "body": "Slow follow-ups fit jobs. Anything the response depends on, like the discounted total or payment approval, stays in the request." },
+        "wrong": { "body": "Photos and notifications can wait. The promo price and the payment approval decide what the customer sees, so they must happen now." }
       }
     },
     {

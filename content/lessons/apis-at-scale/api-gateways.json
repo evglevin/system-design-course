@@ -203,13 +203,13 @@
       "prompt": "What are real risks of an API gateway?",
       "options": [
         { "text": "It's a single point of failure if not redundant", "correct": true },
-        { "text": "It adds a network hop of latency", "correct": true },
         { "text": "One bad config change can break every route", "correct": true },
-        { "text": "It makes TLS impossible", "correct": false }
+        { "text": "Services behind it can no longer scale separately", "correct": false },
+        { "text": "Clients must know each backend service's address", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Redundancy, a small latency cost and careful config rollout are the price of one front door." },
-        "wrong": { "body": "Gateways usually terminate TLS. The risks are availability, latency and config blast radius." }
+        "right": { "title": "Nice!", "body": "Redundancy and careful config rollout are the price of one front door. Services still scale on their own, and clients only need the gateway's address." },
+        "wrong": { "body": "A gateway can be a single point of failure, and one config change reaches every route. Services still scale independently, and the gateway hides their addresses." }
       }
     },
     {

@@ -214,12 +214,12 @@
       "options": [
         { "text": "Read critical data from the primary", "correct": true },
         { "text": "Write-position tokens for read-your-writes", "correct": true },
-        { "text": "Sticky replicas per session", "correct": true },
+        { "text": "Sending each read to a random replica", "correct": false },
         { "text": "Adding more replicas", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Route critical reads, give sessions guarantees, and keep replicas in step." },
-        "wrong": { "body": "More replicas means more copies that can disagree. Use primary reads, tokens and sticky sessions." }
+        "right": { "title": "Nice!", "body": "Route critical reads to the primary and give sessions read-your-writes. Random replicas let a user jump back in time, and more replicas means more copies that can disagree." },
+        "wrong": { "body": "Use primary reads for critical data and write-position tokens. Random replica choice and extra replicas make disagreement more visible, not less." }
       }
     },
     {
