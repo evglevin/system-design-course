@@ -87,7 +87,7 @@
       "lessons": [
         { "id": "bf340325-b1ce-4abe-b1c7-0fafde902a9f", "bit": 41, "slug": "designing-for-failure", "title": "Designing for failure", "kind": "lesson", "screens": 19, "icon": "triangle-alert" },
         { "id": "531c4eee-8834-4d82-a9d8-01de5a29fb93", "bit": 42, "slug": "circuit-breakers", "title": "Circuit breakers", "kind": "lesson", "screens": 19, "icon": "zap-off" },
-        { "id": "22bd2dbe-2706-42f4-9d12-c7c3ecb6b5f6", "bit": 43, "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 18, "icon": "columns-3" },
+        { "id": "22bd2dbe-2706-42f4-9d12-c7c3ecb6b5f6", "bit": 43, "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 21, "icon": "columns-3" },
         { "id": "be946eef-6b4d-4671-a8c8-cb03a3b7b59c", "bit": 44, "slug": "fallbacks-and-graceful-degradation", "title": "Fallbacks and graceful degradation", "kind": "lesson", "screens": 18, "icon": "life-buoy" },
         { "id": "325639bd-76c7-477d-84cb-70c4b292e94d", "bit": 45, "slug": "load-shedding", "title": "Load shedding", "kind": "lesson", "screens": 19, "icon": "filter" },
         { "id": "c21fc235-f8a1-4742-bba7-f4cb824bda10", "bit": 46, "slug": "zones-and-regions", "title": "Zones and regions", "kind": "lesson", "screens": 19, "icon": "map-pin" },

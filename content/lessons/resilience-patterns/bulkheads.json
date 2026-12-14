@@ -3,7 +3,7 @@
   "overview": [
     "Ships are divided into watertight compartments called bulkheads, so a hole in one compartment floods only that compartment instead of sinking the ship. Software borrows the idea. If every outgoing call from Dashbite's checkout shares one pool of threads, a single slow dependency can fill that pool, and suddenly nothing else, including payments, can get a thread.",
     "In this lesson you will see that failure happen step by step, then fix it by giving each dependency its own limited pool, so a slow recommendations service can only use its own small share. You will use Little's law, concurrency equals arrival rate times latency, to size those pools, and see why a full bulkhead should reject immediately and fall back instead of queueing.",
-    "Bulkheads apply at every level: connection pools, separate queues for urgent and bulk work, and whole copies of the stack called cells, each serving a slice of customers. You will finish by looking at how cells keep a problem triggered by one big customer from spreading to everyone, and at Slack's move to a cell-based architecture."
+    "Bulkheads apply at every level: connection pools, separate queues for urgent and bulk work, and, at the largest scale, cells. A cell is a complete copy of the system, with its own app servers, cache and database, that serves only one slice of customers. A thin cell router in front looks up each customer's cell and sends all of their requests there. You will see why cells must not share a database, how they keep a problem triggered by one big customer from spreading to everyone, and Slack's move to a cell-based architecture."
   ],
   "screens": [
     {
@@ -123,41 +123,78 @@
     },
     {
       "id": "s09",
-      "type": "match",
-      "prompt": "Match each shared resource to its bulkhead.",
-      "pairs": [
-        { "left": "Threads", "right": "A pool per dependency" },
-        { "left": "Database connections", "right": "A connection pool per service" },
-        { "left": "A shared queue", "right": "Separate urgent and bulk queues" },
-        { "left": "The whole stack", "right": "Cells, each serving some customers" }
-      ],
-      "check": {
-        "right": { "title": "Nice!", "body": "Same idea at every scale: give each consumer a fenced share." },
-        "wrong": { "body": "Pools for threads and connections, separate queues for priorities, cells for the whole stack." }
+      "type": "concept",
+      "text": "The biggest bulkhead is a cell: a complete copy of Dashbite, with its own app servers, cache and database. Each cell serves only its own slice of customers.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Cell 1",
+            "items": [{ "icon": "server", "label": "app" }, { "icon": "cache", "label": "cache" }, { "icon": "database", "label": "database" }],
+            "text": "customers A–H only"
+          },
+          {
+            "label": "Cell 2",
+            "items": [{ "icon": "server", "label": "app" }, { "icon": "cache", "label": "cache" }, { "icon": "database", "label": "database" }],
+            "text": "customers I–P only"
+          }
+        ]
       }
     },
     {
       "id": "s10",
       "type": "concept",
-      "text": "Cells take this to the whole system: several full copies of the stack, each serving a slice of customers.",
+      "text": "A thin cell router sits in front. It looks up which cell a customer belongs to and sends all of their requests there. It's the only shared part, so it's kept as simple as possible.",
+      "visual": {
+        "template": "diagram",
+        "aspect": 2.4,
+        "nodes": [
+          { "id": "u", "icon": "users", "label": "customers", "x": 0.06, "y": 0.5 },
+          { "id": "r", "icon": "router", "label": "cell router", "x": 0.38, "y": 0.5 },
+          { "id": "c1", "icon": "layers", "label": "cell 1", "x": 0.9, "y": 0.1 },
+          { "id": "c2", "icon": "layers", "label": "cell 2", "x": 0.9, "y": 0.5 },
+          { "id": "c3", "icon": "layers", "label": "cell 3", "x": 0.9, "y": 0.9 }
+        ],
+        "edges": [
+          { "from": "u", "to": "r" },
+          { "from": "r", "to": "c1", "label": "A–H" },
+          { "from": "r", "to": "c2", "label": "I–P" },
+          { "from": "r", "to": "c3", "label": "Q–Z" }
+        ]
+      }
+    },
+    {
+      "id": "s11",
+      "type": "concept",
+      "text": "Now a bad deploy breaks cell 2. Only customers I–P notice. Cells 1 and 3 share no servers or databases with it, so they carry on.",
       "visual": {
         "template": "diagram",
         "aspect": 2.4,
         "nodes": [
           { "id": "r", "icon": "router", "label": "cell router", "x": 0.1, "y": 0.5 },
-          { "id": "c1", "icon": "layers", "label": "cell 1", "x": 0.85, "y": 0.1 },
-          { "id": "c2", "icon": "layers", "label": "cell 2", "x": 0.85, "y": 0.5, "tint": "wrong" },
-          { "id": "c3", "icon": "layers", "label": "cell 3", "x": 0.85, "y": 0.9 }
+          { "id": "c1", "icon": "layers", "label": "cell 1", "caption": "fine", "x": 0.85, "y": 0.1 },
+          { "id": "c2", "icon": "layers", "label": "cell 2", "caption": "down", "x": 0.85, "y": 0.5, "tint": "wrong" },
+          { "id": "c3", "icon": "layers", "label": "cell 3", "caption": "fine", "x": 0.85, "y": 0.9 }
         ],
         "edges": [
-          { "from": "r", "to": "c1", "tint": "right", "label": "customers A–H" },
+          { "from": "r", "to": "c1", "tint": "right", "label": "A–H" },
           { "from": "r", "to": "c2", "tint": "wrong", "label": "I–P" },
           { "from": "r", "to": "c3", "tint": "right", "label": "Q–Z" }
         ]
       }
     },
     {
-      "id": "s11",
+      "id": "s12",
+      "type": "true_false",
+      "statement": "To save money, all of Dashbite's cells can share one database and stay isolated.",
+      "answer": false,
+      "check": {
+        "right": { "title": "Correct", "body": "A shared database is one compartment for everyone: overload it and every cell goes down together. Each cell gets its own." },
+        "wrong": { "title": "It is false", "body": "If cells share a database, one overload reaches all of them. A cell has its own copy of everything except the thin router." }
+      }
+    },
+    {
+      "id": "s13",
       "type": "choice",
       "prompt": "Dashbite runs 8 cells. A bug triggered by one giant restaurant overloads its cell. Who is affected?",
       "options": [
@@ -172,7 +209,22 @@
       }
     },
     {
-      "id": "s12",
+      "id": "s14",
+      "type": "match",
+      "prompt": "Match each shared resource to its bulkhead.",
+      "pairs": [
+        { "left": "Threads", "right": "A pool per dependency" },
+        { "left": "Database connections", "right": "A connection pool per service" },
+        { "left": "A shared queue", "right": "Separate urgent and bulk queues" },
+        { "left": "The whole stack", "right": "Cells, each serving some customers" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Same idea at every scale: give each consumer a fenced share." },
+        "wrong": { "body": "Pools for threads and connections, separate queues for priorities, cells for the whole stack." }
+      }
+    },
+    {
+      "id": "s15",
       "type": "concept",
       "text": "A simple bulkhead in code is a semaphore: at most N calls in flight. When it's full, reject at once rather than queue.",
       "visual": {
@@ -183,7 +235,7 @@
       }
     },
     {
-      "id": "s13",
+      "id": "s16",
       "type": "choice",
       "prompt": "Why reject immediately when the bulkhead is full, instead of waiting for a free slot?",
       "options": [
@@ -198,7 +250,7 @@
       }
     },
     {
-      "id": "s14",
+      "id": "s17",
       "type": "concept",
       "text": "Size pools with Little's law: calls in flight = calls per second × seconds per call.",
       "visual": {
@@ -212,7 +264,7 @@
       }
     },
     {
-      "id": "s15",
+      "id": "s18",
       "type": "choice",
       "prompt": "Recommendations handle 200 calls a second at 0.1 s each, with a pool of 40. Latency jumps to 2 s. What happens?",
       "options": [
@@ -227,7 +279,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s19",
       "type": "order",
       "prompt": "The pool has a free slot. Put the call through the bulkhead in order.",
       "items": [
@@ -242,7 +294,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s20",
       "type": "concept",
       "text": "Large systems use cells to contain failures.",
       "visual": {
@@ -253,14 +305,15 @@
       }
     },
     {
-      "id": "s18",
+      "id": "s21",
       "type": "recap",
       "title": "Today you learned",
       "points": [
         "Shared pools let one slow dependency starve everything else.",
         "Give each dependency its own limited pool or semaphore.",
         "When a bulkhead is full, reject at once and fall back.",
-        "Size pools with rate × latency; use cells to contain whole-stack failures."
+        "Size pools with rate × latency (Little's law).",
+        "Cells are full copies of the stack, each serving some customers, so a failure stays in one cell."
       ]
     }
   ]
