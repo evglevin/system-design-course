@@ -101,21 +101,6 @@
     },
     {
       "id": "s07",
-      "type": "order",
-      "prompt": "Put the decision process in order.",
-      "items": [
-        "List how the data will be read and written",
-        "Estimate volume and latency needs",
-        "Pick a store that serves the hottest pattern",
-        "Check durability and consistency needs"
-      ],
-      "check": {
-        "right": { "title": "Exactly", "body": "Patterns, numbers, fit, then guarantees." },
-        "wrong": { "body": "Start with access patterns and their numbers, choose the fitting store, then confirm it's safe enough." }
-      }
-    },
-    {
-      "id": "s08",
       "type": "true_false",
       "statement": "A relational database is a sensible default for most new features.",
       "answer": true,
@@ -125,7 +110,7 @@
       }
     },
     {
-      "id": "s09",
+      "id": "s08",
       "type": "concept",
       "text": "Document stores keep a whole nested object together. Relational databases split it into tables and join it back.",
       "visual": {
@@ -163,7 +148,7 @@
       }
     },
     {
-      "id": "s10",
+      "id": "s09",
       "type": "choice",
       "prompt": "A menu has sections, items and options, and is always read and saved as a whole. What fits naturally?",
       "options": [
@@ -178,7 +163,7 @@
       }
     },
     {
-      "id": "s11",
+      "id": "s10",
       "type": "concept",
       "text": "Wide-column stores like Cassandra spread huge write volumes across many nodes. You design tables around the exact queries you'll run.",
       "visual": {
@@ -189,7 +174,7 @@
       }
     },
     {
-      "id": "s12",
+      "id": "s11",
       "type": "choice",
       "prompt": "Courier phones send 50,000 location pings a second, always read by courier and time range. Which store suits it?",
       "options": [
@@ -204,7 +189,7 @@
       }
     },
     {
-      "id": "s13",
+      "id": "s12",
       "type": "multi",
       "prompt": "Which questions should drive the choice of a store?",
       "options": [
@@ -219,7 +204,7 @@
       }
     },
     {
-      "id": "s14",
+      "id": "s13",
       "type": "concept",
       "text": "Workloads can outgrow their first store.",
       "visual": {
@@ -230,7 +215,7 @@
       }
     },
     {
-      "id": "s15",
+      "id": "s14",
       "type": "choice",
       "prompt": "Discord's 2017 post explains why MongoDB stopped fitting. What was the problem?",
       "options": [
@@ -245,7 +230,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s15",
       "type": "concept",
       "text": "So Dashbite will end up with several stores, each serving the job it's best at. The rest of this unit looks at each one.",
       "visual": {
@@ -261,7 +246,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s16",
       "type": "recap",
       "title": "Today you learned",
       "points": [

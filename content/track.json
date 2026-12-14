@@ -55,7 +55,7 @@
       "title": "Choosing storage",
       "goal": "Match each kind of Dashbite data to the right store: key-value, time-series, object storage and search, all fed from one source of truth.",
       "lessons": [
-        { "id": "df30c5eb-0431-4025-ac71-6c726bdc84ff", "bit": 25, "slug": "access-patterns", "title": "Access patterns", "kind": "lesson", "screens": 17, "icon": "search-code" },
+        { "id": "df30c5eb-0431-4025-ac71-6c726bdc84ff", "bit": 25, "slug": "access-patterns", "title": "Access patterns", "kind": "lesson", "screens": 16, "icon": "search-code" },
         { "id": "9204d0e6-a451-460a-bc75-256a0917f4d6", "bit": 26, "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 18, "icon": "key-round" },
         { "id": "886d0041-4ed2-4280-a608-4f63cb23f218", "bit": 27, "slug": "time-series-data", "title": "Time-series data", "kind": "lesson", "screens": 17, "icon": "chart-line" },
         { "id": "2033129b-ea42-4846-9ef0-cd11e4cc9e65", "bit": 28, "slug": "object-storage", "title": "Object storage", "kind": "lesson", "screens": 17, "icon": "package" },
