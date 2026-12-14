@@ -136,7 +136,7 @@
     {
       "id": "s10",
       "type": "choice",
-      "prompt": "Merging A and B by combining items gives pizza, fries and cola. How do you keep fries removed?",
+      "prompt": "Copy A removed fries (leaving pizza, cola), while copy B still has pizza, fries, cola. Combining both lists brings fries back. How do you keep fries removed?",
       "options": [
         "Record the removal as a marker (a tombstone)",
         "Always keep the smaller cart",

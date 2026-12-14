@@ -197,7 +197,7 @@
         "Wait for R answers",
         "Pick the newest version",
         "Return it to the caller",
-        "Write it back to stale replicas"
+        "Write it back to stale replicas in the background"
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Answer quickly, then tidy up the stale copies." },
@@ -206,6 +206,20 @@
     },
     {
       "id": "s15",
+      "type": "concept",
+      "text": "Even when W + R > N, overlap alone doesn't guarantee strong consistency. Timing, concurrency and temporary stand-in nodes can still interfere.",
+      "visual": {
+        "template": "table",
+        "columns": ["Edge case", "Why it bites"],
+        "rows": [
+          { "cells": ["Two writers at once", "writes arrive in different orders"] },
+          { "cells": ["Wall-clock skew", "older timestamp can beat newer write"] },
+          { "cells": ["Sloppy quorums", "stand-in nodes miss the read set"] }
+        ]
+      }
+    },
+    {
+      "id": "s16",
       "type": "multi",
       "prompt": "Which caveats apply even when W + R > N?",
       "options": [
@@ -220,7 +234,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s17",
       "type": "concept",
       "text": "These settings come from a well-known paper.",
       "visual": {
@@ -231,7 +245,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s18",
       "type": "recap",
       "title": "Today you learned",
       "points": [

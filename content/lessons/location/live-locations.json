@@ -171,7 +171,7 @@
       "prompt": "Why a channel per courier instead of broadcasting every position to every connected customer?",
       "options": [
         "Each customer only cares about one courier; broadcasting multiplies traffic enormously",
-        "Channels are more secure only",
+        "Only because WebSockets require channels",
         "WebSockets can't broadcast"
       ],
       "answer": 0,

@@ -141,7 +141,7 @@
       "answer": 0,
       "check": {
         "right": { "title": "Right", "body": "The primary applies them one after the other. The second finds used_by already set." },
-        "wrong": { "body": "The writes are serialized on the primary. Only the first matches `used_by IS NULL`." }
+        "wrong": { "body": "The writes are serialised on the primary. Only the first matches `used_by IS NULL`." }
       }
     },
     {

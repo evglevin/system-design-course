@@ -60,8 +60,8 @@
       "prompt": "Order these scaling steps from cheapest to most complex.",
       "items": [
         "Tune queries and indexes",
-        "Cache hot reads",
         "Scale up the machine",
+        "Add read replicas",
         "Shard the data"
       ],
       "check": {
@@ -70,7 +70,7 @@
           "body": "Each step only when the previous one runs out."
         },
         "wrong": {
-          "body": "Tune, cache, scale up, and shard last."
+          "body": "Tune queries and indexes, scale up, add read replicas, and shard last."
         }
       }
     },
@@ -135,7 +135,7 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "Each replica serves 4,000 reads a second. Peak is 14,000. How many replicas, at minimum?",
+      "prompt": "Each replica serves 4,000 reads a second, and the primary takes writes only. Peak is 14,000 reads a second. How many replicas, at minimum?",
       "options": [
         "4",
         "3",

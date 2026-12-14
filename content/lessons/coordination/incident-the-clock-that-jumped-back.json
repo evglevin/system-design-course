@@ -138,7 +138,7 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "Why did dispatch-7 think its lease had 9.6 seconds left after etcd had expired it?",
+      "prompt": "Why did dispatch-7 think its lease had 9.6 seconds left at 20:14:02, only for etcd to expire it two seconds later?",
       "visual": {
         "template": "log",
         "title": "dispatch",

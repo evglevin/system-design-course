@@ -1,8 +1,8 @@
 {
   "description": "Checkpoint for the Location unit: geohashes, quadtrees and cell systems, live courier locations, routing and ETAs, and the cell boundary incident.",
   "overview": [
-    "This checkpoint covers the Location unit in nineteen questions. It starts with finding nearby places: why separate latitude and longitude indexes fall short, what a geohash prefix means, which length to search with, and why the eight neighbouring cells always belong in the search.",
-    "Next come cells that adapt to the map. You will decide what a quadtree does with a busy square, cover a search circle with cells of mixed sizes, and use cell IDs as shard keys and cache keys, watching out for hot cells. Then you will track moving couriers: keeping the latest positions in memory, history in a time-series store, and pushing updates only to the customers who are watching.",
+    "This checkpoint covers the Location unit in nineteen questions. It starts with finding nearby places: why separate latitude and longitude indexes fall short, what a geohash prefix means, and why the eight neighbouring cells always belong in the search.",
+    "Next come cells that adapt to the map. You will decide what a quadtree does with a busy square, and use cell IDs as shard keys and cache keys, watching out for hot cells. Then you will track moving couriers: keeping the latest positions in memory, history in a time-series store, and pushing updates only to the customers who are watching.",
     "The final questions are about travel time. You will find the fastest path through a small road graph, explain what A* and precomputed shortcuts add, decide where live edge times come from, and say what an ETA model needs beyond the route. Last, you will revisit the restaurants that vanished across the street. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [

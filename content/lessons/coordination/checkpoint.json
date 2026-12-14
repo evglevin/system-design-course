@@ -1,9 +1,9 @@
 {
   "description": "Checkpoint for the Coordination unit: consensus, coordination services, locks and leases, failure detection, clocks and two-phase commit.",
   "overview": [
-    "This checkpoint covers the Coordination unit in nineteen questions. It starts with agreement: why majorities stop two leaders being elected, how many failures a cluster of a given size survives, what a higher term means to a leader that was cut off, and which side of a network split can still make progress. Then it moves to coordination services, asking what leases, compare-and-swap and watches are for, and what belongs in etcd and what does not.",
-    "The middle section is about acting alone safely. You will decide when a simple lock is enough and when two holders would cause real harm, explain why a paused holder can act after its lease has expired, and put fencing tokens in order. Then you will tune a failure detector, estimate how fast gossip spreads, and use indirect probes before blaming a node.",
-    "The final questions are about time and agreement across systems. You will choose wall or monotonic clocks, say what a Lamport clock does and doesn't promise, and decide what an ID generator should do when the clock goes back. Last, you will follow two-phase commit through a crash and choose between it and a saga. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "This checkpoint covers the Coordination unit in nineteen questions. It starts with agreement: why majorities stop two leaders being elected, how many failures a cluster of a given size survives, and which side of a network split can still make progress. Then it moves to coordination services, asking what leases, compare-and-swap and watches are for, and what belongs in etcd and what does not.",
+    "The middle section is about acting alone safely. You will decide when a simple lock is enough and when two holders would cause real harm, explain why a paused holder can act after its lease has expired, and put fencing tokens in order. Then you will tune a failure detector and estimate how fast gossip spreads.",
+    "The final questions are about time and agreement across systems. You will choose wall or monotonic clocks, say what a Lamport clock does and doesn't promise, and decide what an ID generator should do when the clock goes back. Last, you will follow two-phase commit through a crash, choose between it, sagas and Try-Confirm/Cancel, and pick the protections needed after a clock jump. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {
@@ -329,11 +329,11 @@
     {
       "id": "s18",
       "type": "match",
-      "prompt": "Two-phase commit or a saga?",
+      "prompt": "Two-phase commit, saga or Try-Confirm/Cancel?",
       "pairs": [
         { "left": "Shards of one database", "right": "Two-phase commit" },
         { "left": "Order, wallet and a bank API", "right": "Saga" },
-        { "left": "Booking a courier slot", "right": "Try-Confirm/Cancel" }
+        { "left": "Reserving a courier slot before confirming", "right": "Try-Confirm/Cancel" }
       ],
       "check": {
         "right": {

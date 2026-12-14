@@ -139,7 +139,7 @@
       ],
       "answer": 0,
       "check": {
-        "right": { "title": "Exactly", "body": "Fan-out happens in the data center, where calls are fast. The phone makes one trip." },
+        "right": { "title": "Exactly", "body": "Fan-out happens in the data centre, where calls are fast. The phone makes one trip." },
         "wrong": { "body": "The BFF calls the services on the phone's behalf and returns a single response for that screen." }
       }
     },

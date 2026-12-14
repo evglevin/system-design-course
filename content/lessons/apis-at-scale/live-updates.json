@@ -68,7 +68,7 @@
     {
       "id": "s05",
       "type": "concept",
-      "text": "Server-sent events keep one HTTP response open and stream messages down it. WebSockets go both ways.",
+      "text": "Server-sent events keep one HTTP response open to stream messages down it; browsers reconnect automatically and send the last event ID to resume. WebSockets go both ways.",
       "visual": {
         "template": "split",
         "panels": [
@@ -105,7 +105,7 @@
     {
       "id": "s08",
       "type": "concept",
-      "text": "Live connections are long-lived. Each server holds many open at once, so memory per connection matters more than requests per second.",
+      "text": "Live connections are long-lived. Each server holds many open at once, using periodic heartbeats to detect dead connections, so memory per connection matters more than requests per second.",
       "visual": {
         "template": "bars",
         "unit": "open connections per server",
@@ -173,7 +173,7 @@
     {
       "id": "s12",
       "type": "concept",
-      "text": "A deploy closes every connection at once. If all clients reconnect immediately, the new servers face a stampede.",
+      "text": "A deploy closes every connection at once. If all clients reconnect immediately, the new servers face a stampede. Reconnecting clients also resync their current state so no updates are missed.",
       "visual": {
         "template": "line",
         "series": [

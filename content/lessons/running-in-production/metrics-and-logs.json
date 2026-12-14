@@ -35,7 +35,7 @@
         "columns": ["Checklist", "Measure"],
         "rows": [
           { "cells": ["RED (services)", "Rate, Errors, Duration"] },
-          { "cells": ["USE (resources)", "Utilization, Saturation, Errors"] }
+          { "cells": ["USE (resources)", "Utilisation, Saturation, Errors"] }
         ]
       }
     },
@@ -206,10 +206,11 @@
       "visual": {
         "template": "line",
         "series": [
-          { "label": "logs (TB/day)", "tint": "wrong", "values": [0.4, 0.6, 0.9, 1.4, 2.1] },
-          { "label": "orders (×10k/day)", "tint": "muted", "values": [40, 48, 55, 61, 66] }
+          { "label": "log volume", "tint": "wrong", "values": [100, 150, 225, 350, 525] },
+          { "label": "orders", "tint": "muted", "values": [100, 120, 138, 153, 165] }
         ],
-        "x_labels": ["Jan", "Feb", "Mar", "Apr", "May"]
+        "x_labels": ["Jan", "Feb", "Mar", "Apr", "May"],
+        "caption": "indexed to Jan = 100"
       }
     },
     {

@@ -128,7 +128,7 @@
     {
       "id": "s10",
       "type": "concept",
-      "text": "Watch the labels. Every unique combination of label values is a separate series, each with its own memory and storage.",
+      "text": "Watch the labels. The total number of distinct series is called cardinality: every unique combination of label values creates a separate series with its own memory and storage.",
       "visual": {
         "template": "bars",
         "unit": "series count",

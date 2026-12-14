@@ -30,7 +30,7 @@
     {
       "id": "s02",
       "type": "concept",
-      "text": "The live kitchen dashboard as a chain of steps.",
+      "text": "A stream job is a chain of steps: stateless ones look at one event at a time, while stateful ones remember earlier events.",
       "visual": {
         "template": "steps",
         "title": "open orders per kitchen",
@@ -98,7 +98,7 @@
     {
       "id": "s06",
       "type": "choice",
-      "prompt": "Task 3's machine dies. How does its replacement get the counts back?",
+      "prompt": "A stateful stream task's machine dies. How does its replacement get its counts back?",
       "options": [
         "Replay the changelog topic into a new local store",
         "Start all counts from zero",
@@ -106,7 +106,7 @@
       ],
       "answer": 0,
       "check": {
-        "right": { "title": "Right", "body": "A compacted changelog holds the latest value per key, so replay is quick." },
+        "right": { "title": "Right", "body": "The changelog backs up the local store, so replaying it rebuilds the task's counts." },
         "wrong": { "body": "The changelog is the backup. Replaying it rebuilds the local store." }
       }
     },
@@ -145,7 +145,7 @@
     {
       "id": "s09",
       "type": "choice",
-      "prompt": "For the join to work locally, how must both topics be partitioned?",
+      "prompt": "For the join to work locally across parallel tasks, how must both topics be partitioned?",
       "options": [
         "By the same key, into the same number of partitions",
         "Randomly",

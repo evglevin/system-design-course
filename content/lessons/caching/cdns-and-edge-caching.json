@@ -64,7 +64,7 @@
     {
       "id": "s04",
       "type": "concept",
-      "text": "The origin tells the CDN what to do with the `Cache-Control` response header.",
+      "text": "The origin tells the CDN what to do with the `Cache-Control` response header: `public` allows shared caches, `private` limits storage to the user's browser, `no-store` forbids storing anywhere, and `max-age` sets the lifetime in seconds.",
       "visual": {
         "template": "code",
         "title": "response headers",
@@ -154,7 +154,7 @@
     {
       "id": "s11",
       "type": "choice",
-      "prompt": "So which file should keep a short lifetime?",
+      "prompt": "When assets use hashed names like `app.3f9c2a.js`, which file should keep a short lifetime?",
       "options": [
         "`index.html`, which points to the current bundle",
         "`app.3f9c2a.js`",

@@ -234,7 +234,7 @@
         "template": "table",
         "columns": ["Postmortem", "Details"],
         "rows": [
-          { "cells": ["Impact", "checkout failing for 11 min"] },
+          { "cells": ["Impact", "checkout failing for ~6 min"] },
           { "cells": ["Trigger", "slow recommendations deploy"] },
           { "cells": ["Cause", "shared pool, 30 s timeout, sync call"] },
           { "cells": ["Fixes", "bulkhead, breaker, 300 ms, async row"] }

@@ -1,7 +1,7 @@
 {
   "description": "Checkpoint for the Files and media unit: large uploads, deduplication and sync, video pipelines, erasure coding, object storage internals and crawling.",
   "overview": [
-    "This checkpoint covers the Files and media unit in nineteen questions. It starts with getting files in: what a multipart upload loses when a connection drops, what an app needs to resume, how checksums prove a file arrived intact, and why abandoned uploads keep costing money. Then it moves to storing each piece of content once, with blocks named by their hash, delta uploads, stable chunk boundaries and conflicted copies.",
+    "This checkpoint covers the Files and media unit in nineteen questions. It starts with getting files in: what a multipart upload loses when a connection drops, what an app needs to resume, and why abandoned uploads keep costing money. Then it moves to storing each piece of content once, with blocks named by their hash, delta uploads, stable chunk boundaries and conflicted copies.",
     "The middle section is about turning files into something people can use and keeping them safe. You will lay out a video pipeline, retry a failed chunk safely and let a player switch quality on a train. Then you will compare erasure codes with replicas, place pieces across zones, prioritise repairs and scrub for silent corruption, and follow a write through an object store's metadata and data services.",
     "The final questions are about versions, cleanup and fetching from other people's servers. You will explain what a delete really does in a versioned bucket, why garbage collection waits, and how a crawler stays polite, skips what it has seen and avoids traps. Last, you will revisit the runaway storage bill. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
@@ -206,8 +206,7 @@
       "prompt": "Put an object store write in order.",
       "items": [
         "Check the request is allowed",
-        "Store pieces in several zones",
-        "Verify checksums",
+        "Store pieces in several zones and verify checksums",
         "Commit metadata",
         "Reply success"
       ],

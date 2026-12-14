@@ -143,7 +143,7 @@
         "template": "bars",
         "unit": "events replayed per read",
         "values": [
-          { "label": "no snapshot", "value": 4200, "tint": "wrong" },
+          { "label": "no snapshot", "value": 4260, "tint": "wrong" },
           { "label": "snapshot every 100", "value": 60, "tint": "right" }
         ]
       }

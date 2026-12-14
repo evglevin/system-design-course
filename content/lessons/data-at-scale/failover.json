@@ -129,7 +129,7 @@
     {
       "id": "s08",
       "type": "concept",
-      "text": "The worst outcome: the old primary wasn't dead, just cut off. It comes back still taking writes. Now there are two primaries.",
+      "text": "The worst outcome is split brain: the old primary wasn't dead, just cut off, and comes back still taking writes alongside the new one. Fencing prevents this by cutting the old primary off so it cannot accept writes.",
       "visual": {
         "template": "diagram",
         "aspect": 2.4,
@@ -162,12 +162,12 @@
       "options": [
         { "text": "A DNS name that's updated", "correct": true },
         { "text": "A proxy that knows the current primary", "correct": true },
-        { "text": "Service discovery like Consul or etcd", "correct": true },
+        { "text": "A shared registry that tracks the current primary", "correct": true },
         { "text": "The primary's IP hardcoded in config", "correct": false }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Any level of indirection works. A hardcoded IP means redeploying every app server to fail over." },
-        "wrong": { "body": "Clients need indirection: DNS, a proxy, or service discovery. A hardcoded address can't move." }
+        "wrong": { "body": "Clients need indirection: DNS, a proxy, or a shared registry. A hardcoded address can't move." }
       }
     },
     {

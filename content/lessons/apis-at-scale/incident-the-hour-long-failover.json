@@ -102,7 +102,7 @@
     {
       "id": "s07",
       "type": "concept",
-      "text": "This is a metastable failure: a short trigger pushes the system into overload, and retries keep it there after the trigger is gone.",
+      "text": "This is a metastable failure: a short trigger pushes the system into overload, and retries keep it there after the trigger is gone. To break the loop, shed load: deliberately reject excess traffic so it can recover.",
       "visual": {
         "template": "states",
         "current": "stuck",
@@ -133,7 +133,7 @@
       "type": "multi",
       "prompt": "What should on-call do right now?",
       "options": [
-        { "text": "Shed load at the gateway with 503 and Retry-After", "correct": true },
+        { "text": "Shed load at the gateway (reject excess traffic with 503 and Retry-After)", "correct": true },
         { "text": "Turn off gateway retries", "correct": true },
         { "text": "Restart every instance at once", "correct": false },
         { "text": "Raise all timeouts to 120 s", "correct": false }
@@ -161,14 +161,13 @@
       "prompt": "Put the response in order.",
       "items": [
         "Spot traffic at 15× with normal customer count",
-        "Disable gateway retries",
-        "Shed load at the gateway",
+        "Shed load and disable gateway retries",
         "Ramp traffic back as latency recovers",
         "Ship fixed retry policies"
       ],
       "check": {
-        "right": { "title": "Good call", "body": "Find the multiplier, remove it, make room, return gradually, then fix the policies." },
-        "wrong": { "body": "Diagnose the amplification, stop gateway retries, shed load, ramp back, and fix the policies after." }
+        "right": { "title": "Good call", "body": "Find the amplification, cut the load and gateway retries, return gradually, then fix the policies." },
+        "wrong": { "body": "Diagnose the amplification, shed load and stop gateway retries, ramp back, and fix the policies after." }
       }
     },
     {
@@ -207,7 +206,7 @@
       ],
       "items": [
         { "text": "Shed load at the gateway", "bin": 0 },
-        { "text": "Disable gateway retries", "bin": 0 },
+        { "text": "Turn off gateway retries immediately (emergency config)", "bin": 0 },
         { "text": "Jittered backoff in the app", "bin": 1 },
         { "text": "Retry budget per client", "bin": 1 },
         { "text": "Review retry settings across layers", "bin": 1 }

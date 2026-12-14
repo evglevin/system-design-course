@@ -126,7 +126,7 @@
         "columns": ["Level", "Prevents", "Still allows"],
         "rows": [
           { "cells": ["Read committed", "dirty reads", "the rest"] },
-          { "cells": ["Snapshot", "+ non-repeatable reads", "write skew"] },
+          { "cells": ["Snapshot", "+ non-repeatable, lost updates", "write skew"] },
           { "cells": ["Serializable", "all of them", "nothing"] }
         ]
       }

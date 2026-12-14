@@ -181,7 +181,7 @@
     {
       "id": "s13",
       "type": "choice",
-      "prompt": "A customer saves a new address, the page reloads, and the old address shows. What happened?",
+      "prompt": "Dashbite serves reads from read replicas. A customer saves a new address, the page reloads, and the old address shows. What happened?",
       "options": [
         "The reload read from a replica that hadn't caught up",
         "The write failed silently",

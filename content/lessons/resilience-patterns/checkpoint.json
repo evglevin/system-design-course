@@ -125,11 +125,11 @@
         { "text": "Charging the card", "bin": 0 },
         { "text": "Saving the order", "bin": 0 },
         { "text": "Dish photos", "bin": 1 },
-        { "text": "Personalized rows", "bin": 1 }
+        { "text": "Personalised rows", "bin": 1 }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Money and orders must work; extras can shrink." },
-        "wrong": { "body": "Payment and saving the order are core. Photos and personalization can fall back." }
+        "wrong": { "body": "Payment and saving the order are core. Photos and personalisation can fall back." }
       }
     },
     {
@@ -177,14 +177,14 @@
       "type": "order",
       "prompt": "Order these from first-to-shed to most protected.",
       "items": [
-        "Analytics beacons",
-        "Recommendations",
-        "Menu browsing",
-        "Checkout"
+        "Background analytics (invisible to users)",
+        "Optional UI (recommendations)",
+        "Core browsing (menus)",
+        "Revenue-critical (checkout)"
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Drop the least valuable traffic first; protect orders last." },
-        "wrong": { "body": "Analytics first, then recommendations, then browsing; checkout is protected longest." }
+        "right": { "title": "Nice!", "body": "Drop invisible background traffic first, then optional UI, then browsing, protecting checkout longest." },
+        "wrong": { "body": "Background analytics first, then optional recommendations, then core menu browsing; revenue-critical checkout is protected longest." }
       }
     },
     {

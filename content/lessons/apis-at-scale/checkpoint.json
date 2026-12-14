@@ -231,7 +231,7 @@
       "check": {
         "right": {
           "title": "Right",
-          "body": "Randomness breaks up synchronized waves of retries."
+          "body": "Randomness breaks up synchronised waves of retries."
         },
         "wrong": {
           "body": "Jitter spreads retries in time so they don't arrive as one wave."
@@ -327,7 +327,7 @@
       "items": [
         "Return both fields",
         "Update clients to read `delivery_fee`",
-        "Measure who still reads `fee`",
+        "Track which old client versions still rely on `fee`",
         "Remove `fee` when usage is near zero"
       ],
       "check": {

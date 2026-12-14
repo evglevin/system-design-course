@@ -198,7 +198,7 @@
     {
       "id": "s13",
       "type": "wire",
-      "prompt": "Wire up pub/sub: checkout publishes to the topic; the kitchen and email both subscribe.",
+      "prompt": "Wire up pub/sub: checkout publishes to the topic, which fans out to kitchen and email.",
       "nodes": [
         { "id": "checkout", "icon": "cart", "label": "checkout", "x": 0.1, "y": 0.5 },
         { "id": "topic", "icon": "topic", "label": "topic", "x": 0.48, "y": 0.5 },

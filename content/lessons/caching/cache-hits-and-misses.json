@@ -239,7 +239,7 @@
           { "id": "b", "icon": "server", "label": "B", "caption": "empty", "x": 0.5, "y": 0.35 },
           { "id": "db", "icon": "database", "label": "DB", "x": 0.85, "y": 0.35 }
         ],
-        "edges": [{ "from": "b", "to": "db", "style": "dashed" }]
+        "edges": []
       },
       "options": [
         "B reads it from A's memory",

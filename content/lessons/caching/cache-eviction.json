@@ -94,6 +94,16 @@
     },
     {
       "id": "s06",
+      "type": "concept",
+      "text": "Redis lets you pick the policy. Its default, `noeviction`, rejects writes when memory is full, which surprises many teams.",
+      "visual": {
+        "template": "code",
+        "title": "redis.conf",
+        "code": "maxmemory 4gb\nmaxmemory-policy allkeys-lru\n# default: noeviction\n\n# other options include:\n# allkeys-lfu, volatile-lru, volatile-ttl"
+      }
+    },
+    {
+      "id": "s07",
       "type": "match",
       "prompt": "Match each eviction policy to what it removes.",
       "pairs": [
@@ -105,16 +115,6 @@
       "check": {
         "right": { "title": "Nice!", "body": "LRU looks at recency, LFU at frequency, random just picks one, and no-eviction refuses new writes when memory is full." },
         "wrong": { "body": "LRU: oldest last read. LFU: fewest reads. Random: anything. No eviction: nothing is removed and writes start failing." }
-      }
-    },
-    {
-      "id": "s07",
-      "type": "concept",
-      "text": "Redis lets you pick the policy. Its default, `noeviction`, rejects writes when memory is full, which surprises many teams.",
-      "visual": {
-        "template": "code",
-        "title": "redis.conf",
-        "code": "maxmemory 4gb\nmaxmemory-policy allkeys-lru\n# default: noeviction\n\n# other options include:\n# allkeys-lfu, volatile-lru, volatile-ttl"
       }
     },
     {

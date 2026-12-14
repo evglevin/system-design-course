@@ -1,5 +1,5 @@
 {
-  "description": "Use TTLs to stop cached data from living forever, pick sensible expiry times, and avoid the spikes caused by synchronized expiry and stampedes.",
+  "description": "Use TTLs to stop cached data from living forever, pick sensible expiry times, and avoid the spikes caused by synchronised expiry and stampedes.",
   "overview": [
     "A cache that never forgets will eventually lie. Restaurants change their hours, kitchens get busy, promotions end. The simplest defence is to give every cached item a time to live, or TTL: after that many seconds the copy expires, and the next read goes back to the database for a fresh one.",
     "This lesson is about choosing that number well. A short TTL keeps data fresh but sends more reads to the database; a long one protects the database but lets copies drift further from the truth. You will sort Dashbite's data by how quickly it changes and pick TTLs that match how it is actually used.",
@@ -118,8 +118,8 @@
       "text": "A trap: after a deploy, thousands of menus are cached in the same second with the same TTL, so they all expire together, again and again.",
       "visual": {
         "template": "line",
-        "series": [{ "label": "DB reads per second", "tint": "wrong", "values": [60, 1200, 60, 60, 1200, 60, 60, 1200] }],
-        "x_labels": ["9:00", "9:15", "9:30", "9:45"],
+        "series": [{ "label": "DB reads per second", "tint": "wrong", "values": [60, 60, 60, 1200, 60, 60, 1200, 60, 60, 1200] }],
+        "x_labels": ["9:00", "9:10", "9:20", "9:30"],
         "caption": "Every 10 minutes the whole cache expires at once."
       }
     },
@@ -223,13 +223,13 @@
       "prompt": "A hot key just expired. Put “serve stale, refresh in the background” in order.",
       "items": [
         "A request finds the copy expired",
-        "It returns the old copy right away",
-        "One background job reloads from the DB",
+        "It triggers one background refresh and returns the old copy right away",
+        "The background refresh finishes and updates the cache",
         "Later requests get the fresh copy"
       ],
       "check": {
         "right": { "title": "Exactly", "body": "Users never wait, the database sees one reload, and the cache is fresh again moments later." },
-        "wrong": { "body": "The request notices the expiry, answers with the old copy, kicks off a single reload, and the next requests see the new value." }
+        "wrong": { "body": "The request notices the expiry, triggers one background refresh while returning the old copy, the refresh updates the cache, and later requests see the new value." }
       }
     },
     {

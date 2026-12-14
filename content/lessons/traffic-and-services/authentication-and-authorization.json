@@ -73,7 +73,7 @@
     {
       "id": "s05",
       "type": "choice",
-      "prompt": "How can the orders service trust this token without calling the login service?",
+      "prompt": "How can the orders service trust a signed JWT without calling the login service?",
       "options": [
         "Check the signature with the public key, and the expiry",
         "Decode the JSON and read the user ID",

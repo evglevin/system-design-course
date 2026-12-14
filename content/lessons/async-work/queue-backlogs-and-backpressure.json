@@ -79,21 +79,6 @@
     },
     {
       "id": "s06",
-      "type": "multi",
-      "prompt": "Why might adding consumers stop helping?",
-      "options": [
-        { "text": "The database they write to becomes the bottleneck", "correct": true },
-        { "text": "Partitions cap how many consumers work in parallel", "correct": true },
-        { "text": "Strict ordering forces one consumer per group", "correct": true },
-        { "text": "Queues only allow one consumer", "correct": false }
-      ],
-      "check": {
-        "right": { "title": "Nice!", "body": "Scaling out moves the bottleneck downstream, or hits partition and ordering limits." },
-        "wrong": { "body": "Queues allow many consumers. The limits are downstream capacity, partition counts and ordering." }
-      }
-    },
-    {
-      "id": "s07",
       "type": "concept",
       "text": "In Kafka-style logs, each partition is read by one consumer in a group. Extra consumers beyond the partition count sit idle.",
       "visual": {
@@ -110,6 +95,21 @@
           { "from": "p1", "to": "c1" },
           { "from": "p2", "to": "c2" }
         ]
+      }
+    },
+    {
+      "id": "s07",
+      "type": "multi",
+      "prompt": "Why might adding consumers stop helping?",
+      "options": [
+        { "text": "The database they write to becomes the bottleneck", "correct": true },
+        { "text": "Partitions cap how many consumers work in parallel", "correct": true },
+        { "text": "Strict ordering forces one consumer per group", "correct": true },
+        { "text": "Queues only allow one consumer", "correct": false }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Scaling out moves the bottleneck downstream, or hits partition and ordering limits." },
+        "wrong": { "body": "Queues allow many consumers. The limits are downstream capacity, partition counts and ordering." }
       }
     },
     {
@@ -206,15 +206,14 @@
       "type": "order",
       "prompt": "A backlog alert fires. Put the response in order.",
       "items": [
-        "Check the oldest message's age",
-        "Check consumers are healthy, not erroring",
-        "Scale consumers if downstream has room",
-        "Drop stale work, deprioritize bulk",
-        "Fix the root cause"
+        "Check message age and whether consumers are healthy",
+        "Stabilise the queue: scale healthy consumers or shed stale work",
+        "Confirm message age is falling back toward normal",
+        "Fix the root cause and split urgent from bulk queues"
       ],
       "check": {
-        "right": { "title": "Good call", "body": "Measure, check for failures, add capacity, triage, then fix what caused it." },
-        "wrong": { "body": "First size the delay, then rule out broken consumers, scale, triage what's left, and finally fix the cause." }
+        "right": { "title": "Good call", "body": "Diagnose first, stabilise the queue, confirm age is dropping, then fix the root cause." },
+        "wrong": { "body": "Start by checking age and consumer health, then stabilise the queue, confirm the delay is falling, and finally fix the root cause." }
       }
     },
     {

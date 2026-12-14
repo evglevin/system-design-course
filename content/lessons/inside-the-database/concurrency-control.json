@@ -106,20 +106,6 @@
     },
     {
       "id": "s08",
-      "type": "match",
-      "prompt": "Pick an approach for each situation.",
-      "pairs": [
-        { "left": "Owner edits opening hours in a form for minutes", "right": "Optimistic version check" },
-        { "left": "Thousands of buyers on one hot deal row", "right": "Atomic conditional update" },
-        { "left": "Moving credit between two accounts in one transaction", "right": "Pessimistic row locks" }
-      ],
-      "check": {
-        "right": { "title": "Nice!", "body": "Never hold locks during human think time; use atomic statements for hot counters; lock for short multi-row work." },
-        "wrong": { "body": "Long edits: optimistic. Hot counter: one atomic update. Short multi-row change: locks." }
-      }
-    },
-    {
-      "id": "s09",
       "type": "concept",
       "text": "Often the best fix is one statement that checks and changes the row atomically.",
       "visual": {
@@ -130,7 +116,7 @@
       }
     },
     {
-      "id": "s10",
+      "id": "s09",
       "type": "choice",
       "prompt": "The atomic update returns no row. What does that mean?",
       "options": ["The deal is sold out", "The database is down", "The buyer got the last portion"],
@@ -138,6 +124,20 @@
       "check": {
         "right": { "title": "Right", "body": "The WHERE clause failed, so nothing changed: no portions left. Tell the buyer it's sold out." },
         "wrong": { "body": "No updated row means `portions_left > 0` was false: sold out." }
+      }
+    },
+    {
+      "id": "s10",
+      "type": "match",
+      "prompt": "Pick an approach for each situation.",
+      "pairs": [
+        { "left": "Owner edits opening hours in a form for minutes", "right": "Optimistic version check" },
+        { "left": "Thousands of buyers on one hot deal row", "right": "Atomic conditional update" },
+        { "left": "Moving credit between two accounts in one transaction", "right": "Pessimistic row locks" }
+      ],
+      "check": {
+        "right": { "title": "Nice!", "body": "Never hold locks during human think time; use atomic statements for hot counters; lock for short multi-row work." },
+        "wrong": { "body": "Long edits: optimistic. Hot counter: one atomic update. Short multi-row change: locks." }
       }
     },
     {
@@ -214,7 +214,7 @@
         { "text": "Few wasted retries when conflicts are common", "bin": 0 },
         { "text": "Simple reasoning for short multi-row changes", "bin": 0 },
         { "text": "No locks held while a user edits a form", "bin": 1 },
-        { "text": "Works across a REST API with ETags", "bin": 1 }
+        { "text": "Works across separate HTTP requests without holding a DB lock", "bin": 1 }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Lock when conflicts are frequent and work is short; check versions when conflicts are rare or slow." },

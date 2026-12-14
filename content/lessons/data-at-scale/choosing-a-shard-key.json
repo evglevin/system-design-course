@@ -3,7 +3,7 @@
   "overview": [
     "Once you decide to shard, the most important decision is the shard key: the column that decides which shard each row lives on. It is also the hardest decision to change later, because changing it means moving almost every row while the app keeps running. This lesson is about getting it right the first time.",
     "A good key has many distinct values, spreads reads and writes evenly, and matches the queries you run most, so that each one touches a single shard. You will weigh Dashbite's options for the orders table, from order ID to customer, restaurant, city and creation time, and see how keys like country or timestamp create hot shards.",
-    "You will also handle the cases a single key cannot cover. A giant restaurant chain can overload whatever shard it lands on. Restaurant dashboards need orders grouped by restaurant even when the table is sharded by customer. And sometimes the key really must change, which calls for a careful sequence of copying, dual writing and switching over."
+    "You will also handle the cases a single key cannot cover. A giant restaurant chain can overload whatever shard it lands on. Restaurant dashboards need orders grouped by restaurant even when the table is sharded by customer. And sometimes the key really must change, which calls for a careful sequence of dual writing, backfilling and switching over."
   ],
   "screens": [
     {
@@ -179,7 +179,7 @@
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Give the second access pattern its own copy, either a second table or a separate store fed by a stream." },
-        "wrong": { "body": "Keep a second copy organized for restaurants. Reshuffling nightly or un-sharding defeats the purpose." }
+        "wrong": { "body": "Keep a second copy organised for restaurants. Reshuffling nightly or un-sharding defeats the purpose." }
       }
     },
     {
@@ -191,7 +191,7 @@
         "title": "Resharding",
         "in": { "icon": "shard", "label": "old layout" },
         "out": { "icon": "shard", "label": "new layout" },
-        "steps": ["Copy rows over", "Write to both", "Switch reads", "Retire the old"]
+        "steps": ["Write to both", "Backfill old rows", "Switch reads", "Retire the old"]
       }
     },
     {
@@ -200,14 +200,14 @@
       "prompt": "Put a live resharding in order.",
       "items": [
         "Create the new shard layout",
-        "Backfill existing rows into it",
-        "Write every change to both layouts",
+        "Write every new change to both layouts",
+        "Backfill older rows into the new layout",
         "Move reads to the new layout",
         "Stop writing to the old one"
       ],
       "check": {
-        "right": { "title": "Exactly", "body": "Both layouts stay in sync until reads move over, so you can roll back at any step before the last." },
-        "wrong": { "body": "Create, backfill, dual-write, switch reads, and only then retire the old layout." }
+        "right": { "title": "Exactly", "body": "Dual-writing starts before the backfill so live changes aren't lost (backfilling with insert-if-absent or version checks so older rows don't overwrite newer ones), and you can roll back at any step before the last." },
+        "wrong": { "body": "Create the new layout, start dual-writing first so live changes aren't missed during the backfill, backfill older rows, switch reads, and only then retire the old layout." }
       }
     },
     {
@@ -224,7 +224,7 @@
     {
       "id": "s16",
       "type": "choice",
-      "prompt": "Why add a time bucket to the channel key?",
+      "prompt": "A chat app partitions messages by channel ID plus a fixed time bucket. Why add the time bucket?",
       "options": [
         "Busy channels would otherwise grow one partition without limit",
         "To make old messages load faster than new ones",
@@ -245,7 +245,7 @@
         "Timestamps, countries and statuses make hot or lumpy shards.",
         "Split a single hot key with a suffix or give it its own shard.",
         "Serve a second access pattern from a second copy keyed differently.",
-        "Resharding is copy, dual-write, switch reads, retire."
+        "Resharding is dual-write, backfill, switch reads, retire."
       ]
     }
   ]

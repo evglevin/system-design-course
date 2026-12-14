@@ -227,7 +227,7 @@
       "type": "multi",
       "prompt": "Which keep presence cheap at scale?",
       "options": [
-        { "text": "Expiring keys instead of explicit offline writes", "correct": true },
+        { "text": "Expiring keys so timed-out devices go offline without extra writes", "correct": true },
         { "text": "Subscriptions only from open screens", "correct": true },
         { "text": "A grace period before going offline", "correct": true },
         { "text": "Broadcasting every change to all users", "correct": false }

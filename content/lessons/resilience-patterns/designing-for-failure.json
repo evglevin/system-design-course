@@ -152,7 +152,7 @@
     {
       "id": "s11",
       "type": "concept",
-      "text": "So every network call needs a timeout, set from how long the answer is still useful, not left at a library default.",
+      "text": "So every network call needs a timeout, set from how long the answer is still useful, not left at a library default. Timeouts pair with this unit's other defences: circuit breakers stop calling failing services, bulkheads isolate resources per dependency, fallbacks serve degraded answers, and load shedding rejects excess traffic.",
       "visual": {
         "template": "code",
         "title": "checkout.py",
@@ -206,6 +206,20 @@
     },
     {
       "id": "s15",
+      "type": "concept",
+      "text": "When a bad change ships, limit its blast radius (how much it can break) with staged rollouts that start small, feature flags you can turn off quickly, and isolated customer cells.",
+      "visual": {
+        "template": "grid",
+        "columns": 3,
+        "items": [
+          { "icon": "rocket", "label": "staged rollout", "tint": "accent" },
+          { "icon": "toggle", "label": "feature flags", "tint": "accent" },
+          { "icon": "grid", "label": "customer cells", "tint": "accent" }
+        ]
+      }
+    },
+    {
+      "id": "s16",
       "type": "multi",
       "prompt": "Which limit the blast radius of a bad change?",
       "options": [
@@ -220,7 +234,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s17",
       "type": "order",
       "prompt": "Put a staged rollout in order.",
       "items": [
@@ -235,7 +249,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s18",
       "type": "concept",
       "text": "Reliability targets can also guide how fast to ship.",
       "visual": {
@@ -246,7 +260,7 @@
       }
     },
     {
-      "id": "s18",
+      "id": "s19",
       "type": "recap",
       "title": "Today you learned",
       "points": [

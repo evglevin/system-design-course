@@ -2,8 +2,8 @@
   "description": "Checkpoint for the Data processing unit: batch jobs, stream processing, windows and late events, exactly-once results, sketches and analytical databases.",
   "overview": [
     "This checkpoint covers the Data processing unit in nineteen questions. It starts with batch: what map, shuffle and reduce each do, how to shrink the shuffle without getting averages wrong, how to make a job safe to rerun, and what to do about one huge key that keeps a single machine busy.",
-    "The middle section moves to streams. You will separate stateless from stateful steps, rebuild a task's state after a crash, partition two inputs so they can be joined, and compare the lambda and kappa architectures. Then you will choose windows, decide which time to count by, read a watermark and handle events that arrive late. You will also explain what exactly-once processing promises and what it doesn't.",
-    "The final questions are about answering big questions cheaply. You will pick a HyperLogLog, a count-min sketch or a Bloom filter for each question, decide where approximate answers are fine, and lay out analytical data by column in a star schema with rollups. Last, you will revisit the double-counted dashboard. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "The middle section moves to streams. You will separate stateless from stateful steps, rebuild a task's state after a crash, and compare the lambda and kappa architectures. Then you will choose windows, decide which time to count by, read a watermark and handle events that arrive late. You will also explain what exactly-once processing promises and what it doesn't.",
+    "The final questions are about answering big questions cheaply. You will pick a HyperLogLog, a count-min sketch or a Bloom filter for each question, decide where approximate answers are fine, and lay out analytical data by column in a star schema. Last, you will revisit the double-counted dashboard. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {
@@ -229,7 +229,7 @@
       "pairs": [
         { "left": "Distinct users today", "right": "HyperLogLog" },
         { "left": "How often “ramen” was searched", "right": "Count-min sketch" },
-        { "left": "Have we crawled this URL?", "right": "Bloom filter" }
+        { "left": "Have we seen this URL?", "right": "Bloom filter" }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Distinct count, frequency, membership." },

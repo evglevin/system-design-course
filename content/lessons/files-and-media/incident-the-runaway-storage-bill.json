@@ -185,7 +185,7 @@
         "title": "weekly orphan job",
         "in": { "icon": "bucket", "label": "bucket inventory" },
         "out": { "icon": "trash", "label": "orphans removed" },
-        "steps": ["Join inventory keys with database keys", "Keep objects older than 7 days not in the database", "Move them to a quarantine prefix", "Delete after 30 days in quarantine"]
+        "steps": ["Join inventory keys with database keys", "Select objects older than 7 days not in the database", "Move them to a quarantine prefix", "Delete after 30 days in quarantine"]
       }
     },
     {
@@ -226,7 +226,7 @@
         "template": "table",
         "columns": ["Postmortem", "Details"],
         "rows": [
-          { "cells": ["Impact", "storage bill 3× for 3 months; no data loss"] },
+          { "cells": ["Impact", "storage bill tripled over 3 months; no data loss"] },
           { "cells": ["Causes", "no abort rule, no version expiry, random retry keys"] },
           { "cells": ["Fixes", "lifecycle rules, fixed keys, weekly orphan job"] },
           { "cells": ["Detection", "alert on billed vs known bytes"] }

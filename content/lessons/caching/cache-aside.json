@@ -131,7 +131,7 @@
     {
       "id": "s09",
       "type": "concept",
-      "text": "Writes need care too. The common move: update the database, then delete the cached copy. The next read misses and loads the fresh value.",
+      "text": "Writes need care too. The common move: update the database, then delete the cached copy. Updating the cache directly risks two concurrent writes landing out of order; deleting forces the next read to reload the latest value.",
       "visual": {
         "template": "steps",
         "title": "Owner edits a price",
@@ -173,7 +173,7 @@
       "answer": 1,
       "check": {
         "right": { "title": "Exactly", "body": "If two updates race, writing copies can leave the older one in the cache. A delete just forces a fresh read from the database." },
-        "wrong": { "body": "Caches overwrite keys fine, and speed isn't the point. With concurrent updates, a written copy can land out of order; a delete can't go stale." }
+        "wrong": { "body": "Caches overwrite keys fine, and speed isn't the point. With concurrent updates, a written copy can land out of order; a delete avoids out-of-order overwrites between concurrent writers." }
       }
     },
     {

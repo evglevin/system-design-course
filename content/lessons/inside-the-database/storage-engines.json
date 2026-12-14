@@ -166,6 +166,21 @@
     },
     {
       "id": "s09",
+      "type": "concept",
+      "text": "To avoid opening every SSTable for a missing key, each file has a Bloom filter: a small bit array that answers “definitely not here” or “maybe here”, using about a megabyte per million keys.",
+      "visual": {
+        "template": "table",
+        "columns": ["Filter says", "Truth", "Happens"],
+        "rows": [
+          { "cells": ["not here", "not here", "skip the file"] },
+          { "cells": ["maybe", "here", "read the file, find it"] },
+          { "cells": ["maybe", "not here", "wasted read (rare)"] }
+        ],
+        "highlight": [{ "row": 2, "tint": "warn" }]
+      }
+    },
+    {
+      "id": "s10",
       "type": "choice",
       "prompt": "A read for a key that doesn't exist must check every SSTable. What avoids opening most of them?",
       "options": [
@@ -180,21 +195,6 @@
           "body": "A small in-memory filter answers “definitely not in this file” without touching disk."
         },
         "wrong": { "body": "Bloom filters let the engine skip files that can't contain the key." }
-      }
-    },
-    {
-      "id": "s10",
-      "type": "concept",
-      "text": "A Bloom filter is a small bit array. It answers “definitely not here” or “maybe here”, using a few kilobytes per million keys.",
-      "visual": {
-        "template": "table",
-        "columns": ["Filter says", "Truth", "Happens"],
-        "rows": [
-          { "cells": ["not here", "not here", "skip the file"] },
-          { "cells": ["maybe", "here", "read the file, find it"] },
-          { "cells": ["maybe", "not here", "wasted read (rare)"] }
-        ],
-        "highlight": [{ "row": 2, "tint": "warn" }]
       }
     },
     {
@@ -240,7 +240,7 @@
       "visual": {
         "template": "line",
         "series": [
-          { "label": "compaction MB/s", "tint": "warn", "values": [20, 25, 180, 210, 40, 20] },
+          { "label": "compaction (tens of MB/s)", "tint": "warn", "values": [2, 2.5, 18, 21, 4, 2] },
           { "label": "read p99 (ms)", "tint": "wrong", "values": [4, 4, 19, 23, 6, 4] }
         ],
         "x_labels": ["14:00", "14:10", "14:20", "14:30", "14:40", "14:50"]

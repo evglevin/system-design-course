@@ -139,7 +139,7 @@
     {
       "id": "s10",
       "type": "concept",
-      "text": "Out of order: a restaurant replies to a review, but some replicas receive the reply first.",
+      "text": "Out of order: when reviews and replies live on different shards, a reader can see the reply before the review arrives.",
       "visual": {
         "template": "split",
         "panels": [

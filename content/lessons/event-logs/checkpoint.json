@@ -2,8 +2,8 @@
   "description": "Checkpoint for the Event logs unit: partitioned logs, event sourcing, CQRS and read models, ledgers, reconciliation and deterministic engines.",
   "overview": [
     "This checkpoint covers the Event logs unit in nineteen questions. It starts inside the log: what a partition and an offset are, which ordering a key gives you, how many consumers in a group can share the work, what a rebalance redelivers, and how the producer's acks setting and the topic's retention affect what survives.",
-    "The middle section builds on the log. You will decide what becomes an event and what stays a rejected command, fix a mistake without editing history, add snapshots, and read old event formats. Then you will build read models from events, make them safe against redelivery, hide their lag from the person who just placed an order, and rebuild one from scratch.",
-    "The final questions are about money and speed. You will post balanced ledger entries, choose how to store amounts, correct a wrong commission and stop double posts. You will handle a payment that timed out and sort reconciliation mismatches. Last, you will keep a single-threaded dispatch engine deterministic and decide how its standby takes over. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "The middle section builds on the log. You will decide what becomes an event and what stays a rejected command, fold events into state, and read old event formats. Then you will build read models from events, make them safe against redelivery, and rebuild one from scratch.",
+    "The final questions are about money, speed and operations. You will post balanced ledger entries, choose how to store amounts, correct a wrong commission and stop double posts. You will handle a payment that timed out and sort reconciliation mismatches. Last, you will keep a single-threaded dispatch engine deterministic, decide how its standby takes over, and diagnose and fix a rebalancing storm. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {
@@ -159,8 +159,8 @@
     {
       "id": "s12",
       "type": "choice",
-      "prompt": "An order payment of 2450 cents is split: restaurant 1960, courier 300. What must the third line be for the entry to balance?",
-      "options": ["Dashbite commission +190", "Dashbite commission −190", "No third line"],
+      "prompt": "An order entry has customer card −2450, restaurant +1960 and courier +300. What must the fourth line be for the entry to balance?",
+      "options": ["Dashbite commission +190", "Dashbite commission −190", "No fourth line"],
       "answer": 0,
       "check": {
         "right": { "title": "Right", "body": "−2450 + 1960 + 300 + 190 = 0." },

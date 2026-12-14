@@ -116,14 +116,15 @@
       "type": "multi",
       "prompt": "Which steps stop new duplicates tonight?",
       "options": [
-        { "text": "Raise the visibility timeout above the payment timeout", "correct": true },
-        { "text": "Cut the payment call timeout below the visibility timeout", "correct": true },
+        { "text": "Raise the visibility timeout above the payment call timeout", "correct": true },
+        { "text": "Extend the visibility timeout while a charge is still in flight", "correct": true },
+        { "text": "Cut the payment call timeout to 20 seconds", "correct": false },
         { "text": "Add more payment workers", "correct": false },
         { "text": "Purge and recreate the queue", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Either way, a worker always finishes or gives up before the queue hands its job to someone else." },
-        "wrong": { "body": "The fix is aligning the timeouts. More workers just grab redelivered messages faster; purging loses orders." }
+        "right": { "title": "Nice!", "body": "Raising or extending the visibility timeout keeps the message hidden until the charge finishes. Cutting the client timeout to 20 s while the provider takes 38 s would abandon live charges and trigger even more retries and duplicates; the timeout rule still holds, so raise the visibility timeout above the 60 s call timeout instead." },
+        "wrong": { "body": "Raise or extend the visibility timeout so the job isn't redelivered mid-charge. Cutting the call timeout below provider latency without idempotency causes more duplicate charges; more workers grab retries faster, and purging loses orders." }
       }
     },
     {

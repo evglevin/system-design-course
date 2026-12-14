@@ -9,10 +9,10 @@
     {
       "id": "s01",
       "type": "concept",
-      "text": "Every event carries two times.",
+      "text": "Every event has two times: event time (when it happened) and processing time (when it reached the job).",
       "visual": {
         "template": "table",
-        "columns": ["Event", "Happened", "Reached the job"],
+        "columns": ["Event", "Event time", "Processing time"],
         "rows": [
           { "cells": ["pickup 5501", "19:02:10", "19:02:11"] },
           { "cells": ["pickup 5502", "19:03:40", "19:03:41"] },
@@ -137,7 +137,7 @@
     {
       "id": "s11",
       "type": "choice",
-      "prompt": "Allowed lateness is 10 minutes. An event for 18:55–19:00 arrives at 19:06. What happens?",
+      "prompt": "The 18:55–19:00 window has already closed, with 10 minutes of allowed lateness. An event for it arrives at 19:06. What happens?",
       "options": [
         "The window's count is updated and re-emitted",
         "It's dropped",

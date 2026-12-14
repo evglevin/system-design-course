@@ -102,7 +102,7 @@
       "items": [
         "Start returning both fields",
         "Ship app versions that read `eta_minutes`",
-        "Track which clients still read `eta`",
+        "Track traffic from old client versions that rely on `eta`",
         "Stop sending `eta` once its usage is near zero"
       ],
       "check": {
@@ -150,14 +150,14 @@
       "type": "choice",
       "prompt": "How do you know it's safe to remove the old `eta` field?",
       "options": [
-        "Metrics show almost no clients still read it",
+        "Metrics show almost no traffic from old client versions relying on it",
         "It's been deprecated for a week",
         "The team stopped using it internally"
       ],
       "answer": 0,
       "check": {
         "right": { "title": "Right", "body": "Data, not dates. Measure usage per client and app version before removing." },
-        "wrong": { "body": "Calendar time and internal use say nothing about old apps and partners. Measure actual reads." }
+        "wrong": { "body": "Calendar time and internal use say nothing about old apps and partners. Track traffic from old client versions." }
       }
     },
     {

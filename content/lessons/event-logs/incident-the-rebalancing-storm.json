@@ -25,8 +25,8 @@
       "text": "Lag has climbed since late morning. Every consumer is up and busy.",
       "visual": {
         "template": "line",
-        "series": [{ "label": "lag (minutes)", "tint": "wrong", "values": [0, 0, 1, 4, 9, 16] }],
-        "x_labels": ["10:40", "11:00", "11:20", "11:40", "12:00", "12:40"],
+        "series": [{ "label": "lag (minutes)", "tint": "wrong", "values": [0, 0, 1, 4, 9, 13, 16] }],
+        "x_labels": ["10:40", "11:00", "11:20", "11:40", "12:00", "12:20", "12:40"],
         "caption": "receipts group lag"
       }
     },
@@ -41,8 +41,8 @@
           { "time": "12:31:02", "level": "warn", "text": "member r-3 left: poll interval exceeded" },
           { "time": "12:31:02", "level": "warn", "text": "rebalance started; all partitions revoked" },
           { "time": "12:31:09", "text": "rebalance complete; r-1 takes orders-7" },
-          { "time": "12:37:44", "level": "warn", "text": "member r-1 left: poll interval exceeded" },
-          { "time": "12:37:44", "level": "warn", "text": "rebalance started; all partitions revoked" }
+          { "time": "12:36:10", "level": "warn", "text": "member r-1 left: poll interval exceeded" },
+          { "time": "12:36:10", "level": "warn", "text": "rebalance started; all partitions revoked" }
         ]
       }
     },
@@ -108,8 +108,8 @@
       "statement": "During each rebalance, consumers that were working fine also pause.",
       "answer": true,
       "check": {
-        "right": { "title": "Correct", "body": "With eager rebalancing every partition is revoked and reassigned, so the whole group stops." },
-        "wrong": { "title": "It's true", "body": "Eager rebalancing revokes all partitions from everyone, not just the slow member's." }
+        "right": { "title": "Correct", "body": "With eager rebalancing every partition is revoked and reassigned, so the whole group stops, unlike cooperative rebalancing, which only moves partitions that must move." },
+        "wrong": { "title": "It's true", "body": "Eager rebalancing revokes all partitions from everyone, unlike cooperative rebalancing, which only moves partitions that must move." }
       }
     },
     {

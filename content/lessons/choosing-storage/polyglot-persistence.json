@@ -90,7 +90,7 @@
     {
       "id": "s06",
       "type": "concept",
-      "text": "The tempting way to sync: the app writes to every store itself. Sooner or later one write fails and the stores drift apart.",
+      "text": "The tempting way to sync is dual writes: the app writes to every store itself. Sooner or later one write fails and the stores drift apart.",
       "visual": {
         "template": "log",
         "title": "restaurant-service",

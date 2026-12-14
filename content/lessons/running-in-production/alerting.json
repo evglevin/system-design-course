@@ -131,7 +131,7 @@
     {
       "id": "s08",
       "type": "choice",
-      "prompt": "Over the last 6 hours, 0.2% of checkouts failed. Page or ticket?",
+      "prompt": "With checkout's 99.9% SLO (0.1% budget), 0.2% of checkouts failed over the last 6 hours. Page or ticket?",
       "options": ["Ticket: burn rate 2 lasts two weeks", "Page immediately", "Ignore it completely"],
       "answer": 0,
       "check": {
@@ -142,7 +142,7 @@
     {
       "id": "s09",
       "type": "concept",
-      "text": "A one-minute blip and a sustained failure look the same in a five-minute window. Longer windows tell them apart.",
+      "text": "A short spike and a sustained failure can both trigger a five-minute window. Longer windows tell them apart.",
       "visual": {
         "template": "line",
         "series": [

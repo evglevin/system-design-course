@@ -142,7 +142,7 @@
       ],
       "answer": 0,
       "check": {
-        "right": { "title": "Right", "body": "Windows from the last lesson: drop old windows' sketches, merge the rest." },
+        "right": { "title": "Right", "body": "Windows from earlier in this unit: drop old windows' sketches, merge the rest." },
         "wrong": { "body": "Use a sketch per time window, and merge the recent ones." }
       }
     },

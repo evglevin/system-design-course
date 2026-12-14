@@ -71,7 +71,7 @@
     {
       "id": "s05",
       "type": "choice",
-      "prompt": "The canary's error rate is three times the baseline's. What should the pipeline do?",
+      "prompt": "The canary's error rate is 0.3%, three times the baseline's 0.1%. What should the pipeline do?",
       "options": [
         "Stop the rollout and send its traffic back to the old version",
         "Continue, because 0.3% is still low",

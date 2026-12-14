@@ -222,7 +222,7 @@
       "text": "Split the trie across servers by prefix. First letters aren't evenly popular.",
       "visual": {
         "template": "bars",
-        "unit": "share of searches",
+        "unit": "% of searches",
         "values": [
           { "label": "c (chicken, curry…)", "value": 14, "tint": "warn" },
           { "label": "p (pizza, pho…)", "value": 12, "tint": "warn" },

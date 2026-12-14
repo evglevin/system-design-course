@@ -31,7 +31,7 @@
       "visual": {
         "template": "line",
         "series": [
-          { "label": "incoming / min", "tint": "warn", "values": [1000, 1200, 3000, 3200, 1500, 800, 700] },
+          { "label": "incoming / min", "tint": "warn", "values": [1000, 1200, 2800, 3000, 1100, 700, 700] },
           { "label": "processed / min", "tint": "accent", "values": [1000, 1200, 2000, 2000, 2000, 2000, 700] }
         ],
         "x_labels": ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00"]
@@ -55,7 +55,7 @@
     {
       "id": "s04",
       "type": "concept",
-      "text": "Receiving a message doesn't delete it. It's hidden for a while; the consumer deletes it with an acknowledgement once the work is done.",
+      "text": "Receiving a message doesn't delete it. It's hidden for a visibility timeout; the consumer deletes it with an acknowledgement once the work is done.",
       "visual": {
         "template": "steps",
         "title": "Ack after work",
@@ -171,7 +171,7 @@
     {
       "id": "s12",
       "type": "concept",
-      "text": "Some messages fail every time, like one with a malformed payload. After a few tries, move it to a dead-letter queue.",
+      "text": "A message that fails every time, like one with a malformed payload, is a poison message. After a few tries, move it to a dead-letter queue.",
       "visual": {
         "template": "diagram",
         "aspect": 2.6,

@@ -135,7 +135,7 @@
         "template": "code",
         "title": "flags",
         "language": "yaml",
-        "code": "checkout.recommendations: on\norders.history_search: on\nhome.personalized_rows: on\ntracking.live_map: on"
+        "code": "checkout.recommendations: on\norders.history_search: on\nhome.personalised_rows: on\ntracking.live_map: on"
       }
     },
     {
@@ -143,7 +143,7 @@
       "type": "choice",
       "prompt": "Friday peak, the main database is at 95% CPU and climbing. What's a quick, safe move?",
       "options": [
-        "Turn off order-history search and personalized rows",
+        "Turn off order-history search and personalised rows",
         "Turn off checkout",
         "Restart the database"
       ],
@@ -211,14 +211,13 @@
       "prompt": "Put graceful degradation during an incident in order.",
       "items": [
         "Spot the overloaded or failing part",
-        "Switch off optional features that use it",
-        "Serve cached or simpler versions",
+        "Switch off optional features and serve simpler fallbacks",
         "Watch core metrics recover",
         "Turn features back on one at a time"
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Shrink to the core, stabilise, then grow back carefully." },
-        "wrong": { "body": "Find it, switch off what depends on it, serve simpler versions, confirm recovery, then restore gradually." }
+        "wrong": { "body": "Find the failing part, switch off optional features with simpler fallbacks, confirm recovery, then restore gradually." }
       }
     },
     {

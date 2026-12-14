@@ -105,14 +105,14 @@
       "prompt": "Follow a payments instance through the registry.",
       "items": [
         "It starts and registers its address",
-        "It sends a heartbeat every few seconds",
         "Callers find it in the list and send it calls",
-        "It crashes and the heartbeats stop",
-        "The registry drops it after a timeout"
+        "It crashes and its heartbeats stop",
+        "The registry drops it after a timeout",
+        "Callers stop sending it traffic"
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Heartbeats keep the list honest without anyone deregistering by hand." },
-        "wrong": { "body": "Register, heartbeat, get traffic, crash, then expire when heartbeats stop." }
+        "right": { "title": "Nice!", "body": "Heartbeats keep the live entry valid; when they stop, the registry drops it and callers stop sending it traffic." },
+        "wrong": { "body": "Register, receive traffic, crash so heartbeats stop, expire from the registry, then callers stop sending traffic." }
       }
     },
     {
@@ -167,7 +167,7 @@
     {
       "id": "s11",
       "type": "concept",
-      "text": "A service mesh puts a small proxy, a sidecar, next to every service. Calls go sidecar to sidecar.",
+      "text": "A service mesh puts a small proxy, a sidecar, next to every service. Calls go sidecar to sidecar, handling discovery, timeouts, retries, encryption and metrics.",
       "visual": {
         "template": "diagram",
         "aspect": 2.4,
@@ -208,7 +208,7 @@
       "type": "choice",
       "prompt": "What's the main cost of a service mesh?",
       "options": [
-        "An extra proxy hop per call and a complex system to run",
+        "Extra proxy hops per call and a complex system to run",
         "Services can no longer call each other directly by name",
         "It only works with one programming language"
       ],

@@ -71,7 +71,7 @@
       "type": "choice",
       "prompt": "What's a downside of write-through?",
       "options": [
-        "Writes get slower and cache data nobody reads",
+        "Writes get slower and fill the cache with data nobody reads",
         "Reads after a write are always misses",
         "Data is lost if the cache crashes"
       ],
@@ -126,7 +126,7 @@
     {
       "id": "s09",
       "type": "concept",
-      "text": "Even delete-on-write has a race. A slow reader can load the old value, then put it back after the delete.",
+      "text": "Even delete-on-write has a race. A slow reader can load the old value, then put it back after the delete. Teams limit this with a TTL, or a second delayed delete shortly after the write.",
       "visual": {
         "template": "log",
         "title": "menu:42 timeline",
@@ -190,8 +190,8 @@
       "statement": "With versioned keys, old versions must be deleted right away or readers will see them.",
       "answer": false,
       "check": {
-        "right": { "title": "Correct", "body": "Readers only ask for the current version's key. Old copies are unreachable and just expire or get evicted." },
-        "wrong": { "title": "It's false", "body": "Nobody asks for `v7` once the version is 8. Old copies sit unused until a TTL or eviction cleans them up." }
+        "right": { "title": "Correct", "body": "Readers only ask for the current version's key. Old copies are unreachable and just expire or get dropped when memory fills up." },
+        "wrong": { "title": "It's false", "body": "Nobody asks for `v7` once the version is 8. Old copies sit unused until a TTL expires them or they get dropped when memory fills up." }
       }
     },
     {

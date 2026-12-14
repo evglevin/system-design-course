@@ -211,7 +211,7 @@
         "template": "fact",
         "company": "Discord",
         "icon": "database",
-        "text": "It moved its messages from MongoDB to Cassandra in 2017, and from Cassandra to ScyllaDB in 2023, as volume grew from millions to trillions of messages."
+        "text": "In 2017, once its active message data and indexes no longer fit in memory and read latency turned erratic, it moved from MongoDB to Cassandra, and later to ScyllaDB in 2023 as volume reached trillions of messages."
       }
     },
     {

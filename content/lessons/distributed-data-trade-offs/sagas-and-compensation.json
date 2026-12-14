@@ -101,7 +101,7 @@
     {
       "id": "s07",
       "type": "order",
-      "prompt": "No courier can be found after the restaurant accepted. Put the compensations in order.",
+      "prompt": "Order created → card charged → restaurant accepted, then no courier. Order the compensations, ending with telling the customer.",
       "items": [
         "Cancel the kitchen ticket",
         "Refund the card",
@@ -168,7 +168,7 @@
     {
       "id": "s12",
       "type": "concept",
-      "text": "Steps and compensations get retried, so each must be idempotent: running it twice does no extra harm.",
+      "text": "A saga durably stores its progress so it can resume after a crash. Because steps and compensations get retried, each must be idempotent: running it twice does no extra harm.",
       "visual": {
         "template": "code",
         "title": "saga step",

@@ -109,7 +109,7 @@
       "options": [
         { "text": "`WHERE restaurant_id = 42`", "correct": true },
         { "text": "`WHERE restaurant_id = 42 AND status = 'open'`", "correct": true },
-        { "text": "`... AND status = 'open' ORDER BY created_at DESC`", "correct": true },
+        { "text": "`WHERE restaurant_id = 42 AND status = 'open' ORDER BY created_at DESC`", "correct": true },
         { "text": "`WHERE status = 'open'` on its own", "correct": false }
       ],
       "check": {
@@ -263,6 +263,26 @@
     },
     {
       "id": "s15",
+      "type": "choice",
+      "prompt": "Building the index normally would lock the table against writes for 40 minutes. What should Dashbite use?",
+      "options": [
+        "The database's online or concurrent index build",
+        "Build it during the dinner rush to get it over with",
+        "Stop taking orders for 40 minutes"
+      ],
+      "answer": 0,
+      "check": {
+        "right": {
+          "title": "Right",
+          "body": "Online builds take longer but let writes continue, such as Postgres's CREATE INDEX CONCURRENTLY."
+        },
+        "wrong": {
+          "body": "Use an online build, which keeps accepting writes while the index is created."
+        }
+      }
+    },
+    {
+      "id": "s16",
       "type": "order",
       "prompt": "Add an index to the 200-million-row orders table in production.",
       "items": [
@@ -279,26 +299,6 @@
         },
         "wrong": {
           "body": "Check the plan, build online, monitor, verify, then remove what's now redundant."
-        }
-      }
-    },
-    {
-      "id": "s16",
-      "type": "choice",
-      "prompt": "Building the index normally would lock the table against writes for 40 minutes. What should Dashbite use?",
-      "options": [
-        "The database's online or concurrent index build",
-        "Build it during the dinner rush to get it over with",
-        "Stop taking orders for 40 minutes"
-      ],
-      "answer": 0,
-      "check": {
-        "right": {
-          "title": "Right",
-          "body": "Online builds take longer but let writes continue, such as Postgres's CREATE INDEX CONCURRENTLY."
-        },
-        "wrong": {
-          "body": "Use an online build, which keeps accepting writes while the index is created."
         }
       }
     },

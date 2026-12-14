@@ -1,7 +1,7 @@
 {
-  "description": "Survive data center failures: availability zones and regions, N+1 capacity, active-passive vs active-active, RPO and RTO, and regional failover.",
+  "description": "Survive data centre failures: availability zones and regions, N+1 capacity, active-passive vs active-active, RPO and RTO, and regional failover.",
   "overview": [
-    "Cloud providers group their data centers into regions, such as Frankfurt or Ireland, and divide each region into availability zones: separate buildings with their own power, cooling and networking, close enough for fast links between them. Where Dashbite places its servers and data across zones and regions decides which failures it can ride out.",
+    "Cloud providers group their data centres into regions, such as Frankfurt or Ireland, and divide each region into availability zones: separate buildings with their own power, cooling and networking, close enough for fast links between them. Where Dashbite places its servers and data across zones and regions decides which failures it can ride out.",
     "In this lesson you will match failures, from a single server crash to a whole region going dark, to the kind of redundancy that survives them. You will compare latencies within a zone, across zones and across regions, and see why synchronous replication is practical across zones but expensive across continents. You will also do the capacity arithmetic that teams often get wrong: running three zones at 90% leaves nothing to absorb the loss of one.",
     "Going multi-region raises bigger questions. You will compare active-passive and active-active setups, define recovery point and recovery time objectives (RPO and RTO), walk through a regional failover, and weigh the real costs of running in two regions against the risks Dashbite actually faces."
   ],
@@ -30,7 +30,7 @@
       "prompt": "Match each failure to what lets you survive it.",
       "pairs": [
         { "left": "One server crashes", "right": "Several instances" },
-        { "left": "A data center loses power", "right": "Spread across zones" },
+        { "left": "A data centre loses power", "right": "Spread across zones" },
         { "left": "A whole region goes down", "right": "A second region" },
         { "left": "A bad deploy", "right": "Staged rollout and rollback" }
       ],
@@ -155,7 +155,7 @@
     {
       "id": "s11",
       "type": "choice",
-      "prompt": "Orders replicate asynchronously to a second region, usually about 5 seconds behind. The main region vanishes. What's the RPO?",
+      "prompt": "Orders replicate asynchronously to a second region, usually about 5 seconds behind. The main region vanishes. Roughly what RPO does this setup achieve?",
       "options": ["About 5 seconds of orders", "Zero", "The whole day"],
       "answer": 0,
       "check": {
@@ -172,7 +172,7 @@
         { "icon": "region", "label": "multi-region" }
       ],
       "items": [
-        { "text": "One data center loses power", "bin": 0 },
+        { "text": "One data centre loses power", "bin": 0 },
         { "text": "Cooling fails in one building", "bin": 0 },
         { "text": "The provider's regional network breaks", "bin": 1 },
         { "text": "A storm floods the whole metro area", "bin": 1 }
@@ -248,7 +248,7 @@
         "template": "fact",
         "company": "AWS",
         "icon": "cloud",
-        "text": "On December 7, 2021, problems with internal network devices in its us-east-1 region disrupted many services for roughly seven hours, affecting customers across the internet."
+        "text": "On 7 December 2021, problems with internal network devices in its us-east-1 region disrupted many services for roughly seven hours, affecting customers across the internet."
       }
     },
     {

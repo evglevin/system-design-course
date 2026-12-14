@@ -215,14 +215,13 @@
       "prompt": "Put a sensible scaling plan in order.",
       "items": [
         "Measure where the load comes from",
-        "Fix slow queries and indexes",
-        "Cache hot reads",
+        "Fix slow queries, indexes and caching",
         "Scale up the machine",
         "Scale out with replicas or shards"
       ],
       "check": {
         "right": { "title": "Good call", "body": "Cheap and safe first, complex last. Each step only when the previous one isn't enough." },
-        "wrong": { "body": "Start by measuring, then fix queries, cache, scale up, and only then scale out. Cost and complexity grow down the list." }
+        "wrong": { "body": "Start by measuring, then apply cheap fixes like queries, indexes and caching, then scale up, and only then scale out. Cost and complexity grow down the list." }
       }
     },
     {
@@ -247,8 +246,8 @@
       ],
       "answer": 0,
       "check": {
-        "right": { "title": "Exactly", "body": "Reads are the bulk of the load. Copies of the database can share them, which is the next lesson." },
-        "wrong": { "body": "Reads dominate, so spread them over copies of the database: read replicas." }
+        "right": { "title": "Exactly", "body": "Reads are the bulk of the load. Read replicas share the reads while every write still goes to the primary, which is the next lesson." },
+        "wrong": { "body": "Reads dominate, so spread them across read replicas while every write still goes to the primary." }
       }
     },
     {

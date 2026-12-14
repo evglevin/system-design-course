@@ -44,7 +44,7 @@
         "columns": ["Servers", "p99 latency", "Errors"],
         "rows": [
           { "cells": ["30 running since noon", "180 ms", "1%"] },
-          { "cells": ["12 started at 18:49", "2.6 s", "31%"] }
+          { "cells": ["12 started at 18:49", "6.8 s", "31%"] }
         ],
         "highlight": [{ "row": 1, "tint": "wrong" }]
       }

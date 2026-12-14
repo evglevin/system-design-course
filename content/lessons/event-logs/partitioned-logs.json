@@ -192,7 +192,7 @@
           "title": "Right",
           "body": "This is at-least-once delivery from the async unit. Consumers must be idempotent."
         },
-        "wrong": { "body": "Only committed offsets survive. Everything after 812 is redelivered." }
+        "wrong": { "body": "Only committed offsets survive. Everything from 812 onwards is redelivered." }
       }
     },
     {

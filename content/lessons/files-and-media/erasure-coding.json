@@ -104,7 +104,7 @@
     {
       "id": "s07",
       "type": "true_false",
-      "statement": "Putting 4 of the 9 pieces in one zone is fine, as long as the others are spread out.",
+      "statement": "In a 6 + 3 scheme, putting 4 of the 9 pieces in one zone is fine, as long as the others are spread out.",
       "answer": false,
       "check": {
         "right": {

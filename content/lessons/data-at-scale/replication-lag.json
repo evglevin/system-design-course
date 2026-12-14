@@ -34,7 +34,7 @@
     {
       "id": "s03",
       "type": "concept",
-      "text": "Most replication is asynchronous: the primary confirms the write without waiting. Synchronous replication waits for a replica first.",
+      "text": "Most replication is asynchronous: the primary confirms writes without waiting, so recent writes can be lost if it crashes. Synchronous replication waits for replicas first, while semi-synchronous waits for at least one replica.",
       "visual": {
         "template": "split",
         "panels": [
@@ -155,7 +155,7 @@
       "options": [
         { "text": "A huge bulk UPDATE on the primary", "correct": true },
         { "text": "A replica overloaded by heavy queries", "correct": true },
-        { "text": "A slow network between data centers", "correct": true },
+        { "text": "A slow network between data centres", "correct": true },
         { "text": "Customers browsing menus on replicas at normal load", "correct": false }
       ],
       "check": {

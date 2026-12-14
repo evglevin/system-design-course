@@ -92,12 +92,12 @@
     {
       "id": "s06",
       "type": "concept",
-      "text": "Range sharding gives each shard a range of keys. Hash sharding sends a key wherever its hash points.",
+      "text": "Range sharding keeps nearby keys together for cheap range queries, but risks hot spots. Hash sharding spreads keys evenly, but scatters ranges. A directory looks up each key in a table, which is flexible at the cost of an extra lookup.",
       "visual": {
         "template": "code",
-        "title": "two ways to pick a shard",
+        "title": "three ways to pick a shard",
         "language": "python",
-        "code": "# range\nshard = 1 if order_id < 10_000_000 else 2\n\n# hash\nshard = hash(customer_id) % 4"
+        "code": "# range\nshard = 1 if order_id < 10_000_000 else 2\n\n# hash\nshard = hash(customer_id) % 4\n\n# directory\nshard = lookup[restaurant_id]"
       }
     },
     {
@@ -119,13 +119,13 @@
       "type": "choice",
       "prompt": "Orders are range-sharded by order ID. New IDs only grow. What happens?",
       "visual": {
-        "template": "bars",
-        "unit": "% of today's writes",
-        "values": [
-          { "label": "shard 1", "value": 0, "tint": "muted" },
-          { "label": "shard 2", "value": 0, "tint": "muted" },
-          { "label": "shard 3", "value": 2, "tint": "muted" },
-          { "label": "shard 4", "value": 98, "tint": "wrong" }
+        "template": "table",
+        "columns": ["Shard", "Order ID range"],
+        "rows": [
+          { "cells": ["shard 1", "0 – 9.9M"] },
+          { "cells": ["shard 2", "10M – 19.9M"] },
+          { "cells": ["shard 3", "20M – 29.9M"] },
+          { "cells": ["shard 4", "30M+"] }
         ]
       },
       "options": [

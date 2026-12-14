@@ -107,7 +107,7 @@
     {
       "id": "s08",
       "type": "concept",
-      "text": "A token bucket smooths this. Each client's bucket holds up to N tokens and refills at a steady rate. Each request spends one.",
+      "text": "A sliding log smooths edge bursts by tracking recent timestamps, at higher memory cost. A token bucket is simpler: each client's bucket holds up to N tokens, refills steadily, and spends one per request.",
       "visual": {
         "template": "steps",
         "title": "Token bucket",

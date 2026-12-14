@@ -37,6 +37,27 @@
     },
     {
       "id": "s02",
+      "type": "concept",
+      "text": "Two-phase commit commits across databases in two rounds, led by a coordinator.",
+      "visual": {
+        "template": "split",
+        "panels": [
+          {
+            "label": "Phase 1: prepare",
+            "items": [{ "icon": "handshake", "label": "promise" }],
+            "text": "Each database gets ready to commit and sends back a vote."
+          },
+          {
+            "label": "Phase 2: commit",
+            "tint": "accent",
+            "items": [{ "icon": "check", "label": "decide" }],
+            "text": "The coordinator records the decision in its log, then broadcasts commit or abort."
+          }
+        ]
+      }
+    },
+    {
+      "id": "s03",
       "type": "order",
       "prompt": "Put two-phase commit in order.",
       "items": [
@@ -57,7 +78,7 @@
       }
     },
     {
-      "id": "s03",
+      "id": "s04",
       "type": "choice",
       "prompt": "What has the wallet database promised by voting yes?",
       "options": [
@@ -77,7 +98,7 @@
       }
     },
     {
-      "id": "s04",
+      "id": "s05",
       "type": "choice",
       "prompt": "The wallet votes no because the customer's credit is too low. What happens?",
       "options": [
@@ -95,7 +116,7 @@
       }
     },
     {
-      "id": "s05",
+      "id": "s06",
       "type": "concept",
       "text": "Now the weakness. The coordinator crashes after both voted yes, before it sends the decision.",
       "visual": {
@@ -119,7 +140,7 @@
       }
     },
     {
-      "id": "s06",
+      "id": "s07",
       "type": "true_false",
       "statement": "The in-doubt wallet database can safely decide to abort on its own after a timeout.",
       "visual": {
@@ -154,7 +175,7 @@
       }
     },
     {
-      "id": "s07",
+      "id": "s08",
       "type": "choice",
       "prompt": "What's the practical effect of a participant staying in doubt?",
       "options": [
@@ -174,7 +195,7 @@
       }
     },
     {
-      "id": "s08",
+      "id": "s09",
       "type": "concept",
       "text": "Two-phase commit and sagas make opposite trade-offs.",
       "visual": {
@@ -182,14 +203,14 @@
         "columns": ["What", "Two-phase commit", "Saga"],
         "rows": [
           { "cells": ["Others see", "all or nothing", "steps in between"] },
-          { "cells": ["Undo", "never needed", "compensations"] },
+          { "cells": ["App-level undo", "never needed", "compensations"] },
           { "cells": ["If coordinator fails", "participants block", "steps continue later"] },
           { "cells": ["Needs", "participants that support it", "just local transactions"] }
         ]
       }
     },
     {
-      "id": "s09",
+      "id": "s10",
       "type": "sort",
       "prompt": "Two-phase commit or a saga?",
       "bins": [
@@ -198,22 +219,22 @@
       ],
       "items": [
         { "text": "Rows on two shards of one distributed database", "bin": 0 },
-        { "text": "Two tables in one database that supports XA", "bin": 0 },
+        { "text": "Two separate databases that both support prepare and commit", "bin": 0 },
         { "text": "Order across payments, restaurant and dispatch services", "bin": 1 },
         { "text": "Charging an external payment provider", "bin": 1 }
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Two-phase commit fits inside one system that supports it; sagas cross services and companies."
+          "body": "Two-phase commit needs participants that support prepare and commit, like shards of one database or databases built for it. Sagas cross services and companies."
         },
         "wrong": {
-          "body": "Outside services and providers can't join a prepare phase. Shards of one database can."
+          "body": "Outside services and providers can't join a prepare phase; databases that support prepare and commit can."
         }
       }
     },
     {
-      "id": "s10",
+      "id": "s11",
       "type": "choice",
       "prompt": "Distributed databases such as Spanner use two-phase commit between shards. Why doesn't one crash block them?",
       "options": [
@@ -233,7 +254,7 @@
       }
     },
     {
-      "id": "s11",
+      "id": "s12",
       "type": "concept",
       "text": "Try-Confirm/Cancel: each service first reserves, then confirms or cancels. Reservations are visible as “held”, not as done.",
       "visual": {
@@ -250,7 +271,7 @@
       }
     },
     {
-      "id": "s12",
+      "id": "s13",
       "type": "choice",
       "prompt": "How is Try-Confirm/Cancel safer than a saga that spends the credit straight away?",
       "options": [
@@ -270,7 +291,7 @@
       }
     },
     {
-      "id": "s13",
+      "id": "s14",
       "type": "true_false",
       "statement": "Confirm and cancel calls must be idempotent and retried until they succeed.",
       "answer": true,
@@ -286,7 +307,7 @@
       }
     },
     {
-      "id": "s14",
+      "id": "s15",
       "type": "multi",
       "prompt": "Which are good fits for two-phase commit?",
       "options": [
@@ -309,7 +330,7 @@
       }
     },
     {
-      "id": "s15",
+      "id": "s16",
       "type": "sort",
       "prompt": "Property of two-phase commit or of a saga?",
       "bins": [
@@ -333,7 +354,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s17",
       "type": "concept",
       "text": "The protocol has been standardised for decades.",
       "visual": {
@@ -344,7 +365,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s18",
       "type": "recap",
       "title": "Today you learned",
       "points": [

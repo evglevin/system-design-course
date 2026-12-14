@@ -199,7 +199,7 @@
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Data read today stays fast. Data kept only for compliance can sit in cheap, slow archive storage." },
-        "wrong": { "body": "Anything customers see now stays standard. Old records kept for the rules go to archive." }
+        "wrong": { "body": "Anything customers see now stays standard. Old records kept for compliance go to archive." }
       }
     },
     {

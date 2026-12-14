@@ -172,10 +172,20 @@
       "id": "s11",
       "type": "choice",
       "prompt": "The search radius is 2 km, in Lisbon. Which geohash length should you search with?",
+      "visual": {
+        "template": "table",
+        "columns": ["Length", "Example", "Cell in Lisbon (w × h)"],
+        "rows": [
+          { "cells": ["4", "eycs", "30 × 19 km"] },
+          { "cells": ["5", "eycs2", "3.8 × 4.9 km"] },
+          { "cells": ["6", "eycs21", "950 × 610 m"] },
+          { "cells": ["7", "eycs210", "120 × 150 m"] }
+        ]
+      },
       "options": [
-        "5 characters: 3.8 × 4.9 km, at least the radius in both directions",
-        "6 characters: smaller is always better",
-        "4 characters: one big cell"
+        "5 characters (3.8 × 4.9 km)",
+        "6 characters (950 × 610 m)",
+        "4 characters (30 × 19 km)"
       ],
       "answer": 0,
       "check": {

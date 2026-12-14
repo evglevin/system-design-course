@@ -71,7 +71,7 @@
     {
       "id": "s05",
       "type": "concept",
-      "text": "gRPC starts from a schema. Tools generate typed clients and servers in each language from it.",
+      "text": "gRPC starts from a schema and runs over HTTP/2 with built-in deadlines and streaming. Tools generate typed clients and servers in each language, though browsers need a proxy to call it.",
       "visual": {
         "template": "code",
         "title": "dispatch.proto",

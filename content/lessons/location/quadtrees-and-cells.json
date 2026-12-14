@@ -61,7 +61,7 @@
     {
       "id": "s03",
       "type": "true_false",
-      "statement": "In a quadtree, every leaf square holds at most about 100 places, whatever its size.",
+      "statement": "With a split limit of 100, every leaf square in a quadtree holds at most about 100 places, whatever its size.",
       "answer": true,
       "check": {
         "right": {
@@ -87,7 +87,7 @@
       "check": {
         "right": {
           "title": "Right",
-          "body": "In a city that's one small square; in the countryside it widens until it has enough."
+          "body": "In a city that's just a few tiny squares; in the countryside it widens until it has enough."
         },
         "wrong": {
           "body": "Start at the customer's square and expand outwards until there are enough results."
@@ -175,7 +175,7 @@
     {
       "id": "s09",
       "type": "true_false",
-      "statement": "A cell's children have IDs inside the parent's ID range, so one range scan finds everything in a cell.",
+      "statement": "In S2, a cell's children have IDs inside the parent's ID range, so one range scan finds everything in a cell.",
       "answer": true,
       "check": {
         "right": {

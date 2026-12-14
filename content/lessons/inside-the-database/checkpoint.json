@@ -1,9 +1,9 @@
 {
   "description": "Checkpoint for the Inside the database unit: data modelling, indexes, storage engines, transactions, concurrency control and unique IDs.",
   "overview": [
-    "This checkpoint covers the Inside the database unit in nineteen questions. It starts with the shape of data: deciding what to normalise and what to copy on purpose, why an order keeps the price that was paid, when to denormalise a hot number onto a row, and whether to embed related data in a document or reference it. Then it turns to indexes, asking which queries a composite index can serve, what order its columns should go in, and why a function on a column can hide it from its index.",
+    "This checkpoint covers the Inside the database unit in nineteen questions. It starts with the shape of data: deciding what to normalise and what to copy on purpose, why an order keeps the price that was paid, and whether to embed related data in a document or reference it. Then it turns to indexes, asking which queries a composite index can serve, what order its columns should go in, and why a function on a column can hide it from its index.",
     "The middle section goes below the query. You will explain how the write-ahead log keeps a committed order through a crash, follow a write through an LSM tree, decide what a Bloom filter's answers mean, and match Dashbite workloads to B-tree or LSM engines.",
-    "The final questions are about many writers at once. You will name the anomaly behind a lost credit and an empty on-call rota, choose the isolation level that fixes a report, and pick between row locks, version checks, atomic conditional updates and constraints. You will avoid a deadlock, and finally choose IDs for shards, offline phones, short links and invoices. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "The final questions are about many writers at once. You will name the anomaly behind a lost credit and an empty on-call rota, choose the isolation level that fixes a report, and pick between row locks, version checks, atomic conditional updates and constraints. You will avoid a deadlock, choose IDs for shards, offline phones, short links and invoices, and explain why random UUID primary keys slow down inserts. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {
@@ -64,7 +64,7 @@
       "options": [
         { "text": "`WHERE city_id = 7`", "correct": true },
         { "text": "`WHERE city_id = 7 AND cuisine = 'thai'`", "correct": true },
-        { "text": "`... AND cuisine = 'thai' ORDER BY rating DESC`", "correct": true },
+        { "text": "`WHERE city_id = 7 AND cuisine = 'thai' ORDER BY rating DESC`", "correct": true },
         { "text": "`WHERE cuisine = 'thai'`", "correct": false }
       ],
       "check": {

@@ -74,9 +74,9 @@
       "type": "match",
       "prompt": "Match each mismatch to its likely cause.",
       "pairs": [
-        { "left": "Missing in ledger", "right": "Refund issued in the provider's dashboard" },
+        { "left": "Refund line missing in ledger", "right": "Manual refund in the provider's dashboard" },
         { "left": "Listed twice at provider", "right": "A retry without an idempotency key" },
-        { "left": "Captured vs refunded", "right": "A lost webhook" }
+        { "left": "Status stuck on pending in ledger", "right": "A lost status webhook" }
       ],
       "check": {
         "right": {

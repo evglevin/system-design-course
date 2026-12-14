@@ -157,11 +157,11 @@
         { "text": "Threads and connections are freed at once", "correct": true },
         { "text": "Customers get the fallback quickly", "correct": true },
         { "text": "The sick service gets less load", "correct": true },
-        { "text": "The failing service fixes itself faster than it otherwise would", "correct": false }
+        { "text": "Code bugs in the failing service are repaired automatically", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Fast failure protects the caller, the customer and the dependency. The fix itself still needs whoever owns it." },
-        "wrong": { "body": "Fast failure frees resources, speeds the fallback and reduces load. It doesn't repair the service by itself." }
+        "right": { "title": "Nice!", "body": "Fast failure protects the caller, the customer and the dependency. Underlying bugs still need whoever owns the service to fix them." },
+        "wrong": { "body": "Fast failure frees resources, speeds the fallback and reduces load. It doesn't repair code bugs in the failing service." }
       }
     },
     {

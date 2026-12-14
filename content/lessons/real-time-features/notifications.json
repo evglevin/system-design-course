@@ -169,7 +169,7 @@
         "rows": [
           { "cells": ["SPF", "this server may send for dashbite"] },
           { "cells": ["DKIM", "the message was signed by dashbite and not altered"] },
-          { "cells": ["DMARC", "what to do when SPF or DKIM fail, and reports"] }
+          { "cells": ["DMARC", "what to do when neither SPF nor DKIM passes, and where to send reports"] }
         ]
       }
     },

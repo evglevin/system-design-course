@@ -203,7 +203,7 @@
     {
       "id": "s11",
       "type": "choice",
-      "prompt": "And a courier's exact national rank?",
+      "prompt": "On a 4-shard national board sharded by courier ID, how do you find a courier's exact rank?",
       "options": [
         "Count higher scores on every shard and add them, which costs a query per shard",
         "Their rank on their own shard",

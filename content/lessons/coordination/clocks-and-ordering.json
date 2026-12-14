@@ -110,7 +110,7 @@
     {
       "id": "s07",
       "type": "concept",
-      "text": "A Lamport clock is a counter. Each event increments it; each message carries it; a receiver jumps past any larger value it sees.",
+      "text": "A Lamport clock is a logical clock: a simple counter. Each event increments it; each message carries it; a receiver jumps past any larger value it sees.",
       "visual": {
         "template": "steps",
         "title": "Lamport clock rules",

@@ -118,10 +118,13 @@
       "type": "choice",
       "prompt": "Ratings change all evening. How do you serve the live top 10 restaurants?",
       "visual": {
-        "template": "code",
-        "title": "redis-cli",
-        "language": "redis",
-        "code": "ZADD top:lisbon 4.8 r:42 4.6 r:7 4.9 r:311\nZREVRANGE top:lisbon 0 9"
+        "template": "table",
+        "columns": ["Restaurant", "Rating", "Updated"],
+        "rows": [
+          { "cells": ["Noodle Bar", "4.9", "2 s ago"] },
+          { "cells": ["Pizza Roma", "4.8", "9 s ago"] },
+          { "cells": ["Taco Loco", "4.6", "14 s ago"] }
+        ]
       },
       "options": [
         "A sorted set updated with ZADD, read with ZREVRANGE",
@@ -174,6 +177,19 @@
     },
     {
       "id": "s13",
+      "type": "concept",
+      "text": "Redis can write data to disk in two ways: RDB saves point-in-time snapshots every few minutes, while AOF records each command to a file and lets `fsync` control how often it flushes.",
+      "visual": {
+        "template": "table",
+        "columns": ["Mode", "Mechanism", "Risk"],
+        "rows": [
+          { "cells": ["RDB", "point-in-time snapshot", "gap between snapshots"] },
+          { "cells": ["AOF", "command log + fsync", "flush frequency vs latency"] }
+        ]
+      }
+    },
+    {
+      "id": "s14",
       "type": "multi",
       "prompt": "Which are true about Redis persistence?",
       "options": [
@@ -188,7 +204,7 @@
       }
     },
     {
-      "id": "s14",
+      "id": "s15",
       "type": "concept",
       "text": "Durable KV stores like DynamoDB add a sort key. Items sharing a partition key are stored in sort order, so ranges are cheap.",
       "visual": {
@@ -202,7 +218,7 @@
       }
     },
     {
-      "id": "s15",
+      "id": "s16",
       "type": "choice",
       "prompt": "With this design, how do you get customer 8812's May orders?",
       "visual": {
@@ -226,7 +242,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s17",
       "type": "choice",
       "prompt": "Carts must survive restarts and grow to millions of customers across regions. What fits best?",
       "options": [
@@ -241,7 +257,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s18",
       "type": "concept",
       "text": "Simple key-value access scales to extreme load.",
       "visual": {
@@ -252,7 +268,7 @@
       }
     },
     {
-      "id": "s18",
+      "id": "s19",
       "type": "recap",
       "title": "Today you learned",
       "points": [

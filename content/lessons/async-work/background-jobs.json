@@ -1,7 +1,7 @@
 {
   "description": "Make checkout fast and robust by moving work that can wait into background jobs: what must happen now, what can happen later, and the cost of “later”.",
   "overview": [
-    "When a Dashbite customer taps “Place order”, a lot happens: the card is charged, the order is saved, the restaurant is notified, a confirmation email goes out, a PDF receipt is generated, loyalty points are added and analytics are recorded. Done one after another inside the request, that takes more than two seconds, and if any step fails the whole order can fail with it.",
+    "When a Dashbite customer taps “Place order”, a lot happens: the card is charged, the order is saved, the restaurant is notified, a confirmation email goes out, a PDF receipt is generated, loyalty points are added and analytics are recorded. Done one after another inside the request, that takes two full seconds, and if any step fails the whole order can fail with it.",
     "This lesson is about separating what the customer needs an answer to right now from what can happen a few seconds later. You will sort checkout's steps into those two groups, see how a background job queue takes the second group off the critical path, and measure the difference in response time.",
     "You will also see the second, less obvious benefit: decoupling failures. When the email provider has an outage, a synchronous checkout breaks, while an asynchronous one simply lets emails wait in line. Finally, you will weigh the costs of async work, from results the customer cannot see yet to failures that now need retries and monitoring of their own."
   ],
@@ -21,14 +21,14 @@
     {
       "id": "s02",
       "type": "concept",
-      "text": "Add up the steps and the customer stares at a spinner for over two seconds.",
+      "text": "Add up the steps and the customer stares at a spinner for two full seconds.",
       "visual": {
         "template": "bars",
         "unit": "ms",
         "values": [
           { "label": "charge", "value": 300, "tint": "ink" },
           { "label": "save", "value": 50, "tint": "ink" },
-          { "label": "notify", "value": 200, "tint": "ink" },
+          { "label": "notify", "value": 200, "tint": "warn" },
           { "label": "email", "value": 400, "tint": "warn" },
           { "label": "PDF", "value": 900, "tint": "warn" },
           { "label": "points", "value": 150, "tint": "warn" }
@@ -73,7 +73,7 @@
     {
       "id": "s05",
       "type": "concept",
-      "text": "The follow-ups become jobs. Checkout puts a job on a queue and answers right away; a worker picks it up moments later.",
+      "text": "The follow-ups become jobs. Checkout (the producer) puts a job on a queue and answers right away; a worker picks it up moments later.",
       "visual": {
         "template": "diagram",
         "aspect": 2.4,

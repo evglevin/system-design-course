@@ -168,13 +168,13 @@
       "prompt": "Which alerts would have pointed at the cause sooner?",
       "options": [
         { "text": "Jobs enqueued by a single post above a limit", "correct": true },
-        { "text": "Queue age per queue", "correct": true },
+        { "text": "A sudden spike in queue depth", "correct": true },
         { "text": "Follower growth for an account far above normal", "correct": true },
         { "text": "CPU on the feed workers", "correct": false }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "The workers looked healthy throughout. Alert on the work, not the machines." },
-        "wrong": { "body": "Burst size, queue age and unusual follower growth. CPU looked fine." }
+        "wrong": { "body": "Burst size, queue depth spikes and unusual follower growth. CPU looked fine." }
       }
     },
     {

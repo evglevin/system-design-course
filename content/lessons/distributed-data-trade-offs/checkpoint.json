@@ -201,7 +201,7 @@
     {
       "id": "s16",
       "type": "order",
-      "prompt": "Payment and restaurant steps succeeded, then courier assignment failed. Put the saga's next actions in order.",
+      "prompt": "Order created → payment charged → kitchen accepted, then courier dispatch failed. Order the undo steps, finishing by notifying the customer.",
       "items": [
         "Cancel the kitchen ticket",
         "Refund the card",
@@ -234,13 +234,13 @@
       "prompt": "Which prevent two dispatch workers from claiming the same courier?",
       "options": [
         { "text": "A conditional update that only claims free couriers", "correct": true },
-        { "text": "Routing each courier's writes to one owner", "correct": true },
+        { "text": "Locking the courier row while checking and claiming it", "correct": true },
         { "text": "Reading candidates from the primary only", "correct": false },
         { "text": "Last-writer-wins on the assignment", "correct": false }
       ],
       "check": {
-        "right": { "title": "Nice!", "body": "Atomic claims or a single owner close the race. Fresh reads and LWW don't." },
-        "wrong": { "body": "Use an atomic conditional claim or a single owner. Fresh reads still race, and LWW drops one claim." }
+        "right": { "title": "Nice!", "body": "An atomic conditional update or locking the courier row closes the check-then-act race. Fresh reads and LWW don't." },
+        "wrong": { "body": "Use a conditional claim or lock the courier row while checking and claiming. Fresh reads still race, and LWW drops one claim." }
       }
     },
     {

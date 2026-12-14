@@ -65,9 +65,9 @@
         "columns": ["Span", "Starts at", "Takes"],
         "rows": [
           { "cells": ["checkout", "0 ms", "1,840 ms"] },
-          { "cells": ["  menus.get", "5 ms", "40 ms"] },
-          { "cells": ["  payments.charge", "50 ms", "210 ms"] },
-          { "cells": ["  loyalty.add_points", "265 ms", "1,450 ms"] }
+          { "cells": ["↳ menus.get", "5 ms", "40 ms"] },
+          { "cells": ["↳ payments.charge", "50 ms", "210 ms"] },
+          { "cells": ["↳ loyalty.add_points", "265 ms", "1,450 ms"] }
         ],
         "highlight": [{ "row": 3, "tint": "wrong" }]
       }
@@ -81,9 +81,9 @@
         "columns": ["Span", "Starts at", "Takes"],
         "rows": [
           { "cells": ["checkout", "0 ms", "1,840 ms"] },
-          { "cells": ["  menus.get", "5 ms", "40 ms"] },
-          { "cells": ["  payments.charge", "50 ms", "210 ms"] },
-          { "cells": ["  loyalty.add_points", "265 ms", "1,450 ms"] }
+          { "cells": ["↳ menus.get", "5 ms", "40 ms"] },
+          { "cells": ["↳ payments.charge", "50 ms", "210 ms"] },
+          { "cells": ["↳ loyalty.add_points", "265 ms", "1,450 ms"] }
         ]
       },
       "options": [
@@ -272,26 +272,6 @@
     },
     {
       "id": "s14",
-      "type": "order",
-      "prompt": "Checkout's p99 doubled. Investigate.",
-      "items": [
-        "See the p99 rise on the latency graph",
-        "Open a trace of one slow checkout",
-        "Find the longest span",
-        "Search that service's logs by trace ID"
-      ],
-      "check": {
-        "right": {
-          "title": "Nice!",
-          "body": "Metric, then trace, then logs: each one narrows the search."
-        },
-        "wrong": {
-          "body": "Start from the metric, jump to a slow trace, find the long span, then read its logs."
-        }
-      }
-    },
-    {
-      "id": "s15",
       "type": "choice",
       "prompt": "How do you jump from a trace to the matching log lines?",
       "options": [
@@ -307,6 +287,26 @@
         },
         "wrong": {
           "body": "Put the trace ID in your structured logs, like the request ID from the last lesson."
+        }
+      }
+    },
+    {
+      "id": "s15",
+      "type": "order",
+      "prompt": "Checkout's p99 doubled. Investigate.",
+      "items": [
+        "See the p99 rise on the latency graph",
+        "Open a trace of one slow checkout",
+        "Find the longest span",
+        "Search that service's logs by trace ID"
+      ],
+      "check": {
+        "right": {
+          "title": "Nice!",
+          "body": "Metric, then trace, then logs: each one narrows the search."
+        },
+        "wrong": {
+          "body": "Start from the metric, jump to a slow trace, find the long span, then read its logs."
         }
       }
     },

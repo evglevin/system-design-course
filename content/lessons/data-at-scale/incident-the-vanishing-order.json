@@ -133,14 +133,13 @@
       "prompt": "Put the response in order.",
       "items": [
         "Confirm 404s match replica lag",
-        "Pause the backfill",
-        "Route own-order reads to the primary",
+        "Pause the backfill and route own-order reads to the primary",
         "Watch lag fall and 404s stop",
         "Refund duplicate orders"
       ],
       "check": {
-        "right": { "title": "Good call", "body": "Stop the cause, shield customers, confirm recovery, then clean up the damage." },
-        "wrong": { "body": "Confirm, stop the backfill, protect customers, verify recovery, and then handle the duplicates." }
+        "right": { "title": "Good call", "body": "Confirm the cause, stop the flood while shielding customers, confirm recovery, then clean up the damage." },
+        "wrong": { "body": "Confirm the lag, pause the backfill and shield own-order reads, verify recovery, and then refund the duplicates." }
       }
     },
     {
@@ -164,7 +163,7 @@
     {
       "id": "s12",
       "type": "choice",
-      "prompt": "What's an even simpler way to make the confirmation page work?",
+      "prompt": "To avoid replica lag on the order confirmation page, what's an even simpler fix than reading from the primary?",
       "options": [
         "Return the full order in the POST response",
         "Make the page wait 60 seconds",
@@ -189,11 +188,11 @@
         { "text": "Backfills throttle on replica lag", "bin": 1 },
         { "text": "Refund duplicates", "bin": 0 },
         { "text": "Read-your-writes for own orders", "bin": 1 },
-        { "text": "Idempotency key on order submit", "bin": 1 }
+        { "text": "Unique key on order submit", "bin": 1 }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "Tonight: stop the cause and repair. Later: make lag harmless and duplicates impossible." },
-        "wrong": { "body": "Pausing and refunding are tonight's moves. Throttled backfills, read-your-writes and idempotency stop it recurring." }
+        "wrong": { "body": "Pausing and refunding are tonight's moves. Throttled backfills, read-your-writes and unique submit keys stop it recurring." }
       }
     },
     {
@@ -230,7 +229,7 @@
         "template": "table",
         "columns": ["Postmortem", "Details"],
         "rows": [
-          { "cells": ["Impact", "~700 duplicate orders, 25 min"] },
+          { "cells": ["Impact", "~170 duplicate orders, 25 min"] },
           { "cells": ["Cause", "backfill pushed replica lag to 52 s"] },
           { "cells": ["Trigger", "order page read new orders from replicas"] },
           { "cells": ["Fixes", "read-your-writes, throttled backfills, idempotency keys"] }

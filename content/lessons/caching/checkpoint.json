@@ -42,7 +42,7 @@
       ],
       "items": [
         { "text": "Restaurant menus", "bin": 0 },
-        { "text": "A payment being authorized", "bin": 1 },
+        { "text": "A payment being authorised", "bin": 1 },
         { "text": "Supported cities", "bin": 0 },
         { "text": "A one-time login code check", "bin": 1 }
       ],
@@ -138,7 +138,7 @@
       "answer": 0,
       "check": {
         "right": { "title": "Right", "body": "Keys cached together with the same TTL expire together. Jitter spreads them out." },
-        "wrong": { "body": "Regular spikes mean synchronized expiry. Random jitter on each TTL breaks the rhythm." }
+        "wrong": { "body": "Regular spikes mean synchronised expiry. Random jitter on each TTL breaks the rhythm." }
       }
     },
     {

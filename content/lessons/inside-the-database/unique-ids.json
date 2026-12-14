@@ -153,11 +153,12 @@
     {
       "id": "s07",
       "type": "concept",
-      "text": "Snowflake-style IDs pack three parts into 64 bits, with the time first.",
+      "text": "Snowflake-style IDs pack a sign bit and three parts into 64 bits, with the time first.",
       "visual": {
         "template": "table",
         "columns": ["Bits", "Part", "Gives"],
         "rows": [
+          { "cells": ["1", "sign bit (always 0)", "keeps IDs positive"] },
           { "cells": ["41", "milliseconds since a start date", "about 69 years"] },
           { "cells": ["10", "machine ID", "1,024 machines"] },
           { "cells": ["12", "sequence within the ms", "4,096 IDs per ms"] }

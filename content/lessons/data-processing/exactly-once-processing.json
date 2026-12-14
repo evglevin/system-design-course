@@ -66,7 +66,7 @@
     {
       "id": "s05",
       "type": "true_false",
-      "statement": "After a crash, the job restores checkpoint #42 and re-reads events from offset 9,410. Its counts stay correct.",
+      "statement": "After a crash, the job restores checkpoint #42 (saved at offset 9,410) and re-reads events from offset 9,410. Its counts stay correct.",
       "answer": true,
       "check": {
         "right": { "title": "Correct", "body": "The counts in #42 include exactly the events before 9,410. Reprocessing the rest is fine." },
@@ -92,7 +92,7 @@
     {
       "id": "s07",
       "type": "match",
-      "prompt": "Match each way of closing the output gap to how it works.",
+      "prompt": "Match each output approach to how it behaves after a crash.",
       "pairs": [
         { "left": "Transactional output", "right": "Output commits only with the checkpoint" },
         { "left": "Idempotent output", "right": "Writing the same result twice changes nothing" },

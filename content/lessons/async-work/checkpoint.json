@@ -2,7 +2,7 @@
   "description": "Checkpoint for the async work unit: background jobs, queues, pub/sub, delivery guarantees, idempotency and handling backlogs, in 17 questions.",
   "overview": [
     "This checkpoint covers the async work unit from start to finish. The early questions ask you to decide what belongs inside a request and what can safely become a background job, and to reason about how queues buffer spikes, acknowledge finished work and redeliver it after a crash.",
-    "Later questions cover topics and subscribers, the difference between events and commands, what at-least-once delivery means for your consumers, and how idempotency keys and the transactional outbox keep repeated or half-finished work from causing damage. A few questions show a queue table or a timeline and ask what is going wrong.",
+    "Later questions cover topics and subscribers, the difference between events and commands, what at-least-once delivery means for your consumers, and how idempotency keys and the transactional outbox keep repeated or half-finished work from causing damage. You will also wire up a publish/subscribe flow, inspect a queue backlog table, and decide how to handle slow consumers without losing urgent work.",
     "Any question you miss comes back once before the end, and the final screen shows your score. Nothing is locked behind it: you can continue to the choosing storage unit whatever your result, and use the lesson list on this page to revisit any topic in the unit that needs another pass."
   ],
   "screens": [
@@ -217,7 +217,7 @@
     {
       "id": "s09",
       "type": "wire",
-      "prompt": "Wire up pub/sub for OrderDelivered: the orders service publishes, ratings and loyalty subscribe.",
+      "prompt": "Wire up pub/sub for OrderDelivered: the orders service publishes to the topic, which delivers to ratings and loyalty.",
       "nodes": [
         {
           "id": "orders",

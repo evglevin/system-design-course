@@ -156,6 +156,20 @@
     },
     {
       "id": "s11",
+      "type": "concept",
+      "text": "Three safeguards prevent split brain: a majority vote during election, a time-limited leader lease, and a rising fencing token checked by storage.",
+      "visual": {
+        "template": "table",
+        "columns": ["Safeguard", "Idea"],
+        "rows": [
+          { "cells": ["Majority vote", "needs more than half of nodes"] },
+          { "cells": ["Leader lease", "must be renewed before timeout"] },
+          { "cells": ["Fencing token", "rising number checked on write"] }
+        ]
+      }
+    },
+    {
+      "id": "s12",
       "type": "match",
       "prompt": "Match each safeguard to what it does.",
       "pairs": [
@@ -169,7 +183,7 @@
       }
     },
     {
-      "id": "s12",
+      "id": "s13",
       "type": "choice",
       "prompt": "An old leader comes back after a pause and sends a write with token 41. Storage has already seen token 42. What happens?",
       "options": ["The write is rejected", "The write is accepted", "Both leaders merge"],
@@ -180,7 +194,7 @@
       }
     },
     {
-      "id": "s13",
+      "id": "s14",
       "type": "true_false",
       "statement": "In an AP design, both sides can keep accepting cart edits and merge them after the partition heals.",
       "answer": true,
@@ -190,7 +204,7 @@
       }
     },
     {
-      "id": "s14",
+      "id": "s15",
       "type": "concept",
       "text": "PACELC adds the normal case: if there's a Partition, choose A or C; Else, choose Latency or Consistency.",
       "visual": {
@@ -203,7 +217,7 @@
       }
     },
     {
-      "id": "s15",
+      "id": "s16",
       "type": "choice",
       "prompt": "No partition today. Dashbite's order database waits for a replica in another zone before confirming writes. What is it choosing?",
       "options": [
@@ -218,7 +232,7 @@
       }
     },
     {
-      "id": "s16",
+      "id": "s17",
       "type": "concept",
       "text": "Partition behaviour is easy to claim and hard to get right.",
       "visual": {
@@ -229,7 +243,7 @@
       }
     },
     {
-      "id": "s17",
+      "id": "s18",
       "type": "recap",
       "title": "Today you learned",
       "points": [

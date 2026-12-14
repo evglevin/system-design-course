@@ -1,7 +1,7 @@
 {
   "description": "Incident review: Dashbite's menus show old prices while checkout charges new ones. Trace the stale cache, stop the damage, and fix how invalidation works.",
   "overview": [
-    "This lesson is an incident. At 11:40 on a Monday, Dashbite's support team starts getting the same complaint again and again: the menu says a burrito costs €9.50, but checkout charges €11.00. Nothing has crashed, every dashboard is green, and yet customers are being charged more than the price they were shown.",
+    "This lesson is an incident. At 11:40 on a Monday, Dashbite's support team starts getting the same complaint again and again: the menu says a burrito costs €10.00, but checkout charges €11.00. Nothing has crashed, every dashboard is green, and yet customers are being charged more than the price they were shown.",
     "You will work the incident the way an on-call engineer would. First you read the alert and the support log to understand the symptoms. Then you compare what the cache holds with what the database says, find the bulk price update that changed thousands of rows without telling the cache, and choose how to stop the damage quickly without taking the menu service down.",
     "The last part is the postmortem. You will separate the quick mitigation from the lasting fix, design invalidation that cannot be bypassed by a script, and decide which safety nets, such as a shorter TTL on prices and a checkout check against the shown price, make the next mistake less costly. Everything here uses ideas from the caching unit, put under pressure."
   ],
@@ -16,7 +16,7 @@
         "title": "Checkout total doesn't match menu price",
         "service": "menu-service · checkout",
         "time": "Mon 11:40",
-        "detail": "212 tickets in 30 min, all in the Lisbon region"
+        "detail": "212 tickets since 11:00, all in the Lisbon region"
       }
     },
     {
@@ -30,12 +30,12 @@
           {
             "time": "11:12",
             "level": "warn",
-            "text": "Menu said burrito €9.50, charged €11.00"
+            "text": "Menu said burrito €10.00, charged €11.00"
           },
           {
             "time": "11:19",
             "level": "warn",
-            "text": "Lunch deal shows 2-for-1 but I paid for both"
+            "text": "Pizza Roma menu says €14.00, checkout charged €15.40"
           },
           {
             "time": "11:31",
@@ -115,7 +115,7 @@
           {
             "cells": [
               "Taco Loco",
-              "€9.50",
+              "€10.00",
               "€11.00"
             ]
           },
@@ -123,7 +123,7 @@
             "cells": [
               "Pizza Roma",
               "€14.00",
-              "€15.50"
+              "€15.40"
             ]
           },
           {
@@ -165,7 +165,7 @@
           {
             "cells": [
               "Taco Loco",
-              "€9.50",
+              "€10.00",
               "€11.00"
             ]
           },
@@ -173,7 +173,7 @@
             "cells": [
               "Pizza Roma",
               "€14.00",
-              "€15.50"
+              "€15.40"
             ]
           },
           {
@@ -197,7 +197,7 @@
           "body": "The cache is up and serving hits; it's just serving old copies. Something changed prices without deleting the cached menus."
         },
         "wrong": {
-          "body": "A down cache would mean misses and fresh prices. A rounding bug wouldn't add 10–15%. The menus are stale copies."
+          "body": "A down cache would mean misses and fresh prices. A rounding bug wouldn't add 10%. The menus are stale copies."
         }
       }
     },
@@ -381,7 +381,7 @@
       "prompt": "Put the response in order.",
       "items": [
         "Confirm cache and DB prices disagree",
-        "Find the script that changed prices",
+        "Find what changed prices without invalidating the cache",
         "Delete the affected cached menus",
         "Check new tickets have stopped",
         "Write the postmortem"
@@ -440,7 +440,7 @@
     {
       "id": "s14",
       "type": "wire",
-      "prompt": "Design the fix: invalidation driven by the database's change log. Draw the flow.",
+      "prompt": "Design the fix: draw the flow of change events from the database to the cache.",
       "nodes": [
         {
           "id": "db",

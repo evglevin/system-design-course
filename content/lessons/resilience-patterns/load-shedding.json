@@ -115,6 +115,19 @@
     },
     {
       "id": "s09",
+      "type": "concept",
+      "text": "Adaptive concurrency limits adjust themselves: when latency rises, allow fewer requests in flight; when it falls, allow more.",
+      "visual": {
+        "template": "line",
+        "series": [
+          { "label": "latency ms", "tint": "warn", "values": [80, 85, 160, 240, 150, 90, 85] },
+          { "label": "allowed in flight", "tint": "accent", "values": [200, 210, 160, 110, 130, 180, 205] }
+        ],
+        "x_labels": ["0", "1", "2", "3", "4", "5", "6 min"]
+      }
+    },
+    {
+      "id": "s10",
       "type": "match",
       "prompt": "Match each shedding signal to what it watches.",
       "pairs": [
@@ -126,19 +139,6 @@
       "check": {
         "right": { "title": "Nice!", "body": "Queue time and adaptive limits track what clients feel most directly." },
         "wrong": { "body": "Length counts waiters, time measures delay, CPU measures busyness, adaptive limits react to latency." }
-      }
-    },
-    {
-      "id": "s10",
-      "type": "concept",
-      "text": "Adaptive concurrency limits adjust themselves: when latency rises, allow fewer requests in flight; when it falls, allow more.",
-      "visual": {
-        "template": "line",
-        "series": [
-          { "label": "latency ms", "tint": "warn", "values": [80, 85, 160, 240, 150, 90, 85] },
-          { "label": "allowed in flight", "tint": "accent", "values": [200, 210, 160, 110, 130, 180, 205] }
-        ],
-        "x_labels": ["0", "1", "2", "3", "4", "5", "6 min"]
       }
     },
     {

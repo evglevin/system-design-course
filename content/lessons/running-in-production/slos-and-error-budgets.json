@@ -175,7 +175,7 @@
     {
       "id": "s13",
       "type": "multi",
-      "prompt": "Which should count against checkout's error budget?",
+      "prompt": "Checkout's SLI counts requests that succeed in under 2 s. Which should count against its error budget?",
       "options": [
         { "text": "A 503 returned by checkout", "correct": true },
         { "text": "A successful checkout that took 4 s", "correct": true },

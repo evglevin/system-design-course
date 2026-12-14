@@ -1,9 +1,9 @@
 {
   "description": "Checkpoint for the Real-time features unit: news feeds, chat, presence, notifications, leaderboards, autocomplete and the celebrity post incident.",
   "overview": [
-    "This checkpoint covers the Real-time features unit in nineteen questions. It starts with feeds: what fan-out on read and on write each cost, which accounts the hybrid treats differently, why feeds store post IDs, and what to do for followers who never open the app. Then it moves to chat, where you will choose a partition key, order messages without trusting phone clocks, make retries safe, and sync a laptop that was offline for a day.",
+    "This checkpoint covers the Real-time features unit in nineteen questions. It starts with feeds: what fan-out on read and on write each cost, which accounts the hybrid treats differently, why feeds store post IDs, and what to do for followers who never open the app. Then it moves to chat, where you will order messages without trusting phone clocks, make retries safe, and sync a laptop that was offline for a day.",
     "The middle section is about knowing who is there and reaching them. You will set a presence timeout, stop a flaky connection from flickering, and send status only to the screens that are watching. Then you will route notifications through preferences and quiet hours, stop a looping bug from flooding people, and keep receipts out of spam folders.",
-    "The final questions are about ranking and guessing. You will use a sorted set for a courier leaderboard, award points safely, and find the national top hundred across shards. You will store top suggestions in a trie and decide how to build and cache it. Last, you will revisit the celebrity post. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "The final questions are about ranking and guessing. You will use a sorted set for a courier leaderboard, find the national top hundred across shards, and decide where prize payouts should come from. You will store top suggestions in a trie and decide how to build and cache it. Last, you will revisit the celebrity post. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {

@@ -141,7 +141,7 @@
       "type": "choice",
       "prompt": "Which health check gives the balancer the most useful answer?",
       "options": [
-        "`/ready`: checks the server can reach what it needs to serve",
+        "`/ready`: checks the server is warmed up and ready to serve",
         "A ping that only proves the machine is on",
         "A check that runs a full checkout with a real payment"
       ],
@@ -164,7 +164,7 @@
     {
       "id": "s12",
       "type": "order",
-      "prompt": "Take api 2 out for a deploy without dropping requests.",
+      "prompt": "Drain api 2 (stop new traffic while finishing current work) for a deploy without dropping requests.",
       "items": [
         "Mark api 2 as draining",
         "The balancer stops sending it new requests",

@@ -1,9 +1,9 @@
 {
   "description": "Checkpoint for the Running in production unit: metrics, logs, traces, SLOs and error budgets, alerting and safe deployments.",
   "overview": [
-    "This checkpoint covers the Running in production unit in eighteen questions. It begins with seeing what the system is doing: choosing between metrics and logs, reading percentiles rather than averages, combining latency across servers correctly, keeping order IDs out of metric labels, and using a request or trace ID to follow one checkout across services. You will read a trace waterfall, spot calls that could run in parallel, and pick the sampling that keeps every slow request.",
+    "This checkpoint covers the Running in production unit in eighteen questions. It begins with seeing what the system is doing: choosing between metrics and logs, reading percentiles rather than averages, and keeping order IDs out of metric labels. Then it turns to tracing: spotting calls that could run in parallel, carrying trace context through queues, and knowing what head sampling misses.",
     "The middle section is about deciding what good looks like. You will choose SLIs that reflect what customers feel, calculate an error budget from a target and a volume of requests, decide what the budget policy says when the budget is gone, and explain why internal SLOs are stricter than the SLAs promised to partners. Then you will turn budgets into alerts, working out burn rates, choosing between a page and a ticket, and deciding what a page must contain.",
-    "The final questions are about change. You will match deployment strategies to their trade-offs, judge a canary against its baseline, launch a feature with a flag, order the steps of a schema change that keeps old and new code working, and recognise which changes cannot simply be rolled back. Missed questions return once before the end, and nothing in the course is locked by your score."
+    "The final questions are about change and catching quiet failures. You will match deployment strategies to their trade-offs, judge a canary against its current baseline, order the steps of a schema change that keeps old and new code working, recognise which changes cannot simply be rolled back, and pick an SLI that catches a quiet drop in confirmed orders. Missed questions return once before the end, and nothing in the course is locked by your score."
   ],
   "screens": [
     {
@@ -94,7 +94,7 @@
         { "text": "% of checkouts confirmed within 2 s", "bin": 0 },
         { "text": "% of tracking updates shown within 10 s", "bin": 0 },
         { "text": "Database CPU", "bin": 1 },
-        { "text": "Number of pods", "bin": 1 }
+        { "text": "Number of servers running", "bin": 1 }
       ],
       "check": {
         "right": { "title": "Nice!", "body": "SLIs measure outcomes customers notice." },

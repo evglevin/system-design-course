@@ -2,7 +2,7 @@
   "description": "How search engines find and rank text: inverted indexes, analysis and stemming, relevance scoring, filters, fuzzy matching and syncing from the database.",
   "overview": [
     "When a customer types “spicy noodles” into Dashbite's search box, they expect relevant restaurants in a few milliseconds, ranked sensibly, even if they spell something wrong. A relational database with `LIKE '%spicy noodles%'` cannot do that: it scans every row, misses near-matches and has no idea which result is best.",
-    "Search engines such as Elasticsearch and OpenSearch, both built on Apache Lucene, solve this with an inverted index, which maps every word to the documents that contain it. In this lesson you will build a tiny one by hand, follow text through analysis (lowercasing, splitting, stemming), and see how relevance scoring ranks rare, well-placed matches above common ones.",
+    "Search engines such as Elasticsearch and OpenSearch, both built on Apache Lucene, solve this with an inverted index, which maps every word to the documents that contain it. In this lesson you will query a tiny one by hand, follow text through analysis (lowercasing, splitting, stemming), and see how relevance scoring ranks rare, well-placed matches above common ones.",
     "You will also separate the two jobs a search query does: filters, like “open now” and “within 3 km”, which simply include or exclude results, and scoring, which orders what remains. Finally, you will treat the search index for what it is, a derived copy of data whose source of truth is the database, kept in sync by a stream of changes and always slightly behind."
   ],
   "screens": [

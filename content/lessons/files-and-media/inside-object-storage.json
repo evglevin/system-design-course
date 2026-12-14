@@ -43,8 +43,7 @@
       "prompt": "Put a write in order.",
       "items": [
         "Front end checks the request is allowed",
-        "Data service stores the pieces in several zones",
-        "Checksums are verified",
+        "Data service stores the pieces in several zones and verifies checksums",
         "Metadata service commits the new version",
         "Client gets a success response"
       ],

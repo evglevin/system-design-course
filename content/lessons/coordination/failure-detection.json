@@ -110,11 +110,11 @@
       "id": "s08",
       "type": "choice",
       "prompt": "Each round, everyone who knows some news tells one random peer. Roughly how many rounds until 1,000 nodes all know?",
-      "options": ["About 10 to 15", "About 1,000", "About 500"],
+      "options": ["About 15 to 20", "About 1,000", "About 500"],
       "answer": 0,
       "check": {
-        "right": { "title": "Right", "body": "The number who know roughly doubles each round, and 2¹⁰ ≈ 1,000, plus a few rounds to reach stragglers." },
-        "wrong": { "body": "Like a rumour, it roughly doubles each round: about log₂(1,000) ≈ 10 rounds, plus a few." }
+        "right": { "title": "Right", "body": "The number who know roughly doubles at first (2¹⁰ ≈ 1,000), plus extra rounds as random picks hit peers that already know: about 17 rounds in total." },
+        "wrong": { "body": "Like a rumour, it roughly doubles at first (log₂(1,000) ≈ 10) and takes about 15 to 20 rounds to reach the last few stragglers." }
       }
     },
     {

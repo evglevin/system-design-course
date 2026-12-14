@@ -2,7 +2,7 @@
   "description": "Checkpoint for the choosing storage unit: matching data to stores, key-value design, time series, object storage, search indexes and keeping stores in sync.",
   "overview": [
     "This checkpoint covers the choosing storage unit in twenty questions. It starts with the core skill of the unit, picking a store from the way data is read and written, and then works through each family in turn: key-value stores and their data structures, time-series data and its labels, object storage and presigned uploads, and search indexes with their analysis, scoring and filters.",
-    "The last group of questions is about running several stores at once. You will separate sources of truth from derived copies, choose between dual writes and change data capture, add a new derived store without gaps, and pick the right metric to notice when a derived store has quietly gone stale. Several questions ask you to read a table, a chart or a log.",
+    "The last group of questions is about running several stores at once. You will separate sources of truth from derived copies, choose between dual writes and change data capture, add a new derived store without gaps, and pick the right metric to notice when a derived store has quietly gone stale.",
     "As in the other checkpoints, missed questions come back once before the end and nothing is locked. Your score on the final screen is simply a guide to which lessons are worth a second look before you move on to APIs at scale."
   ],
   "screens": [

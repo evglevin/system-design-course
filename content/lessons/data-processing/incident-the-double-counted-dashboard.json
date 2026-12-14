@@ -3,7 +3,7 @@
   "overview": [
     "Thursday, 11:20. Restaurants start calling support: their daily budget for sponsored listings, which normally lasts until evening, has already run out. The clicks dashboard shows a sudden jump in billed clicks at about half past ten, but traffic and orders look completely normal. Restaurants are being charged for clicks that never happened.",
     "In this incident you will follow the evidence to the sponsored-clicks stream job built in this unit. At 10:30 it was upgraded to a new version. The new version could not load the old version's saved state, so the engineer started it without state and, to avoid losing data, reset its input offsets to the start of the day. The job then reprocessed every click since midnight from empty counts. That alone would have been harmless if its output were absolute values per window, as the exactly-once lesson recommended. But this sink added each window's increment to a running total, so every click from midnight to 10:30 was billed a second time within a few minutes.",
-    "As the on-call engineer you will stop the overcharging quickly, then restore correct totals using the nightly batch count of raw clicks, which reconciles the stream as you learned to do. Finally, you will fix the causes with ideas from this unit and earlier ones: upgrades that carry state across versions, absolute upserts instead of increments, a job that refuses to start without state unless told to, and an alert that compares stream and batch totals during the day. The lesson ends with a blameless postmortem."
+    "As the on-call engineer you will stop the overcharging quickly, then restore correct totals by running a batch count of today's raw clicks, using the reconciliation idea you learned earlier. Finally, you will fix the causes with ideas from this unit and earlier ones: upgrades that carry state across versions, absolute upserts instead of increments, a job that refuses to start without state unless told to, and an alert that compares stream and batch totals during the day. The lesson ends with a blameless postmortem."
   ],
   "screens": [
     {
@@ -166,16 +166,16 @@
         "Pause ads billing",
         "Count today's clicks from raw events in batch",
         "Set each restaurant's spent clicks to the batch total",
-        "Restart the job, writing absolute counts",
+        "Restart the job from the batch cutoff offset (where the batch count stopped)",
         "Resume billing and refund overcharges"
       ],
       "check": {
         "right": {
           "title": "Nice!",
-          "body": "Stop, recount, correct, fix the sink, then resume and refund."
+          "body": "Stop, recount, correct, restart from the cutoff offset, then resume and refund."
         },
         "wrong": {
-          "body": "Pause, recount from raw events, correct totals, fix the job, then resume and refund."
+          "body": "Pause, recount from raw events, correct totals, restart from the cutoff, then resume and refund."
         }
       }
     },

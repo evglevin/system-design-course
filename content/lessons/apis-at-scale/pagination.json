@@ -139,7 +139,7 @@
     {
       "id": "s11",
       "type": "concept",
-      "text": "The API returns a `next_cursor` with each page. Clients send it back unchanged to get the next one.",
+      "text": "The API returns an opaque `next_cursor` with each page, caps the maximum page size, and skips expensive exact total counts on huge lists.",
       "visual": {
         "template": "code",
         "title": "GET /restaurants/42/orders?limit=20",

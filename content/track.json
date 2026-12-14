@@ -1,6 +1,6 @@
 {
   "title": "System design",
-  "subtitle": "Learn the building blocks of large systems by keeping one fast-growing app alive: caches, replicas, queues, storage, APIs, resilience, distributed data, databases, coordination, streams and real-time features.",
+  "subtitle": "Learn the building blocks of large systems by keeping one fast-growing app alive: caches, replicas, queues, storage, APIs, resilience, distributed data, databases, coordination, streams, location, real-time features and media.",
   "company": "Dashbite",
   "retiredBits": [],
   "units": [
@@ -56,7 +56,7 @@
       "goal": "Match each kind of Dashbite data to the right store: key-value, time-series, object storage and search, all fed from one source of truth.",
       "lessons": [
         { "id": "df30c5eb-0431-4025-ac71-6c726bdc84ff", "bit": 25, "slug": "access-patterns", "title": "Access patterns", "kind": "lesson", "screens": 16, "icon": "search-code" },
-        { "id": "9204d0e6-a451-460a-bc75-256a0917f4d6", "bit": 26, "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 18, "icon": "key-round" },
+        { "id": "9204d0e6-a451-460a-bc75-256a0917f4d6", "bit": 26, "slug": "key-value-stores", "title": "Key-value stores", "kind": "lesson", "screens": 19, "icon": "key-round" },
         { "id": "886d0041-4ed2-4280-a608-4f63cb23f218", "bit": 27, "slug": "time-series-data", "title": "Time-series data", "kind": "lesson", "screens": 17, "icon": "chart-line" },
         { "id": "2033129b-ea42-4846-9ef0-cd11e4cc9e65", "bit": 28, "slug": "object-storage", "title": "Object storage", "kind": "lesson", "screens": 17, "icon": "package" },
         { "id": "9ba7b00c-1b03-4db6-b7e5-915f729a74fc", "bit": 29, "slug": "search-indexes", "title": "Search indexes", "kind": "lesson", "screens": 18, "icon": "search" },
@@ -85,7 +85,7 @@
       "title": "Resilience patterns",
       "goal": "Keep Dashbite running while parts of it fail: circuit breakers, bulkheads, fallbacks, load shedding and redundancy across zones and regions.",
       "lessons": [
-        { "id": "bf340325-b1ce-4abe-b1c7-0fafde902a9f", "bit": 41, "slug": "designing-for-failure", "title": "Designing for failure", "kind": "lesson", "screens": 18, "icon": "triangle-alert" },
+        { "id": "bf340325-b1ce-4abe-b1c7-0fafde902a9f", "bit": 41, "slug": "designing-for-failure", "title": "Designing for failure", "kind": "lesson", "screens": 19, "icon": "triangle-alert" },
         { "id": "531c4eee-8834-4d82-a9d8-01de5a29fb93", "bit": 42, "slug": "circuit-breakers", "title": "Circuit breakers", "kind": "lesson", "screens": 19, "icon": "zap-off" },
         { "id": "22bd2dbe-2706-42f4-9d12-c7c3ecb6b5f6", "bit": 43, "slug": "bulkheads", "title": "Bulkheads", "kind": "lesson", "screens": 18, "icon": "columns-3" },
         { "id": "be946eef-6b4d-4671-a8c8-cb03a3b7b59c", "bit": 44, "slug": "fallbacks-and-graceful-degradation", "title": "Fallbacks and graceful degradation", "kind": "lesson", "screens": 18, "icon": "life-buoy" },
@@ -102,8 +102,8 @@
       "lessons": [
         { "id": "3fc2a7a3-4907-42e2-b60b-6bf97c0b258e", "bit": 49, "slug": "session-guarantees", "title": "Session guarantees", "kind": "lesson", "screens": 18, "icon": "git-compare" },
         { "id": "72c590db-6150-4ac5-9bcb-5a2dd59afe52", "bit": 50, "slug": "strong-vs-eventual-consistency", "title": "Strong vs eventual consistency", "kind": "lesson", "screens": 17, "icon": "scale" },
-        { "id": "bfcef439-c066-4879-a520-5bbe9d3e5ac3", "bit": 51, "slug": "the-cap-theorem", "title": "The CAP theorem", "kind": "lesson", "screens": 17, "icon": "unplug" },
-        { "id": "e720200e-440f-40c4-81ba-775df0e3b891", "bit": 52, "slug": "quorums", "title": "Quorums", "kind": "lesson", "screens": 17, "icon": "users" },
+        { "id": "bfcef439-c066-4879-a520-5bbe9d3e5ac3", "bit": 51, "slug": "the-cap-theorem", "title": "The CAP theorem", "kind": "lesson", "screens": 18, "icon": "unplug" },
+        { "id": "e720200e-440f-40c4-81ba-775df0e3b891", "bit": 52, "slug": "quorums", "title": "Quorums", "kind": "lesson", "screens": 18, "icon": "users" },
         { "id": "415c4b15-8b66-4cca-9031-3a6c7559413c", "bit": 53, "slug": "write-conflicts", "title": "Write conflicts", "kind": "lesson", "screens": 17, "icon": "git-merge" },
         { "id": "30f3d2cd-3b9d-4efd-ba05-6058466e1deb", "bit": 54, "slug": "sagas-and-compensation", "title": "Sagas and compensation", "kind": "lesson", "screens": 18, "icon": "workflow" },
         { "id": "8f982299-a00e-4958-912c-896299c4ff7f", "bit": 55, "slug": "incident-one-courier-two-orders", "title": "Incident: One courier, two orders", "kind": "incident", "screens": 16, "icon": "siren" },
@@ -164,7 +164,7 @@
         { "id": "470d19db-3d92-4ba4-a6a4-89464bd6759a", "bit": 82, "slug": "locks-and-leases", "title": "Distributed locks and leases", "kind": "lesson", "screens": 17, "icon": "key" },
         { "id": "6ad94d42-a8ea-4ff1-bad3-45c209bb87ba", "bit": 83, "slug": "failure-detection", "title": "Failure detection and gossip", "kind": "lesson", "screens": 17, "icon": "heartbeat" },
         { "id": "d25c28c4-0b40-4c57-852c-cd2b54b15c37", "bit": 84, "slug": "clocks-and-ordering", "title": "Clocks and ordering", "kind": "lesson", "screens": 18, "icon": "clock" },
-        { "id": "e2e29b61-cc74-403a-a1b2-285cc197e816", "bit": 85, "slug": "two-phase-commit", "title": "Two-phase commit", "kind": "lesson", "screens": 17, "icon": "handshake" },
+        { "id": "e2e29b61-cc74-403a-a1b2-285cc197e816", "bit": 85, "slug": "two-phase-commit", "title": "Two-phase commit", "kind": "lesson", "screens": 18, "icon": "handshake" },
         { "id": "2a77095d-ede4-48b5-959c-7c0c1ba198aa", "bit": 86, "slug": "incident-the-clock-that-jumped-back", "title": "Incident: The clock that jumped back", "kind": "incident", "screens": 16, "icon": "siren" },
         { "id": "b6be14e0-7674-4986-8e39-11e104bb34b8", "bit": 87, "slug": "checkpoint", "title": "Checkpoint: Coordination", "kind": "checkpoint", "screens": 20, "icon": "building" }
       ]

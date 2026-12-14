@@ -155,14 +155,13 @@
       "prompt": "Put the response in order.",
       "items": [
         "Link rejections to stale search results",
-        "Find the failed connector task",
-        "Filter results by DB open status",
-        "Restart the connector with the schema fix",
+        "Inspect the connector and find the failed task",
+        "Apply the schema fix and restart the connector",
         "Watch lag return to seconds"
       ],
       "check": {
-        "right": { "title": "Good call", "body": "Diagnose, find the break, shield customers, repair, confirm." },
-        "wrong": { "body": "Trace the symptom, find the stalled task, protect customers, fix and restart, then verify." }
+        "right": { "title": "Good call", "body": "Trace the symptom to search, find the failed task, fix and restart it, then confirm lag recovers." },
+        "wrong": { "body": "First link rejections to stale search, then find the failed connector task, fix and restart it, and finally verify lag returns to seconds." }
       }
     },
     {
