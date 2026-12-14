@@ -10,7 +10,7 @@ import {
   TableVisual,
 } from './Cards'
 import { BarsVisual, LineVisual } from './Charts'
-import { DiagramVisual } from './Diagram'
+import { DiagramsVisual, DiagramVisual } from './Diagram'
 import { RingVisual } from './Ring'
 import { StatesVisual } from './States'
 import { TablesVisual } from './Tables'
@@ -21,6 +21,8 @@ export function VisualView({ visual }: { visual: Visual }) {
       return <BarsVisual visual={visual} />
     case 'diagram':
       return <DiagramVisual visual={visual} />
+    case 'diagrams':
+      return <DiagramsVisual visual={visual} />
     case 'ring':
       return <RingVisual visual={visual} />
     case 'code':

@@ -129,10 +129,36 @@
       "type": "concept",
       "text": "Document stores keep a whole nested object together. Relational databases split it into tables and join it back.",
       "visual": {
-        "template": "split",
+        "template": "diagrams",
         "panels": [
-          { "label": "Document", "tint": "accent", "items": [{ "icon": "doc", "label": "menu" }], "text": "sections, items, options in one" },
-          { "label": "Relational", "tint": "accent", "items": [{ "icon": "database", "label": "database" }, { "icon": "database", "label": "database" }, { "icon": "database", "label": "database" }], "text": "3 tables, joined on read" }
+          {
+            "title": "Document store",
+            "tint": "accent",
+            "aspect": 4,
+            "nodes": [
+              { "id": "api", "icon": "search", "label": "menu query", "x": 0.15, "y": 0.5 },
+              { "id": "doc", "icon": "doc", "label": "menu doc", "x": 0.85, "y": 0.5, "tint": "accent" }
+            ],
+            "edges": [{ "from": "api", "to": "doc", "label": "1 read", "tint": "accent" }],
+            "note": "sections, items, options nested in one document"
+          },
+          {
+            "title": "Relational store",
+            "tint": "accent",
+            "aspect": 2.4,
+            "nodes": [
+              { "id": "api", "icon": "search", "label": "menu query", "x": 0.15, "y": 0.5 },
+              { "id": "sections", "icon": "table", "label": "sections", "x": 0.85, "y": 0.1 },
+              { "id": "items", "icon": "table", "label": "items", "x": 0.85, "y": 0.5 },
+              { "id": "options", "icon": "table", "label": "options", "x": 0.85, "y": 0.9 }
+            ],
+            "edges": [
+              { "from": "api", "to": "sections" },
+              { "from": "api", "to": "items", "label": "join" },
+              { "from": "api", "to": "options" }
+            ],
+            "note": "3 tables, joined back together on read"
+          }
         ]
       }
     },

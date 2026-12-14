@@ -53,6 +53,21 @@ const diagramVisual = z.object({
     .default([]),
 })
 
+/** Two small diagrams stacked under handwritten titles, for comparing two designs. */
+const diagramsVisual = z.object({
+  template: z.literal('diagrams'),
+  panels: z
+    .array(
+      diagramVisual.omit({ template: true }).extend({
+        title: text,
+        tint: tintSchema.optional(),
+        /** A short line under the diagram. */
+        note: z.string().optional(),
+      }),
+    )
+    .length(2),
+})
+
 const ringVisual = z
   .object({
     template: z.literal('ring'),
@@ -240,6 +255,7 @@ const alertVisual = z.object({
 export const visualSchema = z.discriminatedUnion('template', [
   barsVisual,
   diagramVisual,
+  diagramsVisual,
   ringVisual,
   codeVisual,
   splitVisual,
@@ -403,9 +419,13 @@ export const screenSchema = z
         if (new Set(s.answer).size !== s.answer.length) issue('build answer repeats a tile')
         break
       case 'concept':
-        if (s.visual.template === 'diagram') {
-          const ids = new Set(s.visual.nodes.map((n) => n.id))
-          for (const e of s.visual.edges) {
+        for (const d of s.visual.template === 'diagram'
+          ? [s.visual]
+          : s.visual.template === 'diagrams'
+            ? s.visual.panels
+            : []) {
+          const ids = new Set(d.nodes.map((n) => n.id))
+          for (const e of d.edges) {
             if (!ids.has(e.from) || !ids.has(e.to)) issue(`edge ${e.from}->${e.to} is unknown`)
           }
         }

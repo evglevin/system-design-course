@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useRef } from 'react'
 import { Icon } from '~/components/icons'
+import { RichText } from '~/components/RichText'
 import type { Tint, VisualOf } from '~/content/schema'
 import { color, soft } from './tint'
 import { useWidth } from './useWidth'
@@ -434,6 +435,36 @@ export function DiagramVisual({ visual }: { visual: VisualOf<'diagram'> }) {
           })}
         </div>
       </div>
+    </div>
+  )
+}
+
+export function DiagramsVisual({ visual }: { visual: VisualOf<'diagrams'> }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[460px] flex-col gap-3 md:max-w-[600px]">
+      {visual.panels.map(({ title, tint, note, ...diagram }) => {
+        const c = color(tint)
+        return (
+          <div
+            key={title}
+            className="flex flex-col items-center gap-1 rounded-xl border-2 bg-surface px-3 py-3 text-center"
+            style={{ borderColor: c }}
+          >
+            <span className="font-hand text-xl leading-tight font-medium" style={{ color: c }}>
+              {title}
+            </span>
+            <DiagramVisual visual={{ ...diagram, template: 'diagram' }} />
+            {note && (
+              <span
+                className="text-[14px] leading-tight font-semibold"
+                style={{ color: tint ? c : 'var(--text)' }}
+              >
+                <RichText text={note} />
+              </span>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
